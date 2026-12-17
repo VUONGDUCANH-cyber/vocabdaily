@@ -326,6 +326,12 @@ class Database:
         user_cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(users)").fetchall()}
         if "avatar_url" not in user_cols:
             self._conn.execute("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''")
+        if "role" not in user_cols:
+            self._conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
+        if "plan" not in user_cols:
+            self._conn.execute("ALTER TABLE users ADD COLUMN plan TEXT NOT NULL DEFAULT 'free'")
+        if "is_banned" not in user_cols:
+            self._conn.execute("ALTER TABLE users ADD COLUMN is_banned INTEGER NOT NULL DEFAULT 0")
 
     def close(self) -> None:
         with self._lock:
@@ -335,13 +341,17 @@ class Database:
     def _row_to_user(row: Optional[sqlite3.Row]) -> Optional[dict]:
         if row is None:
             return None
+        keys = set(row.keys())
         return {
             "id": int(row["id"]),
             "email": row["email"],
             "passwordHash": row["password_hash"],
             "displayName": row["display_name"],
             "googleSub": row["google_sub"],
-            "avatarUrl": row["avatar_url"] if "avatar_url" in row.keys() and row["avatar_url"] else "",
+            "avatarUrl": row["avatar_url"] if "avatar_url" in keys and row["avatar_url"] else "",
+            "role": str(row["role"] or "user") if "role" in keys else "user",
+            "plan": str(row["plan"] or "free") if "plan" in keys else "free",
+            "isBanned": bool(int(row["is_banned"] or 0)) if "is_banned" in keys else False,
             "createdAt": int(row["created_at"]),
         }
 
@@ -375,6 +385,181 @@ class Database:
         with self._lock:
             row = self._conn.execute("SELECT * FROM users WHERE email = ?", (norm_email,)).fetchone()
             return self._row_to_user(row)
+
+    def get_user_by_id(self, user_id: int) -> Optional[dict]:
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM users WHERE id = ?", (int(user_id),)).fetchone()
+            return self._row_to_user(row)
+
+    def ensure_admin_user(
+        self,
+        email: str,
+        password_hash: str,
+        display_name: str = "Quản trị viên",
+        force_password: bool = False,
+    ) -> dict:
+        norm_email = email.strip().lower()
+        clean_name = (display_name or "Quản trị viên").strip()[:80] or "Quản trị viên"
+        now_ts = int(time.time())
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM users WHERE email = ?", (norm_email,)).fetchone()
+            if row is not None:
+                uid = int(row["id"])
+                if password_hash and (force_password or not row["password_hash"]):
+                    self._conn.execute(
+                        "UPDATE users SET role = 'admin', plan = 'pro', is_banned = 0, password_hash = ? WHERE id = ?",
+                        (password_hash, uid),
+                    )
+                else:
+                    self._conn.execute(
+                        "UPDATE users SET role = 'admin', plan = 'pro', is_banned = 0 WHERE id = ?",
+                        (uid,),
+                    )
+                updated = self._conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+                return self._row_to_user(updated)
+            cur = self._conn.execute(
+                """
+                INSERT INTO users (email, password_hash, display_name, google_sub, role, plan, is_banned, created_at)
+                VALUES (?, ?, ?, NULL, 'admin', 'pro', 0, ?)
+                """,
+                (norm_email, password_hash, clean_name, now_ts),
+            )
+            uid = int(cur.lastrowid)
+            created = self._conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+            return self._row_to_user(created)
+
+    def list_users_for_admin(
+        self,
+        day_utc: str,
+        search: str = "",
+        plan_filter: str = "",
+        status_filter: str = "",
+    ) -> dict:
+        with self._lock:
+            rows = self._conn.execute(
+                """
+                SELECT
+                    u.*,
+                    us.deck_json,
+                    us.updated_at AS last_active_at,
+                    COALESCE(au.used_count, 0) AS ai_used_today
+                FROM users u
+                LEFT JOIN user_states us ON us.user_id = u.id
+                LEFT JOIN ai_usage au ON au.actor_key = ('user:' || u.id) AND au.day_utc = ?
+                ORDER BY (CASE WHEN u.role = 'admin' THEN 0 ELSE 1 END), u.created_at DESC, u.id DESC
+                """,
+                (day_utc,),
+            ).fetchall()
+            open_row = self._conn.execute(
+                "SELECT COUNT(*) AS cnt FROM support_tickets WHERE status = 'open'"
+            ).fetchone()
+            open_tickets = int(open_row["cnt"]) if open_row else 0
+
+        all_users: list[dict] = []
+        total_pro = 0
+        total_banned = 0
+        total_words = 0
+        total_ai = 0
+
+        for row in rows:
+            u = self._row_to_user(row)
+            if not u:
+                continue
+            word_count = 0
+            raw_deck = row["deck_json"]
+            if raw_deck:
+                try:
+                    parsed_deck = json.loads(raw_deck)
+                    if isinstance(parsed_deck, list):
+                        word_count = len(parsed_deck)
+                except (TypeError, ValueError):
+                    word_count = 0
+            ai_used = int(row["ai_used_today"] or 0)
+            last_active = row["last_active_at"] if row["last_active_at"] else None
+
+            if u["plan"] == "pro":
+                total_pro += 1
+            if u["isBanned"]:
+                total_banned += 1
+            total_words += word_count
+            total_ai += ai_used
+
+            all_users.append(
+                {
+                    "id": u["id"],
+                    "email": u["email"],
+                    "displayName": u["displayName"],
+                    "avatarUrl": u["avatarUrl"],
+                    "role": u["role"],
+                    "plan": u["plan"],
+                    "isBanned": u["isBanned"],
+                    "createdAt": u["createdAt"],
+                    "wordCount": word_count,
+                    "lastActiveAt": last_active,
+                    "aiUsedToday": ai_used,
+                }
+            )
+
+        q = (search or "").strip().lower()
+        pf = (plan_filter or "").strip().lower()
+        sf = (status_filter or "").strip().lower()
+
+        filtered: list[dict] = []
+        for item in all_users:
+            if q and q not in item["email"].lower() and q not in item["displayName"].lower():
+                continue
+            if pf in ("free", "pro") and item["plan"] != pf:
+                continue
+            if sf == "active" and item["isBanned"]:
+                continue
+            if sf == "banned" and not item["isBanned"]:
+                continue
+            filtered.append(item)
+
+        return {
+            "summary": {
+                "totalUsers": len(all_users),
+                "proUsers": total_pro,
+                "bannedUsers": total_banned,
+                "totalWords": total_words,
+                "totalAiUsedToday": total_ai,
+                "openTickets": open_tickets,
+            },
+            "users": filtered,
+        }
+
+    def set_user_plan(self, user_id: int, plan: str) -> Optional[dict]:
+        clean_plan = (plan or "").strip().lower()
+        if clean_plan not in ("free", "pro"):
+            raise ValueError("Gói tài khoản không hợp lệ.")
+        with self._lock:
+            uid = int(user_id)
+            row = self._conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+            if row is None:
+                return None
+            self._conn.execute("UPDATE users SET plan = ? WHERE id = ?", (clean_plan, uid))
+            updated = self._conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+            return self._row_to_user(updated)
+
+    def set_user_banned(self, user_id: int, is_banned: bool) -> Optional[dict]:
+        banned_int = 1 if is_banned else 0
+        with self._lock:
+            uid = int(user_id)
+            row = self._conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+            if row is None:
+                return None
+            self._conn.execute("UPDATE users SET is_banned = ? WHERE id = ?", (banned_int, uid))
+            if is_banned:
+                self._conn.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
+            updated = self._conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+            return self._row_to_user(updated)
+
+    def delete_user_account(self, user_id: int) -> bool:
+        with self._lock:
+            uid = int(user_id)
+            self._conn.execute("DELETE FROM ai_usage WHERE actor_key = ?", (f"user:{uid}",))
+            cur = self._conn.execute("DELETE FROM users WHERE id = ?", (uid,))
+            return cur.rowcount > 0
 
     def update_user_profile(
         self,

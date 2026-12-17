@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bảng điều khiển Admin — VocabDaily</title>
+    <link rel="icon" type="image/png" href="/static/mascot/mascot_logo.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+            background: #f8fafc;
+            color: #0f172a;
+        }
+        .nav-tab {
+            border-bottom: 2.5px solid transparent;
+            color: #64748b;
+            transition: color 150ms ease, border-color 150ms ease;
+        }
+        .nav-tab:hover {
+            color: #0f172a;
+        }
+        .nav-tab.is-active {
+            border-bottom-color: #ff9600;
+            color: #d97706;
+        }
+        .pill-filter {
+            transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+        }
+        .pill-filter.is-active {
+            background: #fffbeb;
+            border-color: #f59e0b;
+            color: #b45309;
+        }
+        .kpi-card {
+            transition: transform 150ms ease, box-shadow 150ms ease;
+        }
+        .kpi-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 20px -12px rgba(15, 23, 42, 0.16);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-200 selection:text-amber-950">
+
+    <!-- Top Header -->
+    <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <a href="/admin" class="flex items-center gap-2.5 shrink-0 group">
+                <img src="/static/mascot/mascot_logo.png" alt="VocabDaily" class="w-9 h-9 rounded-xl bg-white p-0.5 object-contain border border-amber-200 shadow-2xs group-hover:scale-105 transition-transform">
+                <div class="leading-tight">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-base font-extrabold tracking-tight text-slate-900">VOCAB<span class="text-[#ff9600]">DAILY</span></span>
+                        <span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-extrabold tracking-wide">ADMIN</span>
+                    </div>
+                    <div class="hidden sm:block text-[11px] font-semibold text-slate-400">Bảng điều khiển quản trị</div>
+                </div>
+            </a>
+
+            <div class="flex items-center gap-2 sm:gap-2.5">
+                <div id="adminHeaderIdentity" class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <span id="adminHeaderEmail" class="font-bold text-slate-700 max-w-[200px] truncate"></span>
+                </div>
+                <a href="/" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition-colors">
+                    Về ứng dụng
+                </a>
+                <button type="button" id="adminLogoutBtn" onclick="handleAdminLogout()" class="hidden px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-100 transition-colors">
+                    Đăng xuất
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1">
+        <!-- Session Check Loading State -->
+        <section id="adminBootLoader" class="max-w-md mx-auto py-16 text-center space-y-3">
+            <img src="/static/mascot/mascot_logo.png" alt="" class="w-12 h-12 mx-auto rounded-2xl bg-amber-50 p-1 object-contain border border-amber-100 animate-pulse">
+            <p class="text-xs font-bold text-slate-500">Đang kiểm tra phiên đăng nhập quản trị...</p>
+        </section>
+
+        <!-- Admin Login Gate -->
+        <section id="adminLoginSection" class="hidden max-w-md mx-auto mt-4 sm:mt-10 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-5">
+            <div class="flex items-center gap-3.5">
+                <img src="/static/mascot/mascot_logo.png" alt="VocabDaily" class="w-12 h-12 rounded-2xl bg-amber-50 p-1 object-contain border border-amber-200 shrink-0">
+                <div>
+                    <h1 class="text-lg font-extrabold text-slate-900">Đăng nhập quản trị viên</h1>
+                    <p class="text-xs font-semibold text-slate-500 mt-0.5">Sử dụng tài khoản có quyền Admin để truy cập hệ thống.</p>
+                </div>
+            </div>
+
+            <form id="adminLoginForm" onsubmit="handleAdminLogin(event)" class="space-y-4">
+                <div class="space-y-1.5">
+                    <label for="adminEmailInput" class="block text-xs font-bold text-slate-700">Email quản trị</label>
+                    <input type="email" id="adminEmailInput" autocomplete="username" required
+                        placeholder="thcsphqducanh28@gmail.com"
+                        class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#ff9600] focus:bg-white focus:ring-2 focus:ring-amber-100 transition-all">
+                </div>
+
+                <div class="space-y-1.5">
+                    <label for="adminPasswordInput" class="block text-xs font-bold text-slate-700">Mật khẩu</label>
+                    <div class="relative">
+                        <input type="password" id="adminPasswordInput" autocomplete="current-password" required
+                            placeholder="Nhập mật khẩu quản trị"
+                            class="w-full px-4 py-2.5 pr-16 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#ff9600] focus:bg-white focus:ring-2 focus:ring-amber-100 transition-all">
+                        <button type="button" id="togglePwdBtn" onclick="togglePasswordVisibility()"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500 hover:text-slate-800 px-1.5 py-0.5 rounded">
+                            Hiện
+                        </button>
+                    </div>
+                </div>
+
+                <div id="adminLoginError" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700"></div>
+
+                <button type="submit" id="adminLoginSubmitBtn"
+                    class="w-full py-3 px-4 rounded-xl bg-[#ff9600] hover:bg-[#e58500] disabled:opacity-60 disabled:cursor-not-allowed text-white text-sm font-extrabold shadow-xs transition-colors">
+                    Đăng nhập quản trị
+                </button>
+            </form>
+        </section>
+
+        <!-- Main Admin Dashboard -->
+        <section id="adminDashboardSection" class="hidden space-y-6">
+            <!-- Title Row -->
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">Bảng điều khiển Admin</h1>
+                    <p class="text-xs sm:text-sm font-semibold text-slate-500 mt-0.5">Theo dõi chỉ số hệ thống, quản lý tài khoản người dùng và xử lý yêu cầu hỗ trợ.</p>
+                </div>
+                <div class="text-xs font-semibold text-slate-400" id="lastUpdatedLabel"></div>
+            </div>
+
+            <!-- 5 KPI Summary Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+                <div class="kpi-card bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-slate-500">Tổng người dùng</span>
+                        <span class="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        </span>
+                    </div>
+                    <div id="kpiTotalUsers" class="text-2xl font-extrabold text-slate-900">0</div>
+                </div>
+
+                <div class="kpi-card bg-white rounded-2xl border border-amber-200/80 p-4 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-slate-500">Tài khoản Pro</span>
+                        <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                        </span>
+                    </div>
+                    <div id="kpiProUsers" class="text-2xl font-extrabold text-amber-600">0</div>
+                </div>
+
+                <div class="kpi-card bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-slate-500">Tổng số từ vựng</span>
+                        <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+                        </span>
+                    </div>
+                    <div id="kpiTotalWords" class="text-2xl font-extrabold text-slate-900">0</div>
+                </div>
+
+                <div class="kpi-card bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-slate-500">Lượt AI hôm nay</span>
+                        <span class="w-8 h-8 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                        </span>
+                    </div>
+                    <div id="kpiAiToday" class="text-2xl font-extrabold text-slate-900">0</div>
+                </div>
+
+                <div class="kpi-card col-span-2 sm:col-span-1 bg-white rounded-2xl border border-slate-200 p-4 flex flex-col justify-between gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-bold text-slate-500">Khiếu nại đang mở</span>
+                        <span class="w-8 h-8 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        </span>
+                    </div>
+                    <div id="kpiOpenTickets" class="text-2xl font-extrabold text-rose-600">0</div>
+                </div>
+            </div>
+
+            <!-- Main Navigation Tabs -->
+            <div class="border-b border-slate-200 flex items-center gap-6 overflow-x-auto">
+                <button type="button" data-main-tab="users" onclick="switchMainTab('users')"
+                    class="nav-tab is-active pb-3 text-sm font-extrabold whitespace-nowrap flex items-center gap-2">
+                    <span>Quản lý người dùng</span>
+                    <span id="tabUsersCount" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-extrabold">0</span>
+                </button>
+                <button type="button" data-main-tab="tickets" onclick="switchMainTab('tickets')"
+                    class="nav-tab pb-3 text-sm font-extrabold whitespace-nowrap flex items-center gap-2">
+                    <span>Khiếu nại &amp; Hỗ trợ</span>
+                    <span id="tabOpenTicketsBadge" class="hidden px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold">0</span>
+                </button>
+            </div>
+
+            <!-- TAB 1: User Management -->
+            <div id="tabPanelUsers" class="space-y-4">
+                <!-- Filter Bar -->
+                <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 flex flex-col md:flex-row md:items-center gap-3">
+                    <div class="relative flex-1">
+                        <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                        <input type="search" id="userSearchInput" placeholder="Tìm theo email hoặc tên hiển thị..."
+                            oninput="scheduleUserSearch()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); loadOverview(); }"
+                            class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#ff9600] focus:bg-white transition-colors">
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <select id="planFilter" onchange="loadOverview()" aria-label="Lọc theo gói"
+                            class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 focus:outline-none focus:border-[#ff9600]">
+                            <option value="">Tất cả gói</option>
+                            <option value="free">Free</option>
+                            <option value="pro">Pro</option>
+                        </select>
+
+                        <select id="statusFilter" onchange="loadOverview()" aria-label="Lọc theo trạng thái"
+                            class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 focus:outline-none focus:border-[#ff9600]">
+                            <option value="">Tất cả trạng thái</option>
+                            <option value="active">Đang hoạt động</option>
+                            <option value="banned">Đã khóa</option>
+                        </select>
+
+                        <button type="button" onclick="loadOverview(true)"
+                            class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:border-[#ff9600] hover:text-[#d97706] text-xs font-extrabold text-slate-700 flex items-center gap-1.5 transition-colors">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+                            <span>Làm mới</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Desktop Users Table -->
+                <div class="hidden md:block bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                                    <th class="py-3 px-4">Người dùng</th>
+                                    <th class="py-3 px-4">Gói</th>
+                                    <th class="py-3 px-4">Số từ</th>
+                                    <th class="py-3 px-4">Lượt AI hôm nay</th>
+                                    <th class="py-3 px-4">Trạng thái</th>
+                                    <th class="py-3 px-4 text-right">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="usersTableBody" class="divide-y divide-slate-100 text-xs sm:text-sm"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Mobile Users Cards -->
+                <div id="usersCardList" class="md:hidden space-y-3"></div>
+            </div>
+
+            <!-- TAB 2: Support & Complaints -->
+            <div id="tabPanelTickets" class="hidden space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" data-ticket-status="all" onclick="setTicketFilter('all')"
+                            class="pill-filter is-active px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600">
+                            Tất cả (<span id="cntAll">0</span>)
+                        </button>
+                        <button type="button" data-ticket-status="open" onclick="setTicketFilter('open')"
+                            class="pill-filter px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600">
+                            Đang hỗ trợ (<span id="cntOpen">0</span>)
+                        </button>
+                        <button type="button" data-ticket-status="resolved" onclick="setTicketFilter('resolved')"
+                            class="pill-filter px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600">
+                            Đã xử lý (<span id="cntResolved">0</span>)
+                        </button>
+                        <button type="button" data-ticket-status="closed" onclick="setTicketFilter('closed')"
+                            class="pill-filter px-3.5 py-1.5 rounded-full border border-slate-200 bg-white text-xs font-bold text-slate-600">
+                            Đã đóng (<span id="cntClosed">0</span>)
+                        </button>
+                    </div>
+
+                    <button type="button" onclick="loadTickets(true)"
+                        class="self-start sm:self-auto px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:border-[#ff9600] hover:text-[#d97706] text-xs font-extrabold text-slate-700 flex items-center gap-1.5 transition-colors">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>
+                        <span>Làm mới</span>
+                    </button>
+                </div>
+
+                <div id="adminTicketsList" class="space-y-4"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/45 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="confirmModalTitle">
+        <div class="w-full max-w-sm bg-white rounded-2xl border border-slate-200 shadow-xl p-5 sm:p-6 space-y-4">
+            <div class="space-y-1.5">
+                <h2 id="confirmModalTitle" class="text-base font-extrabold text-slate-900">Xác nhận thao tác</h2>
+                <p id="confirmModalDesc" class="text-xs sm:text-sm font-medium text-slate-600 leading-relaxed"></p>
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" onclick="closeConfirmModal(false)"
+                    class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors">
+                    Hủy
+                </button>
+                <button type="button" id="confirmModalOkBtn" onclick="closeConfirmModal(true)"
+                    class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition-colors">
+                    Xác nhận
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="adminToast" class="hidden fixed bottom-5 right-5 max-w-sm px-4 py-3 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg z-50 border border-slate-800"></div>
+
+    <script>
+        let currentAdmin = null;
+        let currentMainTab = 'users';
+        let currentTicketFilter = 'all';
+        let dailyLimits = { free: 5, pro: 50 };
+        let usersCache = new Map();
+        let searchTimer = null;
+        let confirmResolver = null;
+
+        const CATEGORY_LABELS = {
+            bug: 'Báo lỗi kỹ thuật',
+            account: 'Tài khoản & Đồng bộ',
+            feature: 'Góp ý tính năng',
+            billing: 'Thanh toán & Gói học',
+            general: 'Khác / Khiếu nại chung',
+        };
+
+        const TICKET_STATUS_BADGE = {
+            open: { label: 'Đang hỗ trợ', cls: 'bg-amber-100 text-amber-800 border-amber-200' },
+            resolved: { label: 'Đã xử lý', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+            closed: { label: 'Đã đóng', cls: 'bg-slate-100 text-slate-600 border-slate-200' },
+        };
+
+        function esc(str) {
+            return String(str == null ? '' : str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showToast(msg, variant = 'default') {
+            const el = document.getElementById('adminToast');
+            el.textContent = msg;
+            el.className = 'fixed bottom-5 right-5 max-w-sm px-4 py-3 rounded-xl text-xs font-bold shadow-lg z-50 border transition-opacity';
+            if (variant === 'success') {
+                el.classList.add('bg-emerald-700', 'text-white', 'border-emerald-600');
+            } else if (variant === 'error') {
+                el.classList.add('bg-rose-700', 'text-white', 'border-rose-600');
+            } else {
+                el.classList.add('bg-slate-900', 'text-white', 'border-slate-800');
+            }
+            clearTimeout(window.__adminToastTimer);
+            window.__adminToastTimer = setTimeout(() => {
+                el.classList.add('hidden');
+            }, 3000);
+        }
+
+        function formatDate(ts) {
+            const num = Number(ts || 0);
+            if (!num) return '—';
+            const ms = num > 1e12 ? num : num * 1000;
+            return new Date(ms).toLocaleDateString('vi-VN', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+            });
+        }
+
+        function formatDateTime(ts) {
+            const num = Number(ts || 0);
+            if (!num) return '—';
+            const ms = num > 1e12 ? num : num * 1000;
+            return new Date(ms).toLocaleString('vi-VN', { hour12: false });
+        }
+
+        function openConfirmModal(title, description, okLabel, okVariant = 'danger') {
+            document.getElementById('confirmModalTitle').textContent = title;
+            document.getElementById('confirmModalDesc').textContent = description;
+            const okBtn = document.getElementById('confirmModalOkBtn');
+            okBtn.textContent = okLabel || 'Xác nhận';
+            okBtn.className = okVariant === 'amber'
+                ? 'px-4 py-2 rounded-xl bg-[#ff9600] hover:bg-[#e58500] text-white text-xs font-extrabold transition-colors'
+                : 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition-colors';
+            document.getElementById('confirmModal').classList.remove('hidden');
+            return new Promise((resolve) => {
+                confirmResolver = resolve;
+            });
+        }
+
+        function closeConfirmModal(confirmed) {
+            document.getElementById('confirmModal').classList.add('hidden');
+            if (confirmResolver) {
+                const fn = confirmResolver;
+                confirmResolver = null;
+                fn(Boolean(confirmed));
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && confirmResolver) {
+                closeConfirmModal(false);
+            }
+        });
+
+        function togglePasswordVisibility() {
+            const input = document.getElementById('adminPasswordInput');
+            const btn = document.getElementById('togglePwdBtn');
+            const isPwd = input.type === 'password';
+            input.type = isPwd ? 'text' : 'password';
+            btn.textContent = isPwd ? 'Ẩn' : 'Hiện';
+        }
+
+        function showLoginView(errorMsg = '') {
+            currentAdmin = null;
+            document.getElementById('adminBootLoader').classList.add('hidden');
+            document.getElementById('adminDashboardSection').classList.add('hidden');
+            document.getElementById('adminLogoutBtn').classList.add('hidden');
+            document.getElementById('adminHeaderIdentity').classList.add('hidden');
+            document.getElementById('adminLoginSection').classList.remove('hidden');
+            const errEl = document.getElementById('adminLoginError');
+            if (errorMsg) {
+                errEl.textContent = errorMsg;
+                errEl.classList.remove('hidden');
+            } else {
+                errEl.classList.add('hidden');
+            }
+        }
+
+        function showDashboardView(user) {
+            currentAdmin = user;
+            document.getElementById('adminBootLoader').classList.add('hidden');
+            document.getElementById('adminLoginSection').classList.add('hidden');
+            document.getElementById('adminDashboardSection').classList.remove('hidden');
+            document.getElementById('adminLogoutBtn').classList.remove('hidden');
+            document.getElementById('adminHeaderIdentity').classList.remove('hidden');
+            document.getElementById('adminHeaderEmail').textContent = user.email || user.displayName || 'Admin';
+        }
+
+        async function checkAdminSession() {
+            try {
+                const res = await fetch('/api/admin/me', {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                });
+                if (!res.ok) {
+                    showLoginView();
+                    return;
+                }
+                const data = await res.json();
+                if (data && data.user) {
+                    showDashboardView(data.user);
+                    await Promise.all([loadOverview(), loadTickets()]);
+                    return;
+                }
+                showLoginView();
+            } catch (err) {
+                showLoginView('Không thể kết nối máy chủ. Vui lòng thử lại.');
+            }
+        }
+
+        async function handleAdminLogin(event) {
+            event.preventDefault();
+            const emailInput = document.getElementById('adminEmailInput');
+            const passwordInput = document.getElementById('adminPasswordInput');
+            const errEl = document.getElementById('adminLoginError');
+            const submitBtn = document.getElementById('adminLoginSubmitBtn');
+
+            const email = (emailInput.value || '').trim();
+            const password = passwordInput.value || '';
+
+            if (!email || !password) {
+                errEl.textContent = 'Vui lòng nhập đầy đủ email và mật khẩu.';
+                errEl.classList.remove('hidden');
+                return;
+            }
+
+            errEl.classList.add('hidden');
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Đang xác thực...';
+
+            try {
+                const res = await fetch('/api/admin/login', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    errEl.textContent = data.error || 'Email hoặc mật khẩu quản trị không chính xác.';
+                    errEl.classList.remove('hidden');
+                    return;
+                }
+                passwordInput.value = '';
+                showDashboardView(data.user || { email });
+                showToast('Đăng nhập quản trị thành công.', 'success');
+                await Promise.all([loadOverview(), loadTickets()]);
+            } catch (err) {
+                errEl.textContent = 'Lỗi kết nối máy chủ. Vui lòng thử lại.';
+                errEl.classList.remove('hidden');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Đăng nhập quản trị';
+            }
+        }
+
+        async function handleAdminLogout() {
+            try {
+                await fetch('/api/auth/logout', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: '{}',
+                });
+            } catch (err) {
+                // Ignore network failure on logout and reset UI state
+            }
+            showLoginView();
+            showToast('Đã đăng xuất khỏi phiên quản trị.');
+        }
+
+        function switchMainTab(tab) {
+            currentMainTab = tab;
+            document.querySelectorAll('[data-main-tab]').forEach((btn) => {
+                btn.classList.toggle('is-active', btn.dataset.mainTab === tab);
+            });
+            document.getElementById('tabPanelUsers').classList.toggle('hidden', tab !== 'users');
+            document.getElementById('tabPanelTickets').classList.toggle('hidden', tab !== 'tickets');
+            if (tab === 'tickets') {
+                loadTickets();
+            } else {
+                loadOverview();
+            }
+        }
+
+        function scheduleUserSearch() {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(() => {
+                loadOverview();
+            }, 250);
+        }
+
+        function updateKpiCards(summary) {
+            const s = summary || {};
+            const totalUsers = Number(s.totalUsers || 0);
+            const proUsers = Number(s.proUsers || 0);
+            const totalWords = Number(s.totalWords || 0);
+            const totalAi = Number(s.totalAiUsedToday || 0);
+            const openTickets = Number(s.openTickets || 0);
+
+            document.getElementById('kpiTotalUsers').textContent = totalUsers.toLocaleString('vi-VN');
+            document.getElementById('kpiProUsers').textContent = proUsers.toLocaleString('vi-VN');
+            document.getElementById('kpiTotalWords').textContent = totalWords.toLocaleString('vi-VN');
+            document.getElementById('kpiAiToday').textContent = totalAi.toLocaleString('vi-VN');
+            document.getElementById('kpiOpenTickets').textContent = openTickets.toLocaleString('vi-VN');
+            document.getElementById('tabUsersCount').textContent = totalUsers.toLocaleString('vi-VN');
+
+            const badge = document.getElementById('tabOpenTicketsBadge');
+            if (openTickets > 0) {
+                badge.textContent = openTickets.toLocaleString('vi-VN');
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        async function loadOverview(notify = false) {
+            const search = (document.getElementById('userSearchInput').value || '').trim();
+            const plan = document.getElementById('planFilter').value;
+            const status = document.getElementById('statusFilter').value;
+
+            const params = new URLSearchParams();
+            if (search) params.set('search', search);
+            if (plan) params.set('plan', plan);
+            if (status) params.set('status', status);
+
+            const qs = params.toString();
+            const url = qs ? '/api/admin/overview?' + qs : '/api/admin/overview';
+
+            try {
+                const res = await fetch(url, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                });
+                if (res.status === 401) {
+                    showLoginView('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+                    return;
+                }
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showToast(data.error || 'Không thể tải dữ liệu người dùng.', 'error');
+                    return;
+                }
+
+                if (data.dailyLimits) {
+                    dailyLimits = {
+                        free: Number(data.dailyLimits.free ?? 5),
+                        pro: Number(data.dailyLimits.pro ?? 50),
+                    };
+                }
+                updateKpiCards(data.summary);
+                renderUsers(Array.isArray(data.users) ? data.users : []);
+                document.getElementById('lastUpdatedLabel').textContent =
+                    'Cập nhật lúc ' + new Date().toLocaleTimeString('vi-VN', { hour12: false });
+                if (notify) {
+                    showToast('Đã làm mới danh sách người dùng.');
+                }
+            } catch (err) {
+                showToast('Lỗi kết nối khi tải danh sách người dùng.', 'error');
+            }
+        }
+
+        function renderUsers(users) {
+            usersCache = new Map();
+            users.forEach((u) => usersCache.set(Number(u.id), u));
+
+            const tbody = document.getElementById('usersTableBody');
+            const cardList = document.getElementById('usersCardList');
+
+            if (!users.length) {
+                const emptyHtml = `
+                    <div class="py-10 px-4 text-center space-y-1.5">
+                        <div class="text-sm font-extrabold text-slate-700">Không tìm thấy tài khoản phù hợp</div>
+                        <p class="text-xs font-semibold text-slate-400">Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc hiện tại.</p>
+                    </div>`;
+                tbody.innerHTML = `<tr><td colspan="6">${emptyHtml}</td></tr>`;
+                cardList.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200">${emptyHtml}</div>`;
+                return;
+            }
+
+            const selfId = currentAdmin ? Number(currentAdmin.id) : -1;
+
+            tbody.innerHTML = users.map((u) => {
+                const uid = Number(u.id);
+                const isSelf = uid === selfId;
+                const isAdmin = u.role === 'admin';
+                const isPro = u.plan === 'pro';
+                const isBanned = Boolean(u.isBanned);
+                const limit = isPro ? dailyLimits.pro : dailyLimits.free;
+                const aiUsed = Number(u.aiUsedToday || 0);
+                const wordCount = Number(u.wordCount || 0);
+
+                const planPill = isPro
+                    ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">Pro</span>'
+                    : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200">Free</span>';
+
+                const statusPill = isBanned
+                    ? '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">Đã khóa</span>'
+                    : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200">Hoạt động</span>';
+
+                const adminBadge = isAdmin
+                    ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-extrabold tracking-wide">ADMIN</span>'
+                    : '';
+
+                const selfTag = isSelf
+                    ? '<span class="text-[11px] font-bold text-slate-400">(Tài khoản hiện tại)</span>'
+                    : '';
+
+                const disabledAttr = isSelf ? 'disabled' : '';
+                const disabledCls = isSelf ? 'opacity-40 cursor-not-allowed' : '';
+
+                return `
+                    <tr class="hover:bg-slate-50/70 transition-colors">
+                        <td class="py-3.5 px-4">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="font-extrabold text-slate-900">${esc(u.displayName || 'Người dùng')}</span>
+                                ${adminBadge}
+                                ${selfTag}
+                            </div>
+                            <div class="text-xs font-semibold text-slate-500 mt-0.5">${esc(u.email)}</div>
+                            <div class="text-[11px] font-medium text-slate-400 mt-0.5">Tạo ngày ${esc(formatDate(u.createdAt))}</div>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">${planPill}</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap font-bold text-slate-700">${wordCount.toLocaleString('vi-VN')} từ</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">
+                            <span class="font-extrabold ${aiUsed >= limit ? 'text-rose-600' : 'text-slate-800'}">${aiUsed}</span>
+                            <span class="text-xs font-semibold text-slate-400">/ ${limit}</span>
+                        </td>
+                        <td class="py-3.5 px-4 whitespace-nowrap">${statusPill}</td>
+                        <td class="py-3.5 px-4 whitespace-nowrap text-right">
+                            <div class="inline-flex items-center justify-end gap-1.5">
+                                <button type="button" ${disabledAttr} onclick="toggleUserPlan(${uid})"
+                                    class="px-2.5 py-1.5 rounded-lg border text-[11px] font-extrabold transition-colors ${disabledCls} ${isPro
+                                        ? 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+                                        : 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'}">
+                                    ${isPro ? 'Thu hồi Pro' : 'Cấp Pro'}
+                                </button>
+                                <button type="button" ${disabledAttr} onclick="toggleUserBan(${uid})"
+                                    class="px-2.5 py-1.5 rounded-lg border text-[11px] font-extrabold transition-colors ${disabledCls} ${isBanned
+                                        ? 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                                        : 'border-amber-200 bg-white hover:bg-amber-50 text-amber-800'}">
+                                    ${isBanned ? 'Mở khóa' : 'Khóa'}
+                                </button>
+                                <button type="button" ${disabledAttr} onclick="deleteUser(${uid})"
+                                    class="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-extrabold transition-colors ${disabledCls}">
+                                    Xóa
+                                </button>
+                            </div>
+                        </td>
+                    </tr>`;
+            }).join('');
+
+            cardList.innerHTML = users.map((u) => {
+                const uid = Number(u.id);
+                const isSelf = uid === selfId;
+                const isAdmin = u.role === 'admin';
+                const isPro = u.plan === 'pro';
+                const isBanned = Boolean(u.isBanned);
+                const limit = isPro ? dailyLimits.pro : dailyLimits.free;
+                const aiUsed = Number(u.aiUsedToday || 0);
+                const wordCount = Number(u.wordCount || 0);
+                const disabledAttr = isSelf ? 'disabled' : '';
+                const disabledCls = isSelf ? 'opacity-40 cursor-not-allowed' : '';
+
+                const planPill = isPro
+                    ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800 border border-amber-200">Pro</span>'
+                    : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-slate-100 text-slate-600 border border-slate-200">Free</span>';
+
+                const statusPill = isBanned
+                    ? '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-100 text-rose-700 border border-rose-200">Đã khóa</span>'
+                    : '<span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-200">Hoạt động</span>';
+
+                return `
+                    <article class="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-2xs">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <span class="text-sm font-extrabold text-slate-900 truncate">${esc(u.displayName || 'Người dùng')}</span>
+                                    ${isAdmin ? '<span class="px-1.5 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-extrabold">ADMIN</span>' : ''}
+                                </div>
+                                <div class="text-xs font-semibold text-slate-500 truncate mt-0.5">${esc(u.email)}</div>
+                                <div class="text-[11px] font-medium text-slate-400 mt-0.5">Tạo ngày ${esc(formatDate(u.createdAt))}</div>
+                            </div>
+                            <div class="flex flex-col items-end gap-1 shrink-0">
+                                ${planPill}
+                                ${statusPill}
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
+                            <div>
+                                <div class="text-[11px] font-semibold text-slate-400">Số từ vựng</div>
+                                <div class="font-extrabold text-slate-800 mt-0.5">${wordCount.toLocaleString('vi-VN')} từ</div>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-semibold text-slate-400">Lượt AI hôm nay</div>
+                                <div class="font-extrabold text-slate-800 mt-0.5">${aiUsed} / ${limit}</div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <button type="button" ${disabledAttr} onclick="toggleUserPlan(${uid})"
+                                class="flex-1 py-2 px-3 rounded-xl border text-xs font-extrabold transition-colors ${disabledCls} ${isPro
+                                    ? 'border-slate-200 bg-white text-slate-700'
+                                    : 'border-amber-200 bg-amber-50 text-amber-800'}">
+                                ${isPro ? 'Thu hồi Pro' : 'Cấp Pro'}
+                            </button>
+                            <button type="button" ${disabledAttr} onclick="toggleUserBan(${uid})"
+                                class="flex-1 py-2 px-3 rounded-xl border text-xs font-extrabold transition-colors ${disabledCls} ${isBanned
+                                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                                    : 'border-amber-200 bg-white text-amber-800'}">
+                                ${isBanned ? 'Mở khóa' : 'Khóa'}
+                            </button>
+                            <button type="button" ${disabledAttr} onclick="deleteUser(${uid})"
+                                class="py-2 px-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-extrabold transition-colors ${disabledCls}">
+                                Xóa
+                            </button>
+                        </div>
+                    </article>`;
+            }).join('');
+        }
+
+        async function toggleUserPlan(userId) {
+            const u = usersCache.get(Number(userId));
+            if (!u) return;
+            const nextPlan = u.plan === 'pro' ? 'free' : 'pro';
+            try {
+                const res = await fetch('/api/admin/users/plan', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId: Number(userId), plan: nextPlan }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 401) {
+                    showLoginView('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+                    return;
+                }
+                if (!res.ok) {
+                    showToast(data.error || 'Không thể cập nhật gói tài khoản.', 'error');
+                    return;
+                }
+                showToast(
+                    nextPlan === 'pro'
+                        ? `Đã cấp gói Pro cho ${u.email}.`
+                        : `Đã thu hồi gói Pro của ${u.email}.`,
+                    'success'
+                );
+                await loadOverview();
+            } catch (err) {
+                showToast('Lỗi kết nối máy chủ.', 'error');
+            }
+        }
+
+        async function toggleUserBan(userId) {
+            const u = usersCache.get(Number(userId));
+            if (!u) return;
+            const nextBanned = !Boolean(u.isBanned);
+            const confirmed = await openConfirmModal(
+                nextBanned ? 'Khóa tài khoản người dùng' : 'Mở khóa tài khoản người dùng',
+                nextBanned
+                    ? `Khóa tài khoản ${u.email}? Mọi phiên đăng nhập hiện tại của tài khoản này sẽ bị hủy ngay lập tức.`
+                    : `Mở khóa tài khoản ${u.email} để người dùng có thể đăng nhập lại?`,
+                nextBanned ? 'Khóa tài khoản' : 'Mở khóa',
+                nextBanned ? 'danger' : 'amber'
+            );
+            if (!confirmed) return;
+
+            try {
+                const res = await fetch('/api/admin/users/ban', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId: Number(userId), isBanned: nextBanned }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 401) {
+                    showLoginView('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+                    return;
+                }
+                if (!res.ok) {
+                    showToast(data.error || 'Không thể cập nhật trạng thái tài khoản.', 'error');
+                    return;
+                }
+                showToast(
+                    nextBanned ? `Đã khóa tài khoản ${u.email}.` : `Đã mở khóa tài khoản ${u.email}.`,
+                    'success'
+                );
+                await loadOverview();
+            } catch (err) {
+                showToast('Lỗi kết nối máy chủ.', 'error');
+            }
+        }
+
+        async function deleteUser(userId) {
+            const u = usersCache.get(Number(userId));
+            if (!u) return;
+            const confirmed = await openConfirmModal(
+                'Xóa vĩnh viễn tài khoản',
+                `Xóa vĩnh viễn tài khoản và toàn bộ dữ liệu? (${u.email}) — Hành động này không thể hoàn tác.`,
+                'Xóa vĩnh viễn',
+                'danger'
+            );
+            if (!confirmed) return;
+
+            try {
+                const res = await fetch('/api/admin/users/delete', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId: Number(userId) }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 401) {
+                    showLoginView('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+                    return;
+                }
+                if (!res.ok) {
+                    showToast(data.error || 'Không thể xóa tài khoản.', 'error');
+                    return;
+                }
+                showToast(`Đã xóa vĩnh viễn tài khoản ${u.email}.`, 'success');
+                await loadOverview();
+            } catch (err) {
+                showToast('Lỗi kết nối máy chủ.', 'error');
+            }
+        }
+
+        function setTicketFilter(status) {
+            currentTicketFilter = status;
+            document.querySelectorAll('[data-ticket-status]').forEach((btn) => {
+                btn.classList.toggle('is-active', btn.dataset.ticketStatus === status);
+            });
+            loadTickets();
+        }
+
+        async function loadTickets(notify = false) {
+            const url = currentTicketFilter === 'all'
+                ? '/api/admin/support/tickets'
+                : '/api/admin/support/tickets?status=' + encodeURIComponent(currentTicketFilter);
+            try {
+                const res = await fetch(url, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                });
+                if (res.status === 401) {
+                    showLoginView('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+                    return;
+                }
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) {
+                    showToast(data.error || 'Không thể tải danh sách khiếu nại.', 'error');
+                    return;
+                }
+                const counts = data.counts || { all: 0, open: 0, resolved: 0, closed: 0 };
+                document.getElementById('cntAll').textContent = Number(counts.all || 0);
+                document.getElementById('cntOpen').textContent = Number(counts.open || 0);
+                document.getElementById('cntResolved').textContent = Number(counts.resolved || 0);
+                document.getElementById('cntClosed').textContent = Number(counts.closed || 0);
+
+                renderTickets(Array.isArray(data.tickets) ? data.tickets : []);
+                if (notify) {
+                    showToast('Đã làm mới danh sách khiếu nại.');
+                }
+            } catch (err) {
+                showToast('Lỗi kết nối khi tải danh sách khiếu nại.', 'error');
+            }
+        }
+
+        function renderTickets(tickets) {
+            const box = document.getElementById('adminTicketsList');
+            if (!tickets.length) {
+                box.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
+                        <img src="/static/mascot/mascot_logo.png" alt="" class="w-14 h-14 mx-auto object-contain opacity-90">
+                        <div class="text-sm font-extrabold text-slate-800">Chưa có yêu cầu hỗ trợ nào trong mục này</div>
+                        <p class="text-xs font-semibold text-slate-500">Khi người dùng gửi khiếu nại hoặc góp ý, nội dung sẽ hiển thị tại đây.</p>
+                    </div>`;
+                return;
+            }
+
+            box.innerHTML = tickets.map((t) => {
+                const tid = Number(t.id);
+                const badge = TICKET_STATUS_BADGE[t.status] || TICKET_STATUS_BADGE.open;
+                const cat = CATEGORY_LABELS[t.category] || CATEGORY_LABELS.general;
+                return `
+                    <article class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3.5 shadow-2xs">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div class="space-y-1 min-w-0">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-xs font-extrabold text-slate-400">#${tid}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${badge.cls}">${esc(badge.label)}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">${esc(cat)}</span>
+                                </div>
+                                <h3 class="text-base font-extrabold text-slate-900 break-words">${esc(t.subject)}</h3>
+                                <div class="text-xs font-semibold text-slate-500">
+                                    Người gửi: <strong class="text-slate-700">${esc(t.userName || 'Khách')}</strong>
+                                    ${t.contactEmail ? ` · Email: <strong class="text-slate-700">${esc(t.contactEmail)}</strong>` : ''}
+                                    · ${esc(formatDateTime(t.createdAt))}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-sm font-medium text-slate-700 whitespace-pre-wrap break-words">${esc(t.message)}</div>
+
+                        <div class="pt-2.5 border-t border-slate-100">
+                            <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2.5 items-start">
+                                <textarea id="reply_${tid}" rows="2" placeholder="Nhập phản hồi gửi lại người dùng..."
+                                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium text-slate-800 focus:outline-none focus:border-[#ff9600] focus:ring-2 focus:ring-amber-100 transition-all">${esc(t.adminReply || '')}</textarea>
+                                <div class="flex sm:flex-col gap-2">
+                                    <select id="status_${tid}" aria-label="Trạng thái yêu cầu"
+                                        class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 focus:outline-none focus:border-[#ff9600]">
+                                        <option value="open" ${t.status === 'open' ? 'selected' : ''}>Đang hỗ trợ</option>
+                                        <option value="resolved" ${t.status === 'resolved' ? 'selected' : ''}>Đã xử lý</option>
+                                        <option value="closed" ${t.status === 'closed' ? 'selected' : ''}>Đã đóng</option>
+                                    </select>
+                                    <button type="button" onclick="saveTicket(${tid})"
+                                        class="px-4 py-2 rounded-xl bg-[#ff9600] hover:bg-[#e58500] text-white text-xs font-extrabold transition-colors whitespace-nowrap">
+                                        Lưu phản hồi
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </article>`;
+            }).join('');
+        }
+
+        async function saveTicket(ticketId) {
+            const tid = Number(ticketId);
+            const statusEl = document.getElementById('status_' + tid);
+            const replyEl = document.getElementById('reply_' + tid);
+            if (!statusEl || !replyEl) return;
+
+            const status = statusEl.value;
+            const adminReply = replyEl.value.trim();
+
+            try {
+                const res = await fetch('/api/admin/support/tickets/update', {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: tid, status, adminReply }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.status === 401) {
+                    showLoginView('Phiên quản trị đã hết hạn. Vui lòng đăng nhập lại.');
+                    return;
+                }
+                if (!res.ok) {
+                    showToast(data.error || 'Không thể lưu phản hồi.', 'error');
+                    return;
+                }
+                showToast('Đã lưu phản hồi cho yêu cầu #' + tid + '.', 'success');
+                await Promise.all([loadTickets(), loadOverview()]);
+            } catch (err) {
+                showToast('Lỗi kết nối máy chủ.', 'error');
+            }
+        }
+
+        // Boot: verify existing Admin session cookie
+        checkAdminSession();
+    </script>
+</body>
+</html>

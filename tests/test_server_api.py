@@ -441,6 +441,220 @@ class TestServerApi(unittest.TestCase):
         self.assertEqual(len(resolved_tickets), 1)
         self.assertIn("khắc phục", resolved_tickets[0]["adminReply"])
 
+    def test_admin_panel_rbac_pro_ban_and_delete_flow(self):
+        # 1. /admin page is served with XSS-safe escaping
+        st_page, _, raw_page = self._req("GET", "/admin")
+        self.assertEqual(st_page, 200)
+        self.assertIn("Bảng điều khiển Admin", raw_page)
+        self.assertIn("function esc(", raw_page)
+
+        # 2. Create a regular user with 2 saved words and 1 AI scan
+        st_reg, hdrs_reg, raw_reg = self._req(
+            "POST",
+            "/api/auth/register",
+            {
+                "email": "learner_rbac@example.com",
+                "password": "UserPass123!",
+                "displayName": "Hoc Vien Test",
+            },
+        )
+        self.assertEqual(st_reg, 200)
+        reg_user = json.loads(raw_reg)["user"]
+        user_id = reg_user["id"]
+        user_cookie = hdrs_reg.get("Set-Cookie").split(";")[0]
+        self.assertEqual(reg_user["role"], "user")
+        self.assertEqual(reg_user["plan"], "free")
+        self.assertFalse(reg_user["isBanned"])
+
+        st_put, _, _ = self._req(
+            "PUT",
+            "/api/vocab/state",
+            {
+                "deck": [
+                    {"id": 1, "word": "resilient", "meaning": "kiên cường"},
+                    {"id": 2, "word": "catalyst", "meaning": "chất xúc tác"},
+                ],
+                "streakCount": 2,
+                "writingHistory": [],
+            },
+            headers={"Cookie": user_cookie},
+        )
+        self.assertEqual(st_put, 200)
+
+        st_ai, _, _ = self._req(
+            "POST",
+            "/api/ai/generate",
+            {"userPrompt": "word: resilient", "systemPrompt": "JSON", "responseSchema": {"type": "OBJECT"}},
+            headers={"Cookie": user_cookie},
+        )
+        self.assertEqual(st_ai, 200)
+
+        # 3. Non-admin user is rejected from all admin endpoints
+        st_non_admin_login, _, _ = self._req(
+            "POST",
+            "/api/admin/login",
+            {"email": "learner_rbac@example.com", "password": "UserPass123!"},
+        )
+        self.assertEqual(st_non_admin_login, 403)
+
+        st_non_admin_me, _, _ = self._req("GET", "/api/admin/me", headers={"Cookie": user_cookie})
+        self.assertEqual(st_non_admin_me, 401)
+
+        st_non_admin_ov, _, _ = self._req("GET", "/api/admin/overview", headers={"Cookie": user_cookie})
+        self.assertEqual(st_non_admin_ov, 401)
+
+        st_non_admin_plan, _, _ = self._req(
+            "POST",
+            "/api/admin/users/plan",
+            {"userId": user_id, "plan": "pro"},
+            headers={"Cookie": user_cookie},
+        )
+        self.assertEqual(st_non_admin_plan, 401)
+
+        # 4. Seeded Admin logs in with default credentials
+        st_admin_login, hdrs_admin, raw_admin = self._req(
+            "POST",
+            "/api/admin/login",
+            {"email": "thcsphqducanh28@gmail.com", "password": "Ducanh123@"},
+        )
+        self.assertEqual(st_admin_login, 200)
+        admin_user = json.loads(raw_admin)["user"]
+        admin_id = admin_user["id"]
+        self.assertEqual(admin_user["role"], "admin")
+        self.assertEqual(admin_user["plan"], "pro")
+        admin_cookie = hdrs_admin.get("Set-Cookie").split(";")[0]
+
+        st_me, _, raw_me = self._req("GET", "/api/admin/me", headers={"Cookie": admin_cookie})
+        self.assertEqual(st_me, 200)
+        self.assertEqual(json.loads(raw_me)["user"]["id"], admin_id)
+
+        # Admin session cookie also grants access to support tickets API
+        st_tix, _, _ = self._req("GET", "/api/admin/support/tickets", headers={"Cookie": admin_cookie})
+        self.assertEqual(st_tix, 200)
+
+        # 5. Overview reports accurate KPIs, wordCount, and aiUsedToday
+        st_ov, _, raw_ov = self._req("GET", "/api/admin/overview", headers={"Cookie": admin_cookie})
+        self.assertEqual(st_ov, 200)
+        ov = json.loads(raw_ov)
+        self.assertEqual(ov["dailyLimits"]["pro"], 50)
+        self.assertEqual(ov["summary"]["totalUsers"], 2)
+        self.assertEqual(ov["summary"]["proUsers"], 1)
+        self.assertEqual(ov["summary"]["totalWords"], 2)
+        self.assertEqual(ov["summary"]["totalAiUsedToday"], 1)
+        learner_row = next(u for u in ov["users"] if u["id"] == user_id)
+        self.assertEqual(learner_row["wordCount"], 2)
+        self.assertEqual(learner_row["aiUsedToday"], 1)
+
+        # Search filter works
+        st_search, _, raw_search = self._req(
+            "GET",
+            "/api/admin/overview?search=learner_rbac&plan=free&status=active",
+            headers={"Cookie": admin_cookie},
+        )
+        self.assertEqual(st_search, 200)
+        self.assertEqual(len(json.loads(raw_search)["users"]), 1)
+
+        # 6. Grant Pro -> AI limit upgrades to 50; Revoke Pro -> back to free limit
+        st_pro, _, raw_pro = self._req(
+            "POST",
+            "/api/admin/users/plan",
+            {"userId": user_id, "plan": "pro"},
+            headers={"Cookie": admin_cookie},
+        )
+        self.assertEqual(st_pro, 200)
+        self.assertEqual(json.loads(raw_pro)["user"]["plan"], "pro")
+
+        _, _, raw_cfg_pro = self._req("GET", "/api/config", headers={"Cookie": user_cookie})
+        cfg_pro = json.loads(raw_cfg_pro)
+        self.assertEqual(cfg_pro["user"]["plan"], "pro")
+        self.assertEqual(cfg_pro["dailyAiLimit"], 50)
+        self.assertEqual(cfg_pro["quota"]["limit"], 50)
+
+        st_free, _, raw_free = self._req(
+            "POST",
+            "/api/admin/users/plan",
+            {"userId": user_id, "plan": "free"},
+            headers={"Cookie": admin_cookie},
+        )
+        self.assertEqual(st_free, 200)
+        self.assertEqual(json.loads(raw_free)["user"]["plan"], "free")
+        _, _, raw_cfg_free = self._req("GET", "/api/config", headers={"Cookie": user_cookie})
+        self.assertEqual(json.loads(raw_cfg_free)["dailyAiLimit"], self.httpd.config.daily_ai_limit)
+
+        # 7. Self-ban & self-delete are rejected with 400 CANNOT_MODIFY_SELF
+        st_self_ban, _, raw_self_ban = self._req(
+            "POST",
+            "/api/admin/users/ban",
+            {"userId": admin_id, "isBanned": True},
+            headers={"Cookie": admin_cookie},
+        )
+        self.assertEqual(st_self_ban, 400)
+        self.assertEqual(json.loads(raw_self_ban)["code"], "CANNOT_MODIFY_SELF")
+
+        st_self_del, _, raw_self_del = self._req(
+            "POST",
+            "/api/admin/users/delete",
+            {"userId": admin_id},
+            headers={"Cookie": admin_cookie},
+        )
+        self.assertEqual(st_self_del, 400)
+        self.assertEqual(json.loads(raw_self_del)["code"], "CANNOT_MODIFY_SELF")
+
+        # 8. Ban user -> existing session invalidated immediately & login returns 403 ACCOUNT_BANNED
+        st_ban, _, raw_ban = self._req(
+            "POST",
+            "/api/admin/users/ban",
+            {"userId": user_id, "isBanned": True},
+            headers={"Cookie": admin_cookie},
+        )
+        self.assertEqual(st_ban, 200)
+        self.assertTrue(json.loads(raw_ban)["user"]["isBanned"])
+
+        st_state_banned, _, _ = self._req("GET", "/api/vocab/state", headers={"Cookie": user_cookie})
+        self.assertEqual(st_state_banned, 401)
+
+        st_login_banned, _, raw_login_banned = self._req(
+            "POST",
+            "/api/auth/login",
+            {"email": "learner_rbac@example.com", "password": "UserPass123!"},
+        )
+        self.assertEqual(st_login_banned, 403)
+        self.assertEqual(json.loads(raw_login_banned)["code"], "ACCOUNT_BANNED")
+
+        # 9. Unban user -> login works again
+        st_unban, _, raw_unban = self._req(
+            "POST",
+            "/api/admin/users/ban",
+            {"userId": user_id, "isBanned": False},
+            headers={"Cookie": admin_cookie},
+        )
+        self.assertEqual(st_unban, 200)
+        self.assertFalse(json.loads(raw_unban)["user"]["isBanned"])
+
+        st_login_ok, _, _ = self._req(
+            "POST",
+            "/api/auth/login",
+            {"email": "learner_rbac@example.com", "password": "UserPass123!"},
+        )
+        self.assertEqual(st_login_ok, 200)
+
+        # 10. Delete user -> removed from DB & login fails
+        st_del, _, raw_del = self._req(
+            "POST",
+            "/api/admin/users/delete",
+            {"userId": user_id},
+            headers={"Cookie": admin_cookie},
+        )
+        self.assertEqual(st_del, 200)
+        self.assertTrue(json.loads(raw_del)["ok"])
+
+        st_login_gone, _, _ = self._req(
+            "POST",
+            "/api/auth/login",
+            {"email": "learner_rbac@example.com", "password": "UserPass123!"},
+        )
+        self.assertEqual(st_login_gone, 401)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,7 @@ RUN useradd --create-home --shell /bin/bash appuser \
     && mkdir -p /var/data \
     && chown -R appuser:appuser /var/data /app
 
-COPY --chown=appuser:appuser server.py vocab_quiz.html admin_support.html ./
+COPY --chown=appuser:appuser server.py vocab_quiz.html admin.html admin_support.html ./
 COPY --chown=appuser:appuser backend ./backend
 COPY --chown=appuser:appuser static ./static
 

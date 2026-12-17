@@ -52,6 +52,11 @@ STATIC_FILES: dict[str, tuple[str, str]] = {
 }
 SESSION_TTL_SECONDS = 30 * 24 * 3600
 GUEST_TTL_SECONDS = 365 * 24 * 3600
+DEFAULT_ADMIN_EMAIL = "thcsphqducanh28@gmail.com"
+DEFAULT_ADMIN_PASSWORD_HASH = (
+    "pbkdf2_sha256$200000$1ef82bf7ca954f31004d92a16ce2ec22$"
+    "e4cabfb5b0a09a54936e6968bdbc383d8b5f2ddb8bda78946b54631d2624451e"
+)
 _EMAIL_RE = re.compile(r"^[^@\s]{1,80}@[^@\s]{1,120}\.[^@\s]{2,24}$")
 
 
@@ -80,6 +85,9 @@ class AppConfig:
     google_client_id: str = ""
     apple_client_id: str = ""
     secret_salt: str = ""
+    admin_email: str = DEFAULT_ADMIN_EMAIL
+    admin_password_hash: str = DEFAULT_ADMIN_PASSWORD_HASH
+    admin_password_override: bool = False
     admin_support_key: str = "vocabdaily-admin"
     trust_proxy: bool = False
     quiet_logs: bool = False
@@ -158,6 +166,14 @@ def load_config_from_env(base_dir: Optional[str] = None) -> AppConfig:
     secret_salt = _ensure_secret_salt(data_dir, get_var("SECRET_SALT", ""))
     primary_gemini = get_var("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
     gemini_models = _parse_csv_models(get_var("GEMINI_MODELS", ""), (primary_gemini,) + tuple(m for m in DEFAULT_GEMINI_MODELS if m != primary_gemini))
+    admin_email = get_var("ADMIN_EMAIL", DEFAULT_ADMIN_EMAIL).strip().lower() or DEFAULT_ADMIN_EMAIL
+    raw_admin_password = get_var("ADMIN_PASSWORD", "").strip()
+    if raw_admin_password:
+        admin_password_hash = hash_password(raw_admin_password)
+        admin_password_override = True
+    else:
+        admin_password_hash = DEFAULT_ADMIN_PASSWORD_HASH
+        admin_password_override = False
     return AppConfig(
         host=get_var("HOST", "0.0.0.0"),
         port=port,
@@ -177,6 +193,9 @@ def load_config_from_env(base_dir: Optional[str] = None) -> AppConfig:
         google_client_id=get_var("GOOGLE_CLIENT_ID", "").strip(),
         apple_client_id=get_var("APPLE_CLIENT_ID", "").strip(),
         secret_salt=secret_salt,
+        admin_email=admin_email,
+        admin_password_hash=admin_password_hash,
+        admin_password_override=admin_password_override,
         admin_support_key=get_var("ADMIN_SUPPORT_KEY", "vocabdaily-admin").strip() or "vocabdaily-admin",
         trust_proxy=get_var("TRUST_PROXY", "").lower() in ("1", "true", "yes"),
         quiet_logs=get_var("QUIET_LOGS", "").lower() in ("1", "true", "yes"),
@@ -190,7 +209,9 @@ def _public_user(user: dict) -> dict:
         "displayName": user["displayName"],
         "avatarUrl": user.get("avatarUrl") or "",
         "createdAt": int(user.get("createdAt") or 0),
-        "plan": "free",
+        "plan": user.get("plan") or "free",
+        "role": user.get("role") or "user",
+        "isBanned": bool(user.get("isBanned")),
     }
 
 
@@ -208,6 +229,12 @@ class VocabHTTPServer(http.server.ThreadingHTTPServer):
         config.secret_salt = _ensure_secret_salt(config.data_dir, config.secret_salt)
         self.config = config
         self.db = Database(os.path.join(config.data_dir, "vocabdaily.db"))
+        if config.admin_email:
+            self.db.ensure_admin_user(
+                config.admin_email,
+                config.admin_password_hash,
+                force_password=config.admin_password_override,
+            )
         self.ai_transport = ai_transport
         self.google_token_fetcher = google_token_fetcher
         super().__init__(server_address, handler_cls)
@@ -305,7 +332,15 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             return None, None
         tok_hash = hash_token(raw_tok)
         user = self.server.db.get_user_by_session_hash(tok_hash)
+        if not user or user.get("isBanned"):
+            return None, None
         return user, tok_hash
+
+    def _effective_ai_limit(self, user: Optional[dict]) -> int:
+        cfg = self.server.config
+        if user and user.get("plan") == "pro":
+            return max(cfg.daily_ai_limit, 50)
+        return cfg.daily_ai_limit
 
     def _resolve_actor_and_guest_cookie(self, user: Optional[dict]) -> tuple[str, Optional[str]]:
         if user:
@@ -321,6 +356,9 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
         return f"ip:{self._client_ip_hash()}", set_cookie
 
     def _is_valid_admin_request(self) -> bool:
+        user, _ = self._get_authenticated_user()
+        if user and user.get("role") == "admin" and not user.get("isBanned"):
+            return True
         expected = (self.server.config.admin_support_key or "").strip()
         provided = (self.headers.get("X-Admin-Key") or "").strip()
         return bool(expected and provided and hmac.compare_digest(provided, expected))
@@ -372,6 +410,10 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             self._serve_index_html()
             return
 
+        if parsed_path in ("/admin", "/admin/"):
+            self._serve_html_file("admin.html")
+            return
+
         if parsed_path in ("/admin/support", "/admin/support/"):
             self._serve_html_file("admin_support.html")
             return
@@ -395,7 +437,7 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             actor_key = f"user:{user['id']}" if user else f"guest:{guest_id}"
             day_key = today_utc7()
             used = self.server.db.get_ai_usage(actor_key, day_key)
-            limit = cfg.daily_ai_limit
+            limit = self._effective_ai_limit(user)
             self._send_json(
                 200,
                 {
@@ -436,6 +478,43 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 status=status_filter or None,
             )
             self._send_json(200, {"ok": True, "tickets": tickets})
+            return
+
+        if parsed_path == "/api/admin/me":
+            user, _ = self._get_authenticated_user()
+            if not user or user.get("role") != "admin" or user.get("isBanned"):
+                self._send_json(401, {"error": "Chưa đăng nhập tài khoản quản trị.", "code": "ADMIN_UNAUTHORIZED"})
+                return
+            self._send_json(200, {"ok": True, "user": _public_user(user)})
+            return
+
+        if parsed_path == "/api/admin/overview":
+            if not self._is_valid_admin_request():
+                self._send_json(401, {"error": "Bạn không có quyền truy cập trang quản trị.", "code": "ADMIN_UNAUTHORIZED"})
+                return
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            search = (qs.get("search") or [""])[0].strip()
+            plan_filter = (qs.get("plan") or [""])[0].strip().lower()
+            status_filter = (qs.get("status") or [""])[0].strip().lower()
+            cfg = self.server.config
+            overview = self.server.db.list_users_for_admin(
+                today_utc7(),
+                search=search,
+                plan_filter=plan_filter,
+                status_filter=status_filter,
+            )
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "summary": overview["summary"],
+                    "users": overview["users"],
+                    "dailyLimits": {
+                        "free": cfg.daily_ai_limit,
+                        "pro": max(cfg.daily_ai_limit, 50),
+                    },
+                },
+            )
             return
 
         if parsed_path == "/api/admin/support/tickets":
@@ -497,6 +576,15 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             if not user or not verify_password(password, user.get("passwordHash")):
                 self._send_json(401, {"error": "Email hoặc mật khẩu chưa chính xác.", "code": "INVALID_CREDENTIALS"})
                 return
+            if user.get("isBanned"):
+                self._send_json(
+                    403,
+                    {
+                        "error": "Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ quản trị viên.",
+                        "code": "ACCOUNT_BANNED",
+                    },
+                )
+                return
 
             cloud_state = self.server.db.get_vocab_state(user["id"])
             local_state = body.get("localState") if isinstance(body.get("localState"), dict) else None
@@ -530,6 +618,15 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 user = self.server.db.upsert_google_user(ginfo["sub"], ginfo["email"], ginfo["name"])
             except AccountConflictError as exc:
                 self._send_json(409, {"error": str(exc), "code": "ACCOUNT_CONFLICT"})
+                return
+            if user.get("isBanned"):
+                self._send_json(
+                    403,
+                    {
+                        "error": "Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ quản trị viên.",
+                        "code": "ACCOUNT_BANNED",
+                    },
+                )
                 return
             cloud_state = self.server.db.get_vocab_state(user["id"])
             local_state = body.get("localState") if isinstance(body.get("localState"), dict) else None
@@ -587,7 +684,7 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                     quota_store=SqliteQuotaStore(self.server.db),
                     actor_key=actor_key,
                     pool_config=cfg.to_free_pool_config(),
-                    daily_limit=cfg.daily_ai_limit,
+                    daily_limit=self._effective_ai_limit(user),
                     payload=body,
                     day_key=day_key,
                     transport=self.server.ai_transport,
@@ -645,6 +742,112 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 message=message,
             )
             self._send_json(201, {"ok": True, "ticket": ticket}, cookies=cookies_out)
+            return
+
+        if parsed_path == "/api/admin/login":
+            body = self._read_json_body()
+            if body is None:
+                return
+            email = str(body.get("email") or "").strip().lower()
+            password = str(body.get("password") or "")
+            user = self.server.db.get_user_by_email(email)
+            if not user or not verify_password(password, user.get("passwordHash")):
+                self._send_json(401, {"error": "Email hoặc mật khẩu quản trị chưa chính xác.", "code": "INVALID_CREDENTIALS"})
+                return
+            if user.get("role") != "admin":
+                self._send_json(403, {"error": "Tài khoản này không có quyền quản trị viên.", "code": "FORBIDDEN"})
+                return
+            if user.get("isBanned"):
+                self._send_json(
+                    403,
+                    {
+                        "error": "Tài khoản của bạn đã bị tạm khóa. Vui lòng liên hệ quản trị viên.",
+                        "code": "ACCOUNT_BANNED",
+                    },
+                )
+                return
+            raw_token = issue_session(self.server.db, user["id"], ttl_seconds=SESSION_TTL_SECONDS)
+            cookie = format_cookie(SESSION_COOKIE_NAME, raw_token, max_age=SESSION_TTL_SECONDS, secure=self._is_https())
+            self._send_json(200, {"ok": True, "user": _public_user(user)}, cookies=[cookie])
+            return
+
+        if parsed_path == "/api/admin/users/plan":
+            if not self._is_valid_admin_request():
+                self._send_json(401, {"error": "Bạn không có quyền thực hiện thao tác này.", "code": "ADMIN_UNAUTHORIZED"})
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            try:
+                target_id = int(body.get("userId") or 0)
+            except (TypeError, ValueError):
+                target_id = 0
+            if target_id <= 0:
+                self._send_json(400, {"error": "Mã người dùng không hợp lệ.", "code": "INVALID_USER_ID"})
+                return
+            plan = str(body.get("plan") or "").strip().lower()
+            if plan not in ("free", "pro"):
+                self._send_json(400, {"error": "Gói tài khoản phải là free hoặc pro.", "code": "INVALID_PLAN"})
+                return
+            updated = self.server.db.set_user_plan(target_id, plan)
+            if not updated:
+                self._send_json(404, {"error": "Không tìm thấy người dùng.", "code": "USER_NOT_FOUND"})
+                return
+            self._send_json(200, {"ok": True, "user": _public_user(updated)})
+            return
+
+        if parsed_path == "/api/admin/users/ban":
+            if not self._is_valid_admin_request():
+                self._send_json(401, {"error": "Bạn không có quyền thực hiện thao tác này.", "code": "ADMIN_UNAUTHORIZED"})
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            try:
+                target_id = int(body.get("userId") or 0)
+            except (TypeError, ValueError):
+                target_id = 0
+            if target_id <= 0:
+                self._send_json(400, {"error": "Mã người dùng không hợp lệ.", "code": "INVALID_USER_ID"})
+                return
+            raw_banned = body.get("isBanned")
+            if not isinstance(raw_banned, bool):
+                self._send_json(400, {"error": "Trạng thái khóa không hợp lệ.", "code": "INVALID_BAN_FLAG"})
+                return
+            actor, _ = self._get_authenticated_user()
+            if actor and actor["id"] == target_id:
+                self._send_json(400, {"error": "Không thể tự khóa tài khoản quản trị đang đăng nhập.", "code": "CANNOT_MODIFY_SELF"})
+                return
+            updated = self.server.db.set_user_banned(target_id, raw_banned)
+            if not updated:
+                self._send_json(404, {"error": "Không tìm thấy người dùng.", "code": "USER_NOT_FOUND"})
+                return
+            self._send_json(200, {"ok": True, "user": _public_user(updated)})
+            return
+
+        if parsed_path == "/api/admin/users/delete":
+            if not self._is_valid_admin_request():
+                self._send_json(401, {"error": "Bạn không có quyền thực hiện thao tác này.", "code": "ADMIN_UNAUTHORIZED"})
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            try:
+                target_id = int(body.get("userId") or 0)
+            except (TypeError, ValueError):
+                target_id = 0
+            if target_id <= 0:
+                self._send_json(400, {"error": "Mã người dùng không hợp lệ.", "code": "INVALID_USER_ID"})
+                return
+            actor, _ = self._get_authenticated_user()
+            if actor and actor["id"] == target_id:
+                self._send_json(400, {"error": "Không thể tự xóa tài khoản quản trị đang đăng nhập.", "code": "CANNOT_MODIFY_SELF"})
+                return
+            deleted = self.server.db.delete_user_account(target_id)
+            if not deleted:
+                self._send_json(404, {"error": "Không tìm thấy người dùng.", "code": "USER_NOT_FOUND"})
+                return
+            self._send_json(200, {"ok": True})
             return
 
         if parsed_path == "/api/admin/support/tickets/update":

@@ -27,6 +27,10 @@ services:
         value: "true"
       - key: SECRET_SALT
         generateValue: true
+      - key: ADMIN_EMAIL
+        value: thcsphqducanh28@gmail.com
+      - key: ADMIN_PASSWORD
+        sync: false
       - key: ADMIN_SUPPORT_KEY
         generateValue: true
       - key: GEMINI_API_KEY
