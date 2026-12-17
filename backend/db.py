@@ -1,0 +1,692 @@
+import datetime
+import json
+import math
+import os
+import re
+import sqlite3
+import threading
+import time
+from typing import Any, Optional
+
+MAX_DECK_WORDS = 5000
+MAX_WRITING_HISTORY = 50
+DEFAULT_DAILY_GOAL = 15
+MAX_DAILY_LOG_DAYS = 120
+_DATE_KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def _clamp_int(val: Any, default: int = 0, lo: Optional[int] = None, hi: Optional[int] = None) -> int:
+    if isinstance(val, bool):
+        n = default
+    elif isinstance(val, float) and not math.isfinite(val):
+        n = default
+    else:
+        try:
+            n = int(val)
+        except (TypeError, ValueError, OverflowError):
+            n = default
+    if lo is not None and n < lo:
+        n = lo
+    if hi is not None and n > hi:
+        n = hi
+    return n
+
+
+def normalize_word_item(raw: Any, fallback_id: int = 1) -> Optional[dict]:
+    if not isinstance(raw, dict):
+        return None
+    word = str(raw.get("word") or "").strip()
+    if not word or len(word) > 160:
+        return None
+    now_ms = int(time.time() * 1000)
+    return {
+        "id": _clamp_int(raw.get("id"), default=fallback_id, lo=1),
+        "word": word,
+        "pos": str(raw.get("pos") or "n").strip()[:32] or "n",
+        "phonetic": str(raw.get("phonetic") or "").strip()[:120],
+        "meaning": str(raw.get("meaning") or "").strip()[:400],
+        "example": str(raw.get("example") or "").strip()[:600],
+        "topic": str(raw.get("topic") or "Chưa phân loại").strip()[:120] or "Chưa phân loại",
+        "mastery": _clamp_int(raw.get("mastery"), default=0, lo=0, hi=5),
+        "lastReviewedAt": _clamp_int(raw.get("lastReviewedAt"), default=0, lo=0),
+        "nextReviewAt": _clamp_int(raw.get("nextReviewAt"), default=0, lo=0),
+        "wrongCount": _clamp_int(raw.get("wrongCount"), default=0, lo=0),
+        "reviewCount": _clamp_int(raw.get("reviewCount"), default=0, lo=0),
+        "addedAt": _clamp_int(raw.get("addedAt"), default=now_ms, lo=0),
+    }
+
+
+def normalize_writing_entry(raw: Any) -> Optional[dict]:
+    if not isinstance(raw, dict):
+        return None
+    entry_id = _clamp_int(raw.get("id"), default=0, lo=1)
+    vi_text = str(raw.get("viText") or "").strip()
+    if not entry_id or not vi_text:
+        return None
+    return {
+        "id": entry_id,
+        "createdAt": _clamp_int(raw.get("createdAt"), default=entry_id, lo=0),
+        "topic": str(raw.get("topic") or "Tổng hợp").strip()[:120],
+        "targetWords": raw.get("targetWords") if isinstance(raw.get("targetWords"), list) else [],
+        "viText": vi_text[:4000],
+        "userAnswer": str(raw.get("userAnswer") or "")[:6000],
+        "score": _clamp_int(raw.get("score"), default=0, lo=0, hi=100),
+        "summary": str(raw.get("summary") or "")[:1500],
+        "gradeResult": raw.get("gradeResult") if isinstance(raw.get("gradeResult"), dict) else None,
+    }
+
+
+def _sanitize_daily_goal(val: Any) -> int:
+    if isinstance(val, bool):
+        return DEFAULT_DAILY_GOAL
+    if isinstance(val, float) and not math.isfinite(val):
+        return DEFAULT_DAILY_GOAL
+    try:
+        n = int(val)
+    except (TypeError, ValueError, OverflowError):
+        return DEFAULT_DAILY_GOAL
+    if 1 <= n <= 200:
+        return n
+    return DEFAULT_DAILY_GOAL
+
+
+def _sanitize_daily_log(raw_log: Any) -> dict[str, dict[str, int]]:
+    if not isinstance(raw_log, dict):
+        return {}
+    max_year = datetime.date.today().year + 1
+    cleaned: dict[str, dict[str, int]] = {}
+    for k, v in raw_log.items():
+        if not isinstance(k, str) or not _DATE_KEY_RE.match(k) or not isinstance(v, dict):
+            continue
+        try:
+            parsed_date = datetime.date.fromisoformat(k)
+        except ValueError:
+            continue
+        if parsed_date.year > max_year:
+            continue
+        reviewed = _clamp_int(v.get("reviewed"), default=0, lo=0, hi=100_000)
+        correct = _clamp_int(v.get("correct"), default=0, lo=0, hi=reviewed)
+        cleaned[k] = {"reviewed": reviewed, "correct": correct}
+    if len(cleaned) > MAX_DAILY_LOG_DAYS:
+        keep_keys = sorted(cleaned.keys(), reverse=True)[:MAX_DAILY_LOG_DAYS]
+        cleaned = {k: cleaned[k] for k in keep_keys}
+    return cleaned
+
+
+def sanitize_vocab_state(state: Any) -> dict:
+    if not isinstance(state, dict):
+        state = {}
+    raw_deck = state.get("deck") if isinstance(state.get("deck"), list) else []
+    deck = []
+    seen_words = set()
+    used_ids = set()
+    next_id = 1
+    for item in raw_deck:
+        norm = normalize_word_item(item, fallback_id=next_id)
+        if not norm:
+            continue
+        key = norm["word"].lower()
+        if key in seen_words:
+            continue
+        seen_words.add(key)
+        if norm["id"] in used_ids:
+            while next_id in used_ids:
+                next_id += 1
+            norm["id"] = next_id
+        used_ids.add(norm["id"])
+        next_id = max(next_id, norm["id"] + 1)
+        deck.append(norm)
+        if len(deck) >= MAX_DECK_WORDS:
+            break
+
+    raw_hist = state.get("writingHistory") if isinstance(state.get("writingHistory"), list) else []
+    hist_by_id = {}
+    for entry in raw_hist:
+        nh = normalize_writing_entry(entry)
+        if nh and nh["id"] not in hist_by_id:
+            hist_by_id[nh["id"]] = nh
+    history = sorted(hist_by_id.values(), key=lambda h: h["createdAt"], reverse=True)[:MAX_WRITING_HISTORY]
+
+    return {
+        "deck": deck,
+        "streakCount": _clamp_int(state.get("streakCount"), default=0, lo=0),
+        "writingHistory": history,
+        "dailyGoal": _sanitize_daily_goal(state.get("dailyGoal")),
+        "dailyLog": _sanitize_daily_log(state.get("dailyLog")),
+        "updatedAt": state.get("updatedAt") if isinstance(state.get("updatedAt"), str) else None,
+    }
+
+
+def merge_vocab_states(cloud_state: dict, local_state: dict) -> dict:
+    cloud = sanitize_vocab_state(cloud_state)
+    local = sanitize_vocab_state(local_state)
+
+    merged_by_key: dict[str, dict] = {}
+    order: list[str] = []
+
+    for w in cloud["deck"]:
+        k = w["word"].lower()
+        merged_by_key[k] = dict(w)
+        order.append(k)
+
+    for w in local["deck"]:
+        k = w["word"].lower()
+        if k not in merged_by_key:
+            merged_by_key[k] = dict(w)
+            order.append(k)
+        else:
+            c = merged_by_key[k]
+            c["mastery"] = max(c["mastery"], w["mastery"])
+            c["lastReviewedAt"] = max(c["lastReviewedAt"], w["lastReviewedAt"])
+            c["nextReviewAt"] = max(c["nextReviewAt"], w["nextReviewAt"])
+            c["reviewCount"] = max(c["reviewCount"], w["reviewCount"])
+            c["wrongCount"] = max(c["wrongCount"], w["wrongCount"])
+            if not c["phonetic"] and w["phonetic"]:
+                c["phonetic"] = w["phonetic"]
+            if not c["example"] and w["example"]:
+                c["example"] = w["example"]
+            if not c["meaning"] and w["meaning"]:
+                c["meaning"] = w["meaning"]
+            if c["addedAt"] and w["addedAt"]:
+                c["addedAt"] = min(c["addedAt"], w["addedAt"])
+
+    used_ids = set()
+    next_id = 1
+    merged_deck = []
+    for k in order[:MAX_DECK_WORDS]:
+        item = merged_by_key[k]
+        if item["id"] in used_ids:
+            while next_id in used_ids:
+                next_id += 1
+            item["id"] = next_id
+        used_ids.add(item["id"])
+        next_id = max(next_id, item["id"] + 1)
+        merged_deck.append(item)
+
+    hist_map = {h["id"]: h for h in cloud["writingHistory"]}
+    for h in local["writingHistory"]:
+        if h["id"] not in hist_map:
+            hist_map[h["id"]] = h
+    merged_hist = sorted(hist_map.values(), key=lambda x: x["createdAt"], reverse=True)[:MAX_WRITING_HISTORY]
+
+    merged_log: dict[str, dict[str, int]] = {}
+    for dkey in set(cloud["dailyLog"].keys()) | set(local["dailyLog"].keys()):
+        c_ent = cloud["dailyLog"].get(dkey, {"reviewed": 0, "correct": 0})
+        l_ent = local["dailyLog"].get(dkey, {"reviewed": 0, "correct": 0})
+        rev = max(c_ent["reviewed"], l_ent["reviewed"])
+        cor = min(rev, max(c_ent["correct"], l_ent["correct"]))
+        merged_log[dkey] = {"reviewed": rev, "correct": cor}
+    if len(merged_log) > MAX_DAILY_LOG_DAYS:
+        keep_keys = sorted(merged_log.keys(), reverse=True)[:MAX_DAILY_LOG_DAYS]
+        merged_log = {k: merged_log[k] for k in keep_keys}
+
+    has_cloud_goal = False
+    if isinstance(cloud_state, dict) and cloud_state.get("updatedAt") is not None:
+        raw_g = cloud_state.get("dailyGoal")
+        if not isinstance(raw_g, bool) and isinstance(raw_g, (int, float)) and math.isfinite(raw_g):
+            has_cloud_goal = 1 <= int(raw_g) <= 200
+    merged_goal = cloud["dailyGoal"] if has_cloud_goal else local["dailyGoal"]
+
+    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    return {
+        "deck": merged_deck,
+        "streakCount": max(cloud["streakCount"], local["streakCount"]),
+        "writingHistory": merged_hist,
+        "dailyGoal": merged_goal,
+        "dailyLog": merged_log,
+        "updatedAt": now_iso,
+    }
+
+
+class DuplicateEmailError(ValueError):
+    """Raised when attempting to create a user with an already registered email."""
+
+
+class AccountConflictError(ValueError):
+    """Raised when Google Sign-In collides with an unverified password account."""
+
+
+class Database:
+    def __init__(self, db_path: str):
+        parent = os.path.dirname(os.path.abspath(db_path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        self.db_path = db_path
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(db_path, check_same_thread=False, isolation_level=None)
+        self._conn.row_factory = sqlite3.Row
+        with self._lock:
+            self._conn.execute("PRAGMA journal_mode=WAL;")
+            self._conn.execute("PRAGMA synchronous=NORMAL;")
+            self._conn.execute("PRAGMA foreign_keys=ON;")
+            self._conn.execute("PRAGMA busy_timeout=5000;")
+            self._init_schema()
+
+    def _init_schema(self) -> None:
+        self._conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS users (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT,
+                display_name TEXT NOT NULL,
+                google_sub TEXT UNIQUE,
+                created_at INTEGER NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS sessions (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                expires_at INTEGER NOT NULL,
+                created_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON sessions(user_id);
+
+            CREATE TABLE IF NOT EXISTS user_states (
+                user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                deck_json TEXT NOT NULL,
+                streak_count INTEGER NOT NULL DEFAULT 0,
+                writing_history_json TEXT NOT NULL,
+                daily_goal INTEGER NOT NULL DEFAULT 15,
+                daily_log_json TEXT NOT NULL DEFAULT '{}',
+                updated_at TEXT NOT NULL
+            );
+
+            CREATE TABLE IF NOT EXISTS ai_usage (
+                actor_key TEXT NOT NULL,
+                day_utc TEXT NOT NULL,
+                used_count INTEGER NOT NULL DEFAULT 0,
+                PRIMARY KEY (actor_key, day_utc)
+            );
+
+            CREATE TABLE IF NOT EXISTS support_tickets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER,
+                guest_key TEXT NOT NULL DEFAULT '',
+                contact_email TEXT NOT NULL DEFAULT '',
+                user_name TEXT NOT NULL DEFAULT '',
+                category TEXT NOT NULL DEFAULT 'general',
+                subject TEXT NOT NULL,
+                message TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open',
+                admin_reply TEXT NOT NULL DEFAULT '',
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets(user_id);
+            CREATE INDEX IF NOT EXISTS idx_support_tickets_guest ON support_tickets(guest_key);
+            CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON support_tickets(status);
+            """
+        )
+        cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(user_states)").fetchall()}
+        if "daily_goal" not in cols:
+            self._conn.execute("ALTER TABLE user_states ADD COLUMN daily_goal INTEGER NOT NULL DEFAULT 15")
+        if "daily_log_json" not in cols:
+            self._conn.execute("ALTER TABLE user_states ADD COLUMN daily_log_json TEXT NOT NULL DEFAULT '{}'")
+        user_cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(users)").fetchall()}
+        if "avatar_url" not in user_cols:
+            self._conn.execute("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''")
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+    @staticmethod
+    def _row_to_user(row: Optional[sqlite3.Row]) -> Optional[dict]:
+        if row is None:
+            return None
+        return {
+            "id": int(row["id"]),
+            "email": row["email"],
+            "passwordHash": row["password_hash"],
+            "displayName": row["display_name"],
+            "googleSub": row["google_sub"],
+            "avatarUrl": row["avatar_url"] if "avatar_url" in row.keys() and row["avatar_url"] else "",
+            "createdAt": int(row["created_at"]),
+        }
+
+    def create_user(
+        self,
+        email: str,
+        password_hash: Optional[str],
+        display_name: str,
+        google_sub: Optional[str] = None,
+    ) -> dict:
+        norm_email = email.strip().lower()
+        clean_name = (display_name or norm_email.split("@")[0]).strip()[:80]
+        now_ts = int(time.time())
+        with self._lock:
+            try:
+                cur = self._conn.execute(
+                    """
+                    INSERT INTO users (email, password_hash, display_name, google_sub, created_at)
+                    VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (norm_email, password_hash, clean_name, google_sub, now_ts),
+                )
+                uid = int(cur.lastrowid)
+                row = self._conn.execute("SELECT * FROM users WHERE id = ?", (uid,)).fetchone()
+                return self._row_to_user(row)
+            except sqlite3.IntegrityError as exc:
+                raise DuplicateEmailError("Email này đã được đăng ký.") from exc
+
+    def get_user_by_email(self, email: str) -> Optional[dict]:
+        norm_email = email.strip().lower()
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM users WHERE email = ?", (norm_email,)).fetchone()
+            return self._row_to_user(row)
+
+    def update_user_profile(
+        self,
+        user_id: int,
+        display_name: Optional[str] = None,
+        avatar_url: Optional[str] = None,
+    ) -> Optional[dict]:
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM users WHERE id = ?", (int(user_id),)).fetchone()
+            if row is None:
+                return None
+            new_name = row["display_name"]
+            if display_name is not None:
+                cleaned = str(display_name).strip()[:60]
+                if cleaned:
+                    new_name = cleaned
+            new_avatar = row["avatar_url"] if "avatar_url" in row.keys() and row["avatar_url"] else ""
+            if avatar_url is not None:
+                av = str(avatar_url).strip()
+                if av == "" or av.startswith("preset:") or (av.startswith("data:image/") and len(av) <= 65536):
+                    new_avatar = av
+            self._conn.execute(
+                "UPDATE users SET display_name = ?, avatar_url = ? WHERE id = ?",
+                (new_name, new_avatar, int(user_id)),
+            )
+            updated = self._conn.execute("SELECT * FROM users WHERE id = ?", (int(user_id),)).fetchone()
+            return self._row_to_user(updated)
+
+    def get_user_by_google_sub(self, google_sub: str) -> Optional[dict]:
+        with self._lock:
+            row = self._conn.execute("SELECT * FROM users WHERE google_sub = ?", (google_sub,)).fetchone()
+            return self._row_to_user(row)
+
+    def upsert_google_user(self, google_sub: str, email: str, display_name: str) -> dict:
+        norm_email = email.strip().lower()
+        clean_name = (display_name or norm_email.split("@")[0]).strip()[:80]
+        with self._lock:
+            by_sub = self.get_user_by_google_sub(google_sub)
+            if by_sub:
+                return by_sub
+            by_email = self.get_user_by_email(norm_email)
+            if by_email:
+                raise AccountConflictError(
+                    "Email này đã được đăng ký bằng mật khẩu. Vui lòng đăng nhập bằng Email và Mật khẩu của bạn."
+                )
+            return self.create_user(norm_email, None, clean_name, google_sub=google_sub)
+
+    def create_session(self, user_id: int, token_hash: str, expires_at: int) -> None:
+        now_ts = int(time.time())
+        with self._lock:
+            self._conn.execute(
+                "INSERT OR REPLACE INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)",
+                (token_hash, user_id, int(expires_at), now_ts),
+            )
+
+    def get_user_by_session_hash(self, token_hash: str, now_ts: Optional[int] = None) -> Optional[dict]:
+        if not token_hash:
+            return None
+        check_ts = int(time.time()) if now_ts is None else int(now_ts)
+        with self._lock:
+            row = self._conn.execute(
+                """
+                SELECT u.* FROM sessions s
+                JOIN users u ON u.id = s.user_id
+                WHERE s.token_hash = ? AND s.expires_at > ?
+                """,
+                (token_hash, check_ts),
+            ).fetchone()
+            return self._row_to_user(row)
+
+    def delete_session(self, token_hash: str) -> None:
+        if not token_hash:
+            return
+        with self._lock:
+            self._conn.execute("DELETE FROM sessions WHERE token_hash = ?", (token_hash,))
+
+    def get_vocab_state(self, user_id: int) -> dict:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT deck_json, streak_count, writing_history_json, daily_goal, daily_log_json, updated_at FROM user_states WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+            if row is None:
+                return {"deck": [], "streakCount": 0, "writingHistory": [], "dailyGoal": DEFAULT_DAILY_GOAL, "dailyLog": {}, "updatedAt": None}
+            return sanitize_vocab_state(
+                {
+                    "deck": json.loads(row["deck_json"]),
+                    "streakCount": int(row["streak_count"]),
+                    "writingHistory": json.loads(row["writing_history_json"]),
+                    "dailyGoal": int(row["daily_goal"]) if row["daily_goal"] is not None else DEFAULT_DAILY_GOAL,
+                    "dailyLog": json.loads(row["daily_log_json"] or "{}"),
+                    "updatedAt": row["updated_at"],
+                }
+            )
+
+    def save_vocab_state(self, user_id: int, state: dict) -> dict:
+        clean = sanitize_vocab_state(state)
+        now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+        clean["updatedAt"] = now_iso
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO user_states (user_id, deck_json, streak_count, writing_history_json, daily_goal, daily_log_json, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(user_id) DO UPDATE SET
+                    deck_json = excluded.deck_json,
+                    streak_count = excluded.streak_count,
+                    writing_history_json = excluded.writing_history_json,
+                    daily_goal = excluded.daily_goal,
+                    daily_log_json = excluded.daily_log_json,
+                    updated_at = excluded.updated_at
+                """,
+                (
+                    user_id,
+                    json.dumps(clean["deck"], ensure_ascii=False),
+                    clean["streakCount"],
+                    json.dumps(clean["writingHistory"], ensure_ascii=False),
+                    clean["dailyGoal"],
+                    json.dumps(clean["dailyLog"], ensure_ascii=False),
+                    now_iso,
+                ),
+            )
+        return clean
+
+    def get_ai_usage(self, actor_key: str, day_utc: str) -> int:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT used_count FROM ai_usage WHERE actor_key = ? AND day_utc = ?",
+                (actor_key, day_utc),
+            ).fetchone()
+            return int(row["used_count"]) if row else 0
+
+    def try_reserve_ai_quota(self, actor_key: str, day_utc: str, limit: int) -> tuple[bool, int]:
+        max_limit = max(0, int(limit))
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    "INSERT OR IGNORE INTO ai_usage (actor_key, day_utc, used_count) VALUES (?, ?, 0)",
+                    (actor_key, day_utc),
+                )
+                cur = self._conn.execute(
+                    """
+                    UPDATE ai_usage
+                    SET used_count = used_count + 1
+                    WHERE actor_key = ? AND day_utc = ? AND used_count < ?
+                    """,
+                    (actor_key, day_utc, max_limit),
+                )
+                updated = cur.rowcount == 1
+                row = self._conn.execute(
+                    "SELECT used_count FROM ai_usage WHERE actor_key = ? AND day_utc = ?",
+                    (actor_key, day_utc),
+                ).fetchone()
+                used = int(row["used_count"]) if row else 0
+                self._conn.execute("COMMIT")
+                return updated, used
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
+
+    def release_ai_quota(self, actor_key: str, day_utc: str) -> int:
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                self._conn.execute(
+                    """
+                    UPDATE ai_usage
+                    SET used_count = CASE WHEN used_count > 0 THEN used_count - 1 ELSE 0 END
+                    WHERE actor_key = ? AND day_utc = ?
+                    """,
+                    (actor_key, day_utc),
+                )
+                row = self._conn.execute(
+                    "SELECT used_count FROM ai_usage WHERE actor_key = ? AND day_utc = ?",
+                    (actor_key, day_utc),
+                ).fetchone()
+                used = int(row["used_count"]) if row else 0
+                self._conn.execute("COMMIT")
+                return used
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
+
+    @staticmethod
+    def _row_to_ticket(row: sqlite3.Row) -> dict:
+        return {
+            "id": int(row["id"]),
+            "userId": int(row["user_id"]) if row["user_id"] is not None else None,
+            "contactEmail": str(row["contact_email"] or ""),
+            "userName": str(row["user_name"] or ""),
+            "category": str(row["category"] or "general"),
+            "subject": str(row["subject"] or ""),
+            "message": str(row["message"] or ""),
+            "status": str(row["status"] or "open"),
+            "adminReply": str(row["admin_reply"] or ""),
+            "createdAt": int(row["created_at"] or 0),
+            "updatedAt": int(row["updated_at"] or 0),
+        }
+
+    def create_support_ticket(
+        self,
+        *,
+        user_id: Optional[int],
+        guest_key: str,
+        contact_email: str,
+        user_name: str,
+        category: str,
+        subject: str,
+        message: str,
+    ) -> dict:
+        now = int(time.time())
+        clean_cat = category if category in ("bug", "account", "feature", "billing", "general") else "general"
+        with self._lock:
+            cur = self._conn.execute(
+                """
+                INSERT INTO support_tickets (
+                    user_id, guest_key, contact_email, user_name, category,
+                    subject, message, status, admin_reply, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'open', '', ?, ?)
+                """,
+                (
+                    user_id,
+                    guest_key[:120],
+                    contact_email[:160],
+                    user_name[:80],
+                    clean_cat,
+                    subject[:160],
+                    message[:3000],
+                    now,
+                    now,
+                ),
+            )
+            row = self._conn.execute(
+                "SELECT * FROM support_tickets WHERE id = ?",
+                (cur.lastrowid,),
+            ).fetchone()
+            return self._row_to_ticket(row)
+
+    def list_user_support_tickets(
+        self,
+        *,
+        user_id: Optional[int],
+        guest_key: str,
+        status: Optional[str] = None,
+    ) -> list[dict]:
+        valid_status = status if status in ("open", "resolved", "closed") else None
+        with self._lock:
+            clauses: list[str] = []
+            params: list[Any] = []
+            if user_id is not None and guest_key:
+                clauses.append("(user_id = ? OR guest_key = ?)")
+                params.extend([user_id, guest_key])
+            elif user_id is not None:
+                clauses.append("user_id = ?")
+                params.append(user_id)
+            elif guest_key:
+                clauses.append("guest_key = ?")
+                params.append(guest_key)
+            else:
+                return []
+            if valid_status:
+                clauses.append("status = ?")
+                params.append(valid_status)
+            sql = f"SELECT * FROM support_tickets WHERE {' AND '.join(clauses)} ORDER BY created_at DESC, id DESC LIMIT 100"
+            rows = self._conn.execute(sql, tuple(params)).fetchall()
+            return [self._row_to_ticket(r) for r in rows]
+
+    def list_all_support_tickets(self, status: Optional[str] = None, limit: int = 200) -> list[dict]:
+        valid_status = status if status in ("open", "resolved", "closed") else None
+        max_rows = max(1, min(500, int(limit)))
+        with self._lock:
+            if valid_status:
+                rows = self._conn.execute(
+                    "SELECT * FROM support_tickets WHERE status = ? ORDER BY created_at DESC, id DESC LIMIT ?",
+                    (valid_status, max_rows),
+                ).fetchall()
+            else:
+                rows = self._conn.execute(
+                    "SELECT * FROM support_tickets ORDER BY created_at DESC, id DESC LIMIT ?",
+                    (max_rows,),
+                ).fetchall()
+            return [self._row_to_ticket(r) for r in rows]
+
+    def update_support_ticket_admin(
+        self,
+        ticket_id: int,
+        *,
+        status: Optional[str] = None,
+        admin_reply: Optional[str] = None,
+    ) -> Optional[dict]:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM support_tickets WHERE id = ?",
+                (int(ticket_id),),
+            ).fetchone()
+            if not row:
+                return None
+            new_status = status if status in ("open", "resolved", "closed") else str(row["status"])
+            new_reply = str(admin_reply)[:3000] if admin_reply is not None else str(row["admin_reply"])
+            now = int(time.time())
+            self._conn.execute(
+                """
+                UPDATE support_tickets
+                SET status = ?, admin_reply = ?, updated_at = ?
+                WHERE id = ?
+                """,
+                (new_status, new_reply, now, int(ticket_id)),
+            )
+            updated = self._conn.execute(
+                "SELECT * FROM support_tickets WHERE id = ?",
+                (int(ticket_id),),
+            ).fetchone()
+            return self._row_to_ticket(updated) if updated else None

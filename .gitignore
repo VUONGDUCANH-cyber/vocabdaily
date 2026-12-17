@@ -1,0 +1,21 @@
+# Biến môi trường & khóa bí mật
+.env
+.env.*
+!.env.example
+
+# Cơ sở dữ liệu SQLite người dùng
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Dữ liệu cá nhân cũ (không đẩy lên Git công khai)
+taskly_server_data.json
+owner_vocab_backup.json
+session_backups/
+
+# Python & công cụ tạm
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.superpowers/

@@ -1,0 +1,1682 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VocabDaily - Học Từ Vựng Thông Minh</title>
+    <link rel="icon" type="image/png" href="/static/mascot/mascot_logo.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="relative selection:bg-amber-200 selection:text-amber-950">
+
+    <!-- Decorative Outer Clouds (Desktop) -->
+    <div class="bg-cloud bg-cloud-1 hidden xl:block" aria-hidden="true"></div>
+    <div class="bg-cloud bg-cloud-2 hidden xl:block" aria-hidden="true"></div>
+
+    <!-- Inline Lucide SVG Sprite (zero external icon CDN) -->
+    <svg xmlns="http://www.w3.org/2000/svg" class="hidden" aria-hidden="true">
+        <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+        <symbol id="i-bar-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
+        <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></symbol>
+        <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></symbol>
+        <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+        <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></symbol>
+        <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></symbol>
+        <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+        <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+        <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></symbol>
+        <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+        <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+        <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+        <symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+        <symbol id="i-mouse" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v4"/></symbol>
+        <symbol id="i-notebook" viewBox="0 0 24 24"><path d="M2 6h4"/><path d="M2 10h4"/><path d="M2 14h4"/><path d="M2 18h4"/><rect width="16" height="20" x="4" y="2" rx="2"/><path d="M16 2v20"/></symbol>
+        <symbol id="i-pen-line" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+        <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+        <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+        <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+        <symbol id="i-save" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+        <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+        <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/></symbol>
+        <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/><path d="M5 3v4"/><path d="M19 17v4"/><path d="M3 5h4"/><path d="M17 19h4"/></symbol>
+        <symbol id="i-star" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
+        <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+        <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+        <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></symbol>
+        <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></symbol>
+        <symbol id="i-volume" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></symbol>
+        <symbol id="i-volume-x" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+        <symbol id="i-zap" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></symbol>
+    </svg>
+
+    <!-- Top Navigation Bar -->
+    <header class="bento-header sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
+            <!-- Brand Logo -->
+            <button type="button" onclick="switchTab('review')" class="flex items-center gap-2.5 shrink-0 group">
+                <img src="/static/mascot/mascot_logo.png" alt="VocabDaily" class="w-10 h-10 rounded-xl bg-white p-0.5 object-contain shadow-xs border border-amber-100 group-hover:scale-105 transition-transform">
+                <div class="flex flex-col text-left leading-tight">
+                    <span class="text-base sm:text-lg font-extrabold tracking-tight text-neutral-900">VOCAB<span class="text-[#ff9600]">DAILY</span></span>
+                    <span class="hidden sm:block text-[10px] font-bold text-neutral-400">Luyện từ vựng mỗi ngày</span>
+                </div>
+            </button>
+
+            <!-- Desktop Navigation: 3 Primary Tabs -->
+            <nav class="hidden md:flex items-center h-full gap-1" aria-label="Điều hướng chính">
+                <button type="button" data-group="study" onclick="switchPrimaryTab('study')" class="nav-tab h-full px-5 flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+                    <svg class="ic ic-lg" aria-hidden="true"><use href="#i-book-open"/></svg>
+                    <span>Học tập</span>
+                    <span id="navLearnBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none">0</span>
+                </button>
+                <button type="button" data-group="practice" onclick="switchPrimaryTab('practice')" class="nav-tab is-active h-full px-5 flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+                    <svg class="ic ic-lg" aria-hidden="true"><use href="#i-bar-chart"/></svg>
+                    <span>Luyện tập</span>
+                    <span id="navDueBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none">0</span>
+                </button>
+                <button type="button" data-group="notebook" onclick="switchPrimaryTab('notebook')" class="nav-tab h-full px-5 flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+                    <svg class="ic ic-lg" aria-hidden="true"><use href="#i-notebook"/></svg>
+                    <span>Sổ tay</span>
+                </button>
+            </nav>
+
+            <!-- Right Control: Single Avatar / Menu Dropdown -->
+            <div id="accountMenuWrap" class="relative shrink-0">
+                <button type="button" id="accountBtn" onclick="toggleAccountMenu()" aria-expanded="false" aria-controls="accountMenuDropdown" title="Tài khoản, giao diện và cài đặt" class="bento-pill flex items-center gap-2 px-2.5 sm:px-3 min-h-[40px] rounded-full text-xs font-extrabold">
+                    <span id="headerAvatarBadge" class="w-7 h-7 rounded-full bg-gradient-to-br from-[#ff9600] to-[#ffcb08] text-white flex items-center justify-center text-xs font-extrabold overflow-hidden shrink-0">
+                        <span id="syncDot" class="w-2 h-2 rounded-full bg-white"></span>
+                    </span>
+                    <span id="syncLabel" class="hidden sm:inline max-w-[115px] truncate">Tài khoản</span>
+                    <span class="text-[10px] text-neutral-400" aria-hidden="true">▾</span>
+                </button>
+
+                <!-- Unified Header Account Dropdown -->
+                <div id="accountMenuDropdown" class="account-dropdown hidden absolute right-0 mt-2 w-72 rounded-2xl p-2.5 z-50 space-y-1.5">
+                    <!-- Guest Auth Row -->
+                    <div id="ddGuestRow" class="p-2 rounded-xl bg-neutral-50 border border-neutral-200/80 space-y-2">
+                        <p class="text-[11px] font-semibold text-neutral-500 leading-snug">Đăng nhập để đồng bộ từ vựng & tiến độ trên mọi thiết bị.</p>
+                        <button type="button" onclick="closeAccountMenu(); openAuthModal('login')" class="w-full py-2 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-extrabold transition-colors">
+                            Đăng nhập / Đăng ký
+                        </button>
+                    </div>
+
+                    <!-- Logged-in User Row -->
+                    <div id="ddUserRow" class="hidden p-2.5 rounded-xl bg-neutral-50 border border-neutral-200/80 flex items-center gap-2.5">
+                        <div id="ddAvatarCircle" class="w-10 h-10 rounded-full border-2 border-[#ff9600] bg-gradient-to-br from-[#ff9600] to-[#ffcb08] text-white flex items-center justify-center text-sm font-extrabold overflow-hidden shrink-0">V</div>
+                        <div class="min-w-0">
+                            <div id="ddUserName" class="text-xs font-extrabold text-neutral-900 truncate">Học viên</div>
+                            <div id="ddUserEmail" class="text-[11px] font-semibold text-neutral-500 truncate"></div>
+                        </div>
+                    </div>
+
+                    <!-- Profile & Daily Goal -->
+                    <button type="button" onclick="closeAccountMenu(); openAccountHub('profile')" class="account-dropdown-item w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-left">
+                        <span class="flex items-center gap-2.5">
+                            <svg class="ic text-[#ff9600]" aria-hidden="true"><use href="#i-star"/></svg>
+                            <span>Hồ sơ & mục tiêu ngày</span>
+                        </span>
+                        <span class="text-neutral-400 text-[11px]">›</span>
+                    </button>
+
+                    <!-- Achievements -->
+                    <button type="button" onclick="closeAccountMenu(); openAccountHub('achievements')" class="account-dropdown-item w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-left">
+                        <span class="flex items-center gap-2.5">
+                            <svg class="ic text-[#ff9600]" aria-hidden="true"><use href="#i-trophy"/></svg>
+                            <span>Thành tích học tập</span>
+                        </span>
+                        <span class="text-neutral-400 text-[11px]">›</span>
+                    </button>
+
+                    <!-- Sound Toggle Row -->
+                    <button type="button" id="sfxToggleBtn" onclick="toggleSfx()" aria-pressed="true" class="account-dropdown-item w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-left border-t border-neutral-100">
+                        <span class="flex items-center gap-2.5">
+                            <span id="sfxIconSlot"><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg></span>
+                            <span>Âm thanh phát âm</span>
+                        </span>
+                        <span id="sfxStatusPill" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">Bật</span>
+                    </button>
+
+                    <!-- Settings & Backup -->
+                    <button type="button" onclick="closeAccountMenu(); openAccountHub('settings')" class="account-dropdown-item w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-left">
+                        <span class="flex items-center gap-2.5">
+                            <svg class="ic text-neutral-500" aria-hidden="true"><use href="#i-settings"/></svg>
+                            <span>Cài đặt</span>
+                        </span>
+                        <span class="text-neutral-400 text-[11px]">›</span>
+                    </button>
+
+                    <button type="button" onclick="closeAccountMenu(); openAccountSideDrawer()" class="account-dropdown-item w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-left">
+                        <span class="flex items-center gap-2.5">
+                            <svg class="ic text-neutral-500" aria-hidden="true"><use href="#i-save"/></svg>
+                            <span>Sao lưu dữ liệu</span>
+                        </span>
+                        <span class="text-neutral-400 text-[11px]">›</span>
+                    </button>
+
+                    <!-- Logout (when signed in) -->
+                    <div id="ddLogoutWrap" class="hidden pt-1 border-t border-neutral-100">
+                        <button type="button" onclick="closeAccountMenu(); handleLogout()" class="account-dropdown-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 text-left">
+                            <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main 3-Column Container -->
+    <div id="appThreeColShell" class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 py-6 pb-28 md:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left Sidebar (Desktop) -->
+        <aside class="hidden lg:flex lg:col-span-3 xl:col-span-2 flex-col gap-4 sticky top-20" aria-label="Phím tắt và hướng dẫn">
+            <div class="bento-card p-4 space-y-3">
+                <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#ff9600]">
+                    <svg class="ic" aria-hidden="true"><use href="#i-lightbulb"/></svg>
+                    <span>Phím tắt khi ôn</span>
+                </div>
+                <div class="space-y-2 text-xs font-semibold text-neutral-500">
+                    <div class="flex items-center justify-between gap-1"><span>Phát âm</span><kbd class="px-2 py-0.5 rounded-lg bento-pill text-[11px] font-bold">Tab</kbd></div>
+                    <div class="flex items-center justify-between gap-1"><span>Chậm 0.7x</span><kbd class="px-2 py-0.5 rounded-lg bento-pill text-[11px] font-bold">Shift+Tab</kbd></div>
+                    <div class="flex items-center justify-between gap-1"><span>Mở 1 chữ</span><kbd class="px-2 py-0.5 rounded-lg bento-pill text-[11px] font-bold">↑</kbd></div>
+                    <div class="flex items-center justify-between gap-1"><span>Kiểm tra</span><kbd class="px-2 py-0.5 rounded-lg bento-pill text-[11px] font-bold">Enter</kbd></div>
+                    <div class="flex items-center justify-between gap-1"><span>Xem đáp án</span><kbd class="px-2 py-0.5 rounded-lg bento-pill text-[11px] font-bold">Esc</kbd></div>
+                </div>
+            </div>
+
+            <div class="bento-card p-4 space-y-2.5">
+                <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#46a302]">
+                    <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
+                    <span>5 cấp thông thạo</span>
+                </div>
+                <ul class="space-y-1.5 text-[11px] font-bold text-neutral-500">
+                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-neutral-400 shrink-0"></span>Cấp 0: Từ mới (Flashcard)</li>
+                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#EF4444] shrink-0"></span>Cấp 1: Mới học</li>
+                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B] shrink-0"></span>Cấp 2: Quen mặt chữ</li>
+                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8] shrink-0"></span>Cấp 3: Ghép &amp; gõ</li>
+                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#3B82F6] shrink-0"></span>Cấp 4: Ngữ cảnh</li>
+                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#1E3A8A] shrink-0"></span>Cấp 5: Nhớ sâu</li>
+                </ul>
+            </div>
+        </aside>
+
+        <!-- Center Main Column -->
+        <main class="lg:col-span-6 xl:col-span-8 bg-white rounded-3xl border border-neutral-200/80 shadow-sm p-4 sm:p-7 min-h-[calc(100vh-7rem)] space-y-5">
+
+            <!-- Sub-tab Bar for "Học tập" (Học từ mới / Chủ đề / Quét AI) -->
+            <div id="studySubTabs" class="hidden flex items-center justify-center gap-1.5 border-b border-neutral-200/80 pb-3" role="tablist" aria-label="Chế độ Học tập">
+                <button type="button" data-subtab="learn" onclick="switchTab('learn')" class="sub-tab-btn is-active px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
+                    <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>
+                    <span>Học từ mới</span>
+                    <span id="subTabLearnBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none">0</span>
+                </button>
+                <button type="button" data-subtab="topics" onclick="switchTab('topics')" class="sub-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
+                    <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
+                    <span>Chủ đề</span>
+                </button>
+                <button type="button" data-subtab="scanner" onclick="switchTab('scanner')" class="sub-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
+                    <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg>
+                    <span>Quét AI</span>
+                </button>
+            </div>
+
+            <!-- Sub-tab Bar for "Luyện tập" (Ôn tập / Luyện viết) -->
+            <div id="practiceSubTabs" class="flex items-center justify-center gap-1.5 border-b border-neutral-200/80 pb-3" role="tablist" aria-label="Chế độ Luyện tập">
+                <button type="button" data-subtab="review" onclick="switchTab('review')" class="sub-tab-btn is-active px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
+                    <svg class="ic" aria-hidden="true"><use href="#i-bar-chart"/></svg>
+                    <span>Ôn tập</span>
+                    <span id="subTabDueBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none">0</span>
+                </button>
+                <button type="button" data-subtab="writing" onclick="switchTab('writing')" class="sub-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
+                    <svg class="ic" aria-hidden="true"><use href="#i-pen-line"/></svg>
+                    <span>Luyện viết</span>
+                </button>
+            </div>
+
+            <!-- ================= TAB 1: ÔN TẬP (REVIEW + QUIZ) ================= -->
+            <section id="tab-review" class="tab-section">
+                <!-- Center Dashboard View -->
+                <div id="reviewDashboard" class="space-y-5">
+                    <!-- Resume Interrupted Session Banner -->
+                    <div id="resumeSessionBanner" class="hidden resume-session-banner rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4" role="region" aria-label="Phiên học đang dang dở">
+                        <div class="flex items-center gap-3.5 min-w-0 w-full sm:w-auto">
+                            <img src="/static/mascot/mascot_study.jpg" alt="VocabDaily" class="w-14 h-14 rounded-2xl object-cover border-2 border-amber-300/80 shadow-xs shrink-0">
+                            <div class="min-w-0 text-left">
+                                <div class="text-sm sm:text-base font-extrabold text-neutral-900 leading-snug">Bạn có một phiên học đang dang dở</div>
+                                <p id="resumeSessionMeta" class="text-xs sm:text-sm font-semibold text-amber-800 mt-0.5 truncate">Tiến độ trước đó đã được lưu tạm sẵn sàng để tiếp tục.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+                            <button type="button" onclick="dismissInterruptedSession()" class="resume-dismiss-btn px-3.5 py-2.5 rounded-full text-xs font-bold transition-colors">
+                                Bỏ qua
+                            </button>
+                            <button type="button" onclick="resumeInterruptedSession()" class="btn-primary px-5 py-2.5 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap">
+                                <svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg>
+                                <span>Học tiếp phiên dở</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Top Topic Filter Banner -->
+                    <div class="bento-hero-card p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#ff9600] to-[#ffcb08] text-white flex items-center justify-center shadow-xs shrink-0">
+                                <svg class="ic ic-xl" aria-hidden="true"><use href="#i-target"/></svg>
+                            </div>
+                            <div>
+                                <div class="text-[11px] font-extrabold text-primary-token uppercase tracking-wide">Bộ từ đang luyện</div>
+                                <div class="text-sm font-bold">Lọc theo chủ đề hoặc ôn theo lịch nhắc tự động</div>
+                            </div>
+                        </div>
+                        <select id="reviewTopicSelect" onchange="refreshDashboardChart()" class="bento-input w-full sm:w-60 px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold">
+                            <option value="ALL">Tất cả chủ đề</option>
+                        </select>
+                    </div>
+
+                    <!-- Smart SRS Hero + 5-Level Mastery Chart -->
+                    <div class="bento-card p-5 sm:p-6 flex flex-col justify-between gap-5">
+                        <!-- Smart SRS Recommendation -->
+                        <div id="smartRecommendBox" class="bento-recommend-box rounded-2xl p-5 text-center space-y-3">
+                            <div class="flex flex-wrap items-center justify-center gap-2">
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ff9600] text-white text-[11px] font-extrabold uppercase tracking-wide">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg> Thời Điểm Vàng
+                                </span>
+                                <span id="smartCountdownBadge" class="hidden px-3 py-1 rounded-full bento-pill text-[11px] font-bold"></span>
+                            </div>
+                            <p id="dueSummaryText" class="text-sm sm:text-base font-extrabold">
+                                Từ cần ôn lúc này: <span id="dueCountText" class="text-primary-token text-lg font-extrabold">12 từ</span>
+                            </p>
+                            <div id="smartPreviewChips" class="flex flex-wrap items-center justify-center gap-1.5"></div>
+
+                            <!-- Review Mode Selector (Typing & Multiple Choice only; Flashcard moved to Học từ mới) -->
+                            <div id="reviewModeSelector" class="pt-1 space-y-1.5">
+                                <div class="bento-pill inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-2xl">
+                                    <button type="button" data-mode="typing" onclick="setReviewMode('typing')" class="mode-pill is-active px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5">
+                                        <svg class="ic" aria-hidden="true"><use href="#i-pen-line"/></svg> Gõ chữ (5 cấp)
+                                    </button>
+                                    <button type="button" id="btnModeChoice" data-mode="choice" onclick="setReviewMode('choice')" class="mode-pill px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5">
+                                        <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Trắc nghiệm 4 đáp án
+                                    </button>
+                                </div>
+                                <p id="choiceDisabledHint" class="hidden text-[11px] font-bold text-amber-700">
+                                    Cần ít nhất 4 từ đã học (Cấp 1–5) để bật chế độ Trắc nghiệm.
+                                </p>
+                            </div>
+
+                            <!-- Optional Notice when Level 0 New Words are waiting -->
+                            <div id="reviewNewWordsNotice" class="hidden pt-1">
+                                <button type="button" onclick="switchTab('learn')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold transition-colors">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>
+                                    <span id="reviewNewWordsText">Có từ mới (Cấp 0) chưa học — Chuyển sang Học từ mới →</span>
+                                </button>
+                            </div>
+
+                            <!-- Session Size Selector -->
+                            <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
+                                <span class="text-xs font-extrabold text-neutral-500">Số từ mỗi phiên:</span>
+                                <div id="sessionSizeButtons" class="bento-pill inline-flex items-center gap-1 p-1 rounded-xl">
+                                    <button type="button" data-size="5" onclick="setSessionSize(5)" class="mode-pill px-2.5 py-1 rounded-lg text-xs font-extrabold">5</button>
+                                    <button type="button" data-size="10" onclick="setSessionSize(10)" class="mode-pill px-2.5 py-1 rounded-lg text-xs font-extrabold">10</button>
+                                    <button type="button" data-size="15" onclick="setSessionSize(15)" class="mode-pill px-2.5 py-1 rounded-lg text-xs font-extrabold">15</button>
+                                    <button type="button" data-size="20" onclick="setSessionSize(20)" class="mode-pill px-2.5 py-1 rounded-lg text-xs font-extrabold">20</button>
+                                    <button type="button" data-size="30" onclick="setSessionSize(30)" class="mode-pill px-2.5 py-1 rounded-lg text-xs font-extrabold">30</button>
+                                </div>
+                                <input type="number" id="sessionSizeInput" min="1" max="100" value="12" onchange="setSessionSize(this.value)" aria-label="Số từ mỗi phiên"
+                                    class="bento-input w-16 px-2.5 py-1 rounded-xl text-xs font-extrabold text-center">
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                                <button type="button" id="smartStartBtn" onclick="startQuizSession('smart')" class="btn-primary px-7 sm:px-9 py-3.5 rounded-full text-sm sm:text-base font-extrabold tracking-wide inline-flex items-center gap-2">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg> Bắt đầu ôn tập
+                                </button>
+                                <button type="button" onclick="startQuizSession('all')" class="btn-ghost px-5 py-3.5 rounded-full text-xs sm:text-sm font-bold">
+                                    Ôn toàn bộ
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- 5-Column Mastery Bar Chart -->
+                        <div>
+                            <div class="text-center text-xs font-bold text-neutral-400 mb-2">
+                                Bấm vào từng cột cấp độ (1–5) để ôn riêng nhóm đó
+                            </div>
+                            <div class="grid grid-cols-5 gap-3 sm:gap-5 items-end h-48 px-3 pt-5 border-b-2 border-neutral-200">
+                                <button type="button" onclick="startQuizSession('level', null, 1)" class="flex flex-col items-center justify-end h-full group rounded-xl">
+                                    <span id="barCount1" class="text-xs font-extrabold mb-1.5">0 từ</span>
+                                    <div id="barFill1" class="mastery-bar w-full max-w-[52px] bg-[#EF4444] rounded-t-xl" style="height: 10px;"></div>
+                                </button>
+                                <button type="button" onclick="startQuizSession('level', null, 2)" class="flex flex-col items-center justify-end h-full group rounded-xl">
+                                    <span id="barCount2" class="text-xs font-extrabold mb-1.5">0 từ</span>
+                                    <div id="barFill2" class="mastery-bar w-full max-w-[52px] bg-[#F59E0B] rounded-t-xl" style="height: 10px;"></div>
+                                </button>
+                                <button type="button" onclick="startQuizSession('level', null, 3)" class="flex flex-col items-center justify-end h-full group rounded-xl">
+                                    <span id="barCount3" class="text-xs font-extrabold mb-1.5">0 từ</span>
+                                    <div id="barFill3" class="mastery-bar w-full max-w-[52px] bg-[#38BDF8] rounded-t-xl" style="height: 10px;"></div>
+                                </button>
+                                <button type="button" onclick="startQuizSession('level', null, 4)" class="flex flex-col items-center justify-end h-full group rounded-xl">
+                                    <span id="barCount4" class="text-xs font-extrabold mb-1.5">0 từ</span>
+                                    <div id="barFill4" class="mastery-bar w-full max-w-[52px] bg-[#3B82F6] rounded-t-xl" style="height: 10px;"></div>
+                                </button>
+                                <button type="button" onclick="startQuizSession('level', null, 5)" class="flex flex-col items-center justify-end h-full group rounded-xl">
+                                    <span id="barCount5" class="text-xs font-extrabold mb-1.5">0 từ</span>
+                                    <div id="barFill5" class="mastery-bar w-full max-w-[52px] bg-[#1E3A8A] rounded-t-xl" style="height: 10px;"></div>
+                                </button>
+                            </div>
+                            <div class="grid grid-cols-5 gap-3 sm:gap-5 px-3 pt-2 text-center">
+                                <span class="text-xs font-extrabold">Cấp 1</span>
+                                <span class="text-xs font-extrabold">Cấp 2</span>
+                                <span class="text-xs font-extrabold">Cấp 3</span>
+                                <span class="text-xs font-extrabold">Cấp 4</span>
+                                <span class="text-xs font-extrabold">Cấp 5</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 7-Day Activity Chart -->
+                    <div class="bento-card p-5 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <svg class="ic ic-lg text-[#ff9600]" aria-hidden="true"><use href="#i-bar-chart"/></svg>
+                                <span class="text-sm font-extrabold">Tiến độ 7 ngày gần nhất</span>
+                            </div>
+                            <div class="flex items-center gap-4 text-[11px] font-bold text-neutral-500">
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#ffcb08]/60 inline-block"></span>Tổng lượt ôn</span>
+                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#58cc02] inline-block"></span>Trả lời đúng</span>
+                            </div>
+                        </div>
+                        <div id="weekChart" class="grid grid-cols-7 gap-2 sm:gap-4 items-end h-32 pt-4"></div>
+                    </div>
+                </div>
+
+                <!-- Active Quiz Screen -->
+                <div id="quizScreen" class="hidden flex-col items-center max-w-2xl mx-auto">
+                    <!-- Top Slim Focus Toolbar: Exit | Progress + Mascot + Counter + Streak | Sound + ? + Focus -->
+                    <div class="w-full flex items-center gap-2 sm:gap-3 mb-7 relative">
+                        <button type="button" onclick="requestExitQuiz()" title="Thoát phiên ôn tập" aria-label="Thoát phiên ôn tập" class="w-9 h-9 rounded-full hover:bg-neutral-100 flex items-center justify-center text-neutral-400 hover:text-neutral-700 text-xl font-extrabold transition-colors shrink-0">
+                            <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
+                        </button>
+                        <div class="relative flex-1 h-3.5 bg-neutral-200 rounded-full overflow-visible">
+                            <div id="quizProgressBar" class="h-full bg-gradient-to-r from-[#ff9600] to-[#ffcb08] rounded-full transition-all duration-300" style="width: 8%;"></div>
+                            <div id="quizProgressMascot" class="quiz-progress-mascot" style="left: 8%;" aria-hidden="true">
+                                <img src="/static/mascot/mascot_logo.png" alt="" class="w-full h-full rounded-full bg-white object-contain shadow-xs">
+                            </div>
+                        </div>
+                        <span id="quizCounterText" class="text-xs font-extrabold text-neutral-500 min-w-[38px] text-right shrink-0">1/12</span>
+                        <span id="quizFocusStreakBadge" class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-extrabold text-amber-700 shrink-0" title="Chuỗi trả lời đúng">
+                            🔥 <span id="quizFocusStreakNum">0</span>
+                        </span>
+
+                        <!-- Right 3 Compact Icon Controls -->
+                        <div class="flex items-center gap-1 shrink-0 relative">
+                            <button type="button" id="quizSfxBtn" onclick="toggleSfx()" title="Bật / tắt âm thanh" aria-label="Bật hoặc tắt âm thanh" class="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-500 hover:text-neutral-800 flex items-center justify-center transition-colors">
+                                <svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg>
+                            </button>
+                            <button type="button" id="quizShortcutHelpBtn" onclick="toggleQuizShortcutPopover()" title="Phím tắt khi ôn" aria-label="Xem phím tắt khi ôn" aria-expanded="false" aria-controls="quizShortcutPopover" class="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-500 hover:text-neutral-800 flex items-center justify-center text-xs font-extrabold transition-colors">
+                                ?
+                            </button>
+                            <button type="button" id="quizFocusToggleBtn" onclick="toggleFocusMode()" title="Chế độ tập trung (F)" aria-label="Bật hoặc tắt chế độ tập trung" aria-pressed="true" class="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-500 hover:text-[#ff9600] flex items-center justify-center transition-colors">
+                                <svg class="ic" aria-hidden="true"><use href="#i-eye"/></svg>
+                            </button>
+
+                            <!-- Quick Shortcuts Popover -->
+                            <div id="quizShortcutPopover" class="quiz-shortcut-popover hidden absolute right-0 top-10 w-60 rounded-2xl p-3.5 z-50 space-y-2 text-left">
+                                <div class="text-[11px] font-extrabold uppercase tracking-wide text-[#ff9600] flex items-center gap-1.5">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-lightbulb"/></svg>
+                                    <span>Phím tắt khi ôn</span>
+                                </div>
+                                <div class="space-y-1.5 text-xs font-semibold text-neutral-500">
+                                    <div class="flex justify-between"><span>Chọn trắc nghiệm</span><kbd class="px-1.5 py-0.5 rounded bento-pill text-[10px] font-bold">1–4</kbd></div>
+                                    <div class="flex justify-between"><span>Phát âm</span><kbd class="px-1.5 py-0.5 rounded bento-pill text-[10px] font-bold">Tab</kbd></div>
+                                    <div class="flex justify-between"><span>Đọc chậm 0.7x</span><kbd class="px-1.5 py-0.5 rounded bento-pill text-[10px] font-bold">Shift+Tab</kbd></div>
+                                    <div class="flex justify-between"><span>Mở 1 chữ</span><kbd class="px-1.5 py-0.5 rounded bento-pill text-[10px] font-bold">↑</kbd></div>
+                                    <div class="flex justify-between"><span>Kiểm tra / Tiếp</span><kbd class="px-1.5 py-0.5 rounded bento-pill text-[10px] font-bold">Enter</kbd></div>
+                                    <div class="flex justify-between"><span>Xem đáp án</span><kbd class="px-1.5 py-0.5 rounded bento-pill text-[10px] font-bold">Esc</kbd></div>
+                                    <div class="flex justify-between"><span>Chế độ tập trung</span><kbd class="px-1.5 py-0.5 rounded bento-pill text-[10px] font-bold">F</kbd></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Mode Label & Mastery Pill -->
+                    <div class="flex flex-wrap items-center justify-center gap-2 mb-3">
+                        <span id="quizModeLabel" class="text-sm font-bold text-neutral-500">Điền từ</span>
+                        <span id="quizMasteryBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">Cấp 1</span>
+                        <span id="quizSrsReasonBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-700">Từ mới</span>
+                        <span id="quizRetryBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">🔁 Học lại mức dễ hơn</span>
+                    </div>
+
+                    <!-- Audio Buttons (prominent in Listening mode, compact in others) -->
+                    <div id="quizAudioGroup" class="flex items-center justify-center gap-3 mb-4">
+                        <button type="button" id="btnSpeakNormal" onclick="speakCurrentWord(1.0)" title="Nghe phát âm (Tab)" class="w-14 h-14 rounded-full bg-white border-2 border-neutral-200 shadow-xs text-[#ff9600] hover:border-[#ffcb08] hover:scale-105 active:scale-95 flex items-center justify-center text-2xl transition-all">
+                            <svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg>
+                        </button>
+                        <button type="button" id="btnSpeakSlow" onclick="speakCurrentWord(0.7)" title="Nghe chậm 0.7x (Shift + Tab)" class="w-11 h-11 rounded-full bg-white border-2 border-neutral-200 shadow-xs text-neutral-500 hover:border-[#ffcb08] hover:scale-105 active:scale-95 flex items-center justify-center text-lg transition-all">
+                            <svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>
+                        </button>
+                    </div>
+
+                    <!-- Typing Mode Wrapper -->
+                    <div id="typingScreen" class="w-full flex flex-col items-center">
+                        <!-- Prompt Area (Vietnamese meaning / Context sentence / Listening cue) -->
+                        <div id="quizPromptArea" class="w-full text-center mb-5 px-2">
+                            <h2 id="quizMeaningText" class="text-2xl sm:text-3xl font-extrabold text-neutral-900 leading-snug"></h2>
+                            <p id="quizContextSentence" class="hidden mt-3 text-base sm:text-lg font-bold text-neutral-800 quiz-context-box px-5 py-3.5 leading-relaxed max-w-lg mx-auto"></p>
+                        </div>
+
+                        <!-- Ghost Hint Typing Box (Levels 1, 2, 3, 5) -->
+                        <div id="ghostInputBox" onclick="focusHiddenInput()" class="ghost-input-box w-full min-h-[92px] rounded-3xl border-2 border-neutral-200 bg-white px-4 py-5 flex flex-wrap items-center justify-center">
+                            <!-- Slots rendered by JS -->
+                        </div>
+
+                        <!-- Clean Input Box (Level 4: Listening & Dictation) -->
+                        <div id="dictationInputWrap" class="hidden w-full max-w-lg">
+                            <input id="dictationInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                                placeholder="Gõ lại từ bạn nghe được..."
+                                class="w-full px-5 py-4 rounded-2xl border-2 border-[#58cc02] bg-white text-center text-xl font-extrabold text-neutral-800 focus:outline-none focus:ring-4 focus:ring-emerald-100">
+                        </div>
+
+                        <!-- MCQ Options (Multiple Choice inside Adaptive Review) -->
+                        <div id="mcqOptionsWrap" class="hidden w-full space-y-3">
+                            <div id="mcqOptionsGrid" class="flex flex-col gap-3 max-w-md mx-auto"></div>
+                        </div>
+
+                        <!-- Tile / Word-Bank Exercise (Tap Tiles / Arrange Letters) -->
+                        <div id="tileExerciseWrap" class="hidden w-full space-y-4">
+                            <p id="tileHintText" class="text-xs font-bold text-neutral-500 text-center"></p>
+                            <div id="tileAnswerSlots" class="min-h-[68px] p-3 rounded-2xl bento-card flex flex-wrap items-center justify-center gap-2"></div>
+                            <div id="tileBankPool" class="p-3 rounded-2xl flex flex-wrap items-center justify-center gap-2"></div>
+                        </div>
+
+                        <!-- Hidden input to capture mobile & desktop keyboard smoothly -->
+                        <input id="hiddenGhostInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                            class="sr-only" aria-label="Nhập từ vựng">
+
+                        <!-- Helper hints under input -->
+                        <p id="spaceNoticeHint" class="hidden mt-3 text-xs font-bold text-amber-600">
+                            <svg class="ic" aria-hidden="true"><use href="#i-lightbulb"/></svg> Cụm từ này có khoảng trắng. Nhấn phím Space tại vị trí ngăn cách.
+                        </p>
+                        <p id="imeWarningHint" class="hidden mt-2 text-xs font-bold text-rose-500">
+                            <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg> Bộ gõ tiếng Việt đang bật — ký tự đã được tự động chuyển sang không dấu.
+                        </p>
+
+                        <!-- Action Buttons (Mochi-style centered Check + underlined helper links) -->
+                        <div class="w-full flex flex-col items-center gap-2.5 mt-7">
+                            <div class="flex flex-wrap items-center justify-center gap-3">
+                                <button type="button" id="btnRevealOne" onclick="revealOneMoreHint()" class="mochi-btn-white px-4 py-3 rounded-full text-xs font-extrabold">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-lightbulb"/></svg> Mở 1 chữ (↑)
+                                </button>
+                                <button type="button" id="btnCheckAnswer" onclick="checkCurrentAnswer()" class="mochi-btn-green px-10 py-3.5 rounded-full text-base font-extrabold min-w-[180px]">
+                                    Kiểm tra
+                                </button>
+                            </div>
+                            <button type="button" id="btnGiveUp" onclick="giveUpCurrentQuestion()" aria-label="Mình không nhớ từ này (Esc)" title="Phím tắt: Esc" class="text-xs font-bold text-neutral-500 hover:text-neutral-800 underline underline-offset-4 py-1">
+                                Mình không nhớ từ này
+                            </button>
+                            <button type="button" id="btnMuteAudioSession" onclick="muteAudioForCurrentSession()" class="hidden text-xs font-bold text-neutral-500 hover:text-neutral-800 underline underline-offset-4 py-1">
+                                Tạm thời không nghe được
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Flashcard Mode Screen -->
+                    <div id="flashcardScreen" class="hidden w-full flex-col items-center gap-5">
+                        <div id="flashcardBox" role="button" tabindex="0" onclick="flipFlashcard()" aria-label="Lật thẻ từ vựng"
+                            class="flashcard-card w-full min-h-[220px] p-6 sm:p-8 flex flex-col items-center justify-center text-center select-none">
+                            <div id="fcFront" class="space-y-2">
+                                <div id="fcWord" class="text-3xl sm:text-4xl font-extrabold tracking-tight"></div>
+                                <div class="flex items-center justify-center gap-2 text-xs font-bold text-neutral-400">
+                                    <span id="fcPos" class="px-2.5 py-0.5 rounded-full bento-pill"></span>
+                                    <span id="fcPhonetic"></span>
+                                </div>
+                                <p class="text-xs font-semibold text-neutral-400 pt-3">Chạm vào thẻ hoặc bấm Space để lật xem nghĩa</p>
+                            </div>
+                            <div id="fcBack" class="hidden space-y-2.5 w-full">
+                                <div class="text-xs font-extrabold uppercase tracking-wide text-[#ff9600]" id="fcBackWord"></div>
+                                <div id="fcMeaning" class="text-2xl sm:text-3xl font-extrabold"></div>
+                                <p id="fcExample" class="text-xs sm:text-sm font-semibold text-neutral-500 italic max-w-md mx-auto"></p>
+                            </div>
+                        </div>
+
+                        <div class="w-full flex flex-wrap items-center justify-center gap-3">
+                            <button type="button" id="btnFcForget" onclick="gradeFlashcard(false)" class="mochi-btn-white min-h-[46px] px-6 py-3 rounded-full text-sm font-extrabold text-rose-600 inline-flex items-center gap-2">
+                                <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg> Quên (←)
+                            </button>
+                            <button type="button" id="btnFcFlip" onclick="flipFlashcard()" class="btn-indigo min-h-[46px] px-6 py-3 rounded-full text-sm font-extrabold inline-flex items-center gap-2">
+                                <svg class="ic" aria-hidden="true"><use href="#i-repeat"/></svg> Lật thẻ (Space)
+                            </button>
+                            <button type="button" id="btnFcRemember" onclick="gradeFlashcard(true)" class="mochi-btn-green min-h-[46px] px-7 py-3 rounded-full text-sm font-extrabold inline-flex items-center gap-2">
+                                <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Đã nhớ (→)
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Multiple-Choice Mode Screen -->
+                    <div id="choiceScreen" class="hidden w-full flex-col items-center gap-5">
+                        <div class="w-full text-center px-2 space-y-1.5">
+                            <span id="choicePosHint" class="inline-block px-2.5 py-0.5 rounded-full bento-pill text-xs font-extrabold"></span>
+                            <h2 id="choiceMeaningText" class="text-2xl sm:text-3xl font-extrabold leading-snug"></h2>
+                            <p class="text-xs font-semibold text-neutral-400">Chọn từ tiếng Anh đúng nhất (phím 1–4)</p>
+                        </div>
+                        <div id="choiceOptionsGrid" class="w-full grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                    </div>
+                </div>
+
+                <!-- Session Result Screen -->
+                <div id="resultScreen" class="hidden flex-col items-center text-center max-w-xl mx-auto py-8">
+                    <img src="/static/mascot/mascot_celebrate.jpg" alt="Hoàn thành phiên học" class="w-28 h-28 rounded-3xl bg-white p-1.5 shadow-sm border border-amber-100 object-contain mb-3">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-neutral-900 mb-2">Hoàn thành phiên học</h2>
+                    <p id="resultSubText" class="text-sm font-bold text-neutral-500 mb-6"></p>
+
+                    <div class="grid grid-cols-2 gap-4 w-full max-w-sm mb-6">
+                        <div class="rounded-3xl bg-emerald-50 border-2 border-emerald-200 p-4">
+                            <div class="text-xs font-extrabold text-emerald-700 uppercase">Chính xác</div>
+                            <div id="resultCorrectNum" class="text-3xl font-extrabold text-emerald-600 mt-1">0</div>
+                        </div>
+                        <div class="rounded-3xl bg-amber-50 border-2 border-amber-200 p-4">
+                            <div class="text-xs font-extrabold text-amber-700 uppercase">Cần ôn lại</div>
+                            <div id="resultWrongNum" class="text-3xl font-extrabold text-amber-600 mt-1">0</div>
+                        </div>
+                    </div>
+
+                    <div id="wrongWordsSummary" class="hidden w-full text-left bg-rose-50/70 border-2 border-rose-200 rounded-3xl p-4 mb-6">
+                        <div class="text-xs font-extrabold text-rose-700 uppercase mb-2">Các từ vừa làm sai (sẽ quay lại sau 5 phút):</div>
+                        <div id="wrongWordsChips" class="flex flex-wrap gap-2"></div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-center gap-3">
+                        <button type="button" id="btnRetryWrong" onclick="retryWrongWords()" class="hidden mochi-btn-yellow px-6 py-3 rounded-full text-sm font-extrabold">
+                            <svg class="ic" aria-hidden="true"><use href="#i-repeat"/></svg> Ôn lại các từ sai
+                        </button>
+                        <button type="button" onclick="backToDashboard()" class="mochi-btn-green px-8 py-3 rounded-full text-sm font-extrabold">
+                            Về trang Ôn tập
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 1B: HỌC TỪ MỚI (CẤP 0 -> FLASHCARD -> CẤP 1) ================= -->
+            <section id="tab-learn" class="tab-section hidden space-y-5">
+                <div class="bento-hero-card p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="flex items-center gap-3">
+                        <img src="/static/mascot/mascot_study.jpg" alt="Học từ mới" class="w-12 h-12 rounded-2xl bg-white p-1 shadow-xs border border-amber-100 object-contain shrink-0">
+                        <div>
+                            <div class="text-[11px] font-extrabold text-accent-token uppercase tracking-wide">Học từ mới · Cấp 0 → Cấp 1</div>
+                            <div class="text-sm font-bold">Xem thẻ từ mới, sau đó thực hành ngay bài tập Cấp 1</div>
+                        </div>
+                    </div>
+                    <select id="learnTopicSelect" onchange="refreshLearnNewTab()" class="bento-input w-full sm:w-60 px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold">
+                        <option value="ALL">Tất cả chủ đề</option>
+                    </select>
+                </div>
+
+                <div id="learnNewMainCard" class="bento-card p-6 text-center space-y-4">
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-[#15803d] text-[11px] font-extrabold uppercase tracking-wide">
+                        <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> Từ mới chưa học (Cấp 0)
+                    </div>
+                    <p id="learnNewSummary" class="text-base sm:text-lg font-extrabold text-neutral-900">
+                        Hiện có <span id="learnNewCountText" class="text-[#ff9600] text-2xl font-extrabold">0 từ</span> sẵn sàng học qua Flashcard
+                    </p>
+                    <p class="text-xs font-semibold text-neutral-500 max-w-md mx-auto leading-relaxed">
+                        Từ mới bắt đầu ở <b>Cấp 0</b>. Hoàn thành thẻ ghi nhớ để chuyển lên <b>Cấp 1</b> và củng cố ngay bằng bài tập thực hành.
+                    </p>
+
+                    <div id="learnPreviewChips" class="flex flex-wrap items-center justify-center gap-1.5 pt-1"></div>
+
+                    <!-- Batch Size Selector -->
+                    <div id="learnBatchControls" class="pt-1 flex flex-wrap items-center justify-center gap-2">
+                        <span class="text-xs font-extrabold text-neutral-500">Số từ mỗi lượt:</span>
+                        <div id="learnBatchButtons" class="bento-pill inline-flex items-center gap-1 p-1 rounded-xl">
+                            <button type="button" data-learn-batch="5" onclick="setLearnBatchSize(5)" class="mode-pill is-active px-3 py-1 rounded-lg text-xs font-extrabold">5 từ</button>
+                            <button type="button" data-learn-batch="10" onclick="setLearnBatchSize(10)" class="mode-pill px-3 py-1 rounded-lg text-xs font-extrabold">10 từ</button>
+                            <button type="button" data-learn-batch="15" onclick="setLearnBatchSize(15)" class="mode-pill px-3 py-1 rounded-lg text-xs font-extrabold">15 từ</button>
+                            <button type="button" data-learn-batch="0" onclick="setLearnBatchSize(0)" class="mode-pill px-3 py-1 rounded-lg text-xs font-extrabold">Tất cả</button>
+                        </div>
+                    </div>
+
+                    <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+                        <button type="button" id="btnStartLearnNew" onclick="startLearnNewSession()" class="btn-primary px-8 py-3.5 rounded-full text-sm sm:text-base font-extrabold inline-flex items-center gap-2">
+                            <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg> Học từ mới ngay (Flashcard + Cấp 1)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Empty State when 0 Level 0 words -->
+                <div id="learnNewEmptyCard" class="hidden bento-card p-8 text-center space-y-3">
+                    <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-[#46a302] flex items-center justify-center">
+                        <svg class="ic ic-xl" aria-hidden="true"><use href="#i-check"/></svg>
+                    </div>
+                    <h3 class="text-lg font-extrabold text-neutral-900">Không còn từ mới trong mục này</h3>
+                    <p class="text-xs sm:text-sm font-semibold text-neutral-500 max-w-md mx-auto">
+                        Tất cả từ vựng hiện đã ở Cấp 1 trở lên. Chuyển sang <b>Ôn tập</b> hoặc thêm từ từ <b>Chủ đề</b> và <b>Sổ tay</b>.
+                    </p>
+                    <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
+                        <button type="button" onclick="switchTab('review')" class="mochi-btn-green px-6 py-2.5 rounded-full text-xs sm:text-sm font-extrabold">Sang Ôn tập ngay</button>
+                        <button type="button" onclick="switchTab('topics')" class="mochi-btn-white px-5 py-2.5 rounded-full text-xs sm:text-sm font-extrabold">Thêm bộ từ mẫu</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 2: CHỦ ĐỀ (TOPICS) ================= -->
+            <section id="tab-topics" class="tab-section hidden">
+                <div class="flex flex-col items-center mb-6">
+                    <div class="px-8 py-3 rounded-2xl bg-[#ff9600] text-white font-extrabold text-base sm:text-lg shadow-xs">
+                        Danh sách chủ đề
+                    </div>
+                    <p class="text-xs font-bold text-neutral-500 mt-2.5 text-center">
+                        Chọn chủ đề để bắt đầu phiên ôn tập theo lịch nhắc tự động
+                    </p>
+                </div>
+
+                <div id="topicsGrid" class="space-y-3.5 max-w-2xl mx-auto"></div>
+
+                <!-- Starter Deck Library -->
+                <div class="max-w-4xl mx-auto mt-10 pt-8 border-t border-neutral-200 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
+                                <svg class="ic text-[#ff9600]" aria-hidden="true"><use href="#i-sparkles"/></svg>
+                                Thư viện bộ từ mẫu
+                            </h3>
+                            <p class="text-xs font-semibold text-neutral-500">Thêm nhanh các bộ từ chọn lọc vào sổ tay của bạn (tự bỏ qua từ đã có).</p>
+                        </div>
+                    </div>
+                    <div id="starterLibrary" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 3: QUÉT VĂN BẢN AI (SCANNER) ================= -->
+            <section id="tab-scanner" class="tab-section hidden space-y-5">
+                <div class="text-center">
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-neutral-900"><svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> Trích xuất từ vựng từ bài đọc</h2>
+                    <p class="text-xs sm:text-sm font-bold text-neutral-500 mt-1">
+                        Dán đoạn văn tiếng Anh để lọc và đánh dấu các từ vựng đáng chú ý.
+                    </p>
+                </div>
+
+                <div class="bg-neutral-50 rounded-3xl border-2 border-neutral-200 p-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                        <input id="scannerTopicInput" type="text" value="Bài đọc mới" placeholder="Tên chủ đề lưu từ..."
+                            class="sm:col-span-5 px-4 py-2.5 rounded-2xl bg-white border-2 border-neutral-200 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#ff9600]">
+                        <select id="scannerDepthSelect" class="sm:col-span-4 px-3.5 py-2.5 rounded-2xl bg-white border-2 border-neutral-200 text-xs sm:text-sm font-extrabold text-neutral-700 focus:outline-none focus:border-[#ff9600]">
+                            <option value="deep">Chuyên sâu (18–35 từ & cụm từ)</option>
+                            <option value="normal">Tiêu chuẩn (10–15 từ chính)</option>
+                        </select>
+                        <button type="button" id="btnRunAiScan" onclick="runAiPassageScan()" class="sm:col-span-3 btn-primary py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-extrabold">
+                            <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> Quét ngay
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label for="scannerTextarea" class="text-[11px] font-bold text-neutral-500">Nội dung bài đọc tiếng Anh</label>
+                            <span id="scannerQuotaBadge" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-extrabold text-amber-800">
+                                <svg class="ic text-[#ff9600]" aria-hidden="true"><use href="#i-sparkles"/></svg>
+                                <span id="scannerQuotaText">Còn 5/5 lượt AI hôm nay</span>
+                            </span>
+                        </div>
+                        <button type="button" id="btnPasteSamplePassage" onclick="pasteSamplePassage()" class="px-3 py-1 rounded-full border border-neutral-300 bg-white hover:border-[#ff9600] hover:text-[#d97706] text-[11px] font-bold text-neutral-600 transition-all inline-flex items-center gap-1">
+                            <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> Dán đoạn mẫu
+                        </button>
+                    </div>
+
+                    <textarea id="scannerTextarea" rows="5" oninput="updateSampleButtonState()" placeholder="Dán đoạn văn bản tiếng Anh hoặc danh sách từ vựng của bạn vào đây..."
+                        class="w-full p-4 rounded-2xl bg-white border-2 border-neutral-200 text-sm font-semibold text-neutral-800 focus:outline-none focus:border-[#ff9600] leading-relaxed"></textarea>
+                </div>
+
+                <!-- Interactive Highlighted Passage (shown ONLY after AI scan completes) -->
+                <div id="scannedPassageWrapper" class="hidden space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div id="scannerDragHint" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900">
+                            <svg class="ic text-[#ff9600]" aria-hidden="true"><use href="#i-mouse"/></svg>
+                            <span>Bôi đen bằng <b>chuột trái</b> hoặc kéo <b>chuột phải</b> để chọn và lưu thêm cụm từ.</span>
+                        </div>
+                        <button type="button" onclick="addAllScannedWords()" class="btn-primary px-4 py-1.5 rounded-full text-xs font-extrabold">
+                            Lưu tất cả từ đã lọc
+                        </button>
+                    </div>
+
+                    <div id="scannedPassageBox" class="p-5 rounded-3xl bg-white border-2 border-amber-200 text-sm sm:text-base font-semibold text-neutral-800 leading-8 select-text"></div>
+
+                    <!-- Extracted Word Cards -->
+                    <div id="scannedResultsList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 4: LUYỆN VIẾT & AI CHẤM LỖI (WRITING) ================= -->
+            <section id="tab-writing" class="tab-section hidden space-y-5">
+                <div class="text-center">
+                    <img src="/static/mascot/mascot_write.jpg" alt="Luyện dịch Việt - Anh" class="w-16 h-16 rounded-2xl bg-white p-1 shadow-xs border border-amber-100 object-contain mx-auto mb-2">
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-neutral-900"><svg class="ic" aria-hidden="true"><use href="#i-pen-line"/></svg> Luyện dịch Việt – Anh</h2>
+                    <p class="text-xs sm:text-sm font-bold text-neutral-500 mt-1">
+                        Tạo đoạn văn tiếng Việt theo từ vựng đã học, viết bản dịch tiếng Anh và nhận nhận xét chi tiết.
+                    </p>
+                </div>
+
+                <!-- Controls -->
+                <div class="bg-amber-50/70 rounded-3xl border-2 border-[#ff9600] p-4 space-y-3">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <select id="writingTopicSelect" onchange="pickWritingWords()" class="flex-1 min-w-[180px] px-3.5 py-2.5 rounded-2xl bg-white border-2 border-amber-200 text-xs sm:text-sm font-extrabold text-neutral-800 focus:outline-none">
+                            <option value="ALL">Tự chọn từ cần luyện</option>
+                        </select>
+                        <button type="button" onclick="pickWritingWords()" class="mochi-btn-white px-4 py-2.5 rounded-2xl text-xs font-extrabold">
+                            <svg class="ic" aria-hidden="true"><use href="#i-shuffle"/></svg> Đổi nhóm từ
+                        </button>
+                        <button type="button" id="btnGenViPassage" onclick="generateVietnamesePrompt()" class="mochi-btn-yellow px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold">
+                            <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> Tạo đề tiếng Việt
+                        </button>
+                    </div>
+
+                    <div>
+                        <div class="text-[11px] font-extrabold text-amber-800 uppercase mb-1.5">Các từ mục tiêu cần dùng:</div>
+                        <div id="writingTargetChips" class="flex flex-wrap gap-1.5"></div>
+                    </div>
+                </div>
+
+                <!-- Generated Vietnamese Passage -->
+                <div id="writingPromptBox" class="hidden rounded-3xl bg-white border-2 border-sky-200 p-5 space-y-2">
+                    <div class="text-xs font-extrabold text-sky-700 uppercase"><svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg> Đoạn văn tiếng Việt cần dịch sang tiếng Anh:</div>
+                    <p id="writingViText" class="text-sm sm:text-base font-bold text-neutral-800 leading-relaxed"></p>
+                </div>
+
+                <!-- User English Translation Box -->
+                <div class="space-y-3">
+                    <textarea id="writingUserAnswer" rows="5" placeholder="Nhập bản dịch tiếng Anh của bạn tại đây..."
+                        class="w-full p-4 rounded-3xl bg-white border-2 border-neutral-200 text-sm sm:text-base font-semibold text-neutral-800 focus:outline-none focus:border-[#16A34A] leading-relaxed"></textarea>
+                    <div class="flex justify-end">
+                        <button type="button" id="btnGradeWriting" onclick="gradeUserWriting()" class="btn-primary px-7 py-3 rounded-full text-sm font-extrabold">
+                            <svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg> Chấm bài & Sửa lỗi
+                        </button>
+                    </div>
+                </div>
+
+                <!-- AI Grading Result -->
+                <div id="writingGradeResult" class="hidden rounded-3xl bg-neutral-50 border-2 border-neutral-200 p-5 space-y-4"></div>
+
+                <!-- Writing History & Redo Section -->
+                <div class="pt-4 border-t-2 border-neutral-100 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-base sm:text-lg font-extrabold text-neutral-900"><svg class="ic" aria-hidden="true"><use href="#i-history"/></svg> Lịch sử luyện viết</span>
+                            <span id="writingHistoryCount" class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-extrabold">0 bài</span>
+                        </div>
+                        <span class="text-[11px] font-bold text-neutral-400">Tự động lưu sau mỗi lần chấm bài</span>
+                    </div>
+                    <div id="writingHistoryList" class="space-y-3"></div>
+                </div>
+            </section>
+
+            <!-- ================= TAB 5: SỔ TAY (NOTEBOOK) ================= -->
+            <section id="tab-notebook" class="tab-section hidden space-y-5">
+                <div class="text-center">
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-neutral-900"><svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg> Sổ tay từ vựng</h2>
+                </div>
+
+                <!-- Search Bar -->
+                <div class="flex items-center gap-2 max-w-xl mx-auto">
+                    <div class="relative flex-1">
+                        <input id="notebookSearchInput" type="text" oninput="renderDeckList()" placeholder="Tìm kiếm từ tiếng Anh, nghĩa tiếng Việt hoặc chủ đề..."
+                            class="w-full pl-4 pr-10 py-3 rounded-full bg-neutral-100 border-2 border-transparent focus:bg-white focus:border-[#16A34A] text-sm font-bold text-neutral-800 focus:outline-none">
+                        <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span>
+                    </div>
+                    <select id="notebookTopicFilter" onchange="renderDeckList()" class="px-3.5 py-3 rounded-full bg-neutral-100 border-2 border-transparent focus:border-[#ff9600] text-xs font-extrabold text-neutral-700 focus:outline-none max-w-[160px]">
+                        <option value="ALL">Tất cả chủ đề</option>
+                    </select>
+                    <button type="button" id="btnToggleAddWordForm" onclick="toggleAddWordForm()" title="Thêm từ mới vào sổ tay" aria-label="Thêm từ mới vào sổ tay" aria-expanded="false" aria-controls="addWordFormPanel"
+                        class="btn-primary w-11 h-11 rounded-full flex items-center justify-center text-lg shrink-0">
+                        <svg class="ic ic-lg" aria-hidden="true"><use href="#i-plus"/></svg>
+                    </button>
+                </div>
+
+                <!-- Add Word Manually Form (collapsed until orange + button is clicked) -->
+                <div id="addWordFormPanel" class="hidden bg-neutral-50 rounded-3xl border-2 border-neutral-200 p-4 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-neutral-700"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Thêm từ mới vào sổ tay</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="btnAiAutoFill" onclick="aiFillSingleWord()" class="px-3 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-800 text-[11px] font-extrabold transition-colors">
+                                <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> Tự động điền nghĩa & ví dụ
+                            </button>
+                            <button type="button" onclick="toggleAddWordForm(false)" aria-label="Đóng khung thêm từ" class="w-7 h-7 rounded-full hover:bg-neutral-200 text-neutral-500 flex items-center justify-center">
+                                <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <input id="newWordInput" type="text" placeholder="Từ / cụm từ tiếng Anh *" class="sm:col-span-4 px-3.5 py-2.5 rounded-2xl bg-white border border-neutral-200 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#ff9600]">
+                        <input id="newPosInput" type="text" placeholder="Từ loại (n, v, adj...)" class="sm:col-span-2 px-3 py-2.5 rounded-2xl bg-white border border-neutral-200 text-xs font-bold focus:outline-none focus:border-[#ff9600]">
+                        <input id="newMeaningInput" type="text" placeholder="Nghĩa tiếng Việt *" class="sm:col-span-6 px-3.5 py-2.5 rounded-2xl bg-white border border-neutral-200 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#ff9600]">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                        <input id="newPhoneticInput" type="text" placeholder="Phiên âm (/.../)" class="sm:col-span-3 px-3 py-2 rounded-2xl bg-white border border-neutral-200 text-xs font-bold focus:outline-none focus:border-[#ff9600]">
+                        <input id="newExampleInput" type="text" placeholder="Câu ví dụ tiếng Anh..." class="sm:col-span-5 px-3 py-2 rounded-2xl bg-white border border-neutral-200 text-xs font-bold focus:outline-none focus:border-[#ff9600]">
+                        <input id="newTopicInput" type="text" value="Sổ tay cá nhân" placeholder="Chủ đề (để trống AI tự xếp)" class="sm:col-span-2 px-3 py-2 rounded-2xl bg-white border border-neutral-200 text-xs font-bold focus:outline-none focus:border-[#ff9600]">
+                        <button type="button" onclick="addManualWord()" class="sm:col-span-2 mochi-btn-green py-2 rounded-2xl text-xs font-extrabold">
+                            Lưu từ
+                        </button>
+                    </div>
+                </div>
+
+                <!-- AI Auto-Categorize Topics Bar -->
+                <div class="bg-sky-50/85 rounded-3xl border-2 border-sky-200 p-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs sm:text-sm font-extrabold text-sky-900"><svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg> Phân loại từ theo chủ đề</div>
+                        <p class="text-[11px] font-bold text-sky-700/90">Tự động sắp xếp từ vựng vào các nhóm chủ đề phù hợp.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="aiCatNewBtn" onclick="aiCategorizeWords('new')" class="mochi-btn-yellow px-4 py-2 rounded-full text-xs font-extrabold">
+                            <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> Xếp nhóm từ mới
+                        </button>
+                        <button type="button" id="aiCatAllBtn" onclick="aiCategorizeWords('all')" class="mochi-btn-white px-4 py-2 rounded-full text-xs font-extrabold text-sky-800">
+                            <svg class="ic" aria-hidden="true"><use href="#i-folder"/></svg> Phân loại lại tất cả
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Word List -->
+                <div id="deckListContainer" class="space-y-2.5"></div>
+            </section>
+        </main>
+
+        <!-- Right Sidebar (Desktop) -->
+        <aside class="hidden lg:flex lg:col-span-3 xl:col-span-2 flex-col gap-4 sticky top-20" aria-label="Thống kê và mục tiêu">
+            <!-- Daily Goal Ring Card -->
+            <div class="bento-card p-4 flex items-center justify-between gap-2">
+                <div class="space-y-1 min-w-0">
+                    <div class="text-[11px] font-bold text-neutral-500">Mục tiêu hôm nay</div>
+                    <div id="goalProgressText" class="text-lg font-extrabold text-primary-token truncate">0 / 15 từ</div>
+                    <div class="flex items-center gap-1.5 pt-0.5 flex-wrap">
+                        <button type="button" onclick="openGoalModal()" class="text-[11px] font-extrabold text-primary-token hover:underline">
+                            Đổi mục tiêu
+                        </button>
+                        <span class="text-neutral-300">•</span>
+                        <span class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-amber-600">
+                            <svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg>
+                            <span id="dayStreakNum">0</span> ngày
+                        </span>
+                    </div>
+                </div>
+                <div id="goalRing" class="relative w-14 h-14 shrink-0 flex items-center justify-center" aria-label="Tiến độ mục tiêu hằng ngày">
+                    <svg class="w-14 h-14 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="var(--color-muted)" stroke-width="6"/>
+                        <circle id="goalRingArc" cx="32" cy="32" r="26" fill="none" stroke="var(--color-accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36" style="transition: stroke-dashoffset 0.4s ease;"/>
+                    </svg>
+                    <span id="goalRingPct" class="absolute text-[11px] font-extrabold">0%</span>
+                </div>
+            </div>
+
+            <!-- Total Words Card -->
+            <div class="bento-card p-4 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="text-[11px] font-bold text-neutral-500">Tổng sổ tay</div>
+                    <div id="sideTotalWords" class="text-xl font-extrabold text-primary-token mt-0.5">29 từ</div>
+                    <div id="sideMasteredWords" class="text-[11px] font-bold text-accent-token mt-0.5">0 từ nhớ sâu</div>
+                </div>
+                <div class="w-10 h-10 rounded-2xl bg-amber-50 text-[#ff9600] flex items-center justify-center shrink-0">
+                    <svg class="ic ic-lg" aria-hidden="true"><use href="#i-notebook"/></svg>
+                </div>
+            </div>
+
+            <!-- Streak & Mochi Tip Bubble -->
+            <button type="button" onclick="petMochiMascot()" class="bento-card bento-card-interactive p-4 text-left space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <img src="/static/mascot/mascot_streak.jpg" alt="Chuỗi học tập" class="w-11 h-11 rounded-2xl bg-white p-0.5 shadow-xs border border-amber-100 object-contain shrink-0">
+                        <span class="text-[11px] font-bold text-neutral-500 leading-tight">Chuỗi trả lời đúng</span>
+                    </div>
+                    <span class="inline-flex items-center gap-1 text-xl font-extrabold text-[#46a302] shrink-0">
+                        <span id="sideStreakNum">0</span>
+                        <svg class="ic text-[#ff9600]" aria-hidden="true"><use href="#i-flame"/></svg>
+                    </span>
+                </div>
+                <p id="mochiTipBubble" class="text-[11px] font-semibold text-neutral-500 leading-relaxed">
+                    Nhấn để xem gợi ý học tập
+                </p>
+            </button>
+        </aside>
+    </div>
+
+    <!-- Mobile Bottom Navigation: 3 Primary Tabs (<768px, >=44x44px touch targets) -->
+    <nav id="bottomNav" class="bottom-nav md:hidden grid grid-cols-3" aria-label="Điều hướng di động">
+        <button type="button" data-group="study" onclick="switchPrimaryTab('study')" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold">
+            <svg class="ic ic-lg" aria-hidden="true"><use href="#i-book-open"/></svg>
+            <span>Học tập</span>
+        </button>
+        <button type="button" data-group="practice" onclick="switchPrimaryTab('practice')" class="bottom-nav-btn is-active flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold">
+            <svg class="ic ic-lg" aria-hidden="true"><use href="#i-bar-chart"/></svg>
+            <span>Luyện tập</span>
+        </button>
+        <button type="button" data-group="notebook" onclick="switchPrimaryTab('notebook')" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold">
+            <svg class="ic ic-lg" aria-hidden="true"><use href="#i-notebook"/></svg>
+            <span>Sổ tay</span>
+        </button>
+    </nav>
+
+    <!-- Slide-up Mochi Feedback Drawer (Global Fixed Bottom) -->
+    <div id="feedbackDrawer" class="feedback-drawer rounded-t-3xl px-6 py-5 text-white shadow-2xl bg-[#15803D]">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+                <button type="button" onclick="speakCurrentWord(1.0)" title="Nghe lại" aria-label="Nghe lại phát âm" class="drawer-speak-btn w-12 h-12 rounded-full bg-white text-neutral-900 text-2xl flex items-center justify-center shadow-md shrink-0 hover:scale-105 transition-transform">
+                    <svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg>
+                </button>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span id="fbStatusTitle" class="text-lg sm:text-xl font-extrabold">Chính xác!</span>
+                        <span id="fbWordTitle" class="px-2.5 py-0.5 rounded-full bg-white/20 text-sm font-extrabold"></span>
+                    </div>
+                    <div id="fbPhonetic" class="text-xs font-bold text-white/90 mt-0.5"></div>
+                    <div id="fbMeaning" class="text-sm font-bold mt-1"></div>
+                    <div id="fbExample" class="text-xs font-semibold text-white/90 italic mt-1"></div>
+                    <div id="fbUserDiff" class="hidden text-xs font-extrabold bg-black/15 rounded-xl px-2.5 py-1 mt-1.5"></div>
+                </div>
+            </div>
+            <button type="button" id="btnFeedbackNext" onclick="nextQuestion()" class="w-full sm:w-auto px-8 py-3 rounded-full bg-white text-neutral-900 font-extrabold text-sm shadow-md hover:bg-neutral-100 active:scale-95 transition-all shrink-0">
+                Tiếp tục (Enter)
+            </button>
+        </div>
+    </div>
+
+    <!-- Right-Click Context Menu for Scanner -->
+    <div id="rclickMenu" class="hidden fixed z-50 bg-white rounded-2xl shadow-xl border-2 border-[#ff9600] p-2.5 min-w-[220px]">
+        <div class="text-[11px] font-extrabold text-amber-700 px-2 pb-1">Thêm vào sổ tay:</div>
+        <div id="rclickWordPreview" class="text-sm font-extrabold text-neutral-900 bg-amber-50 rounded-xl px-2.5 py-1.5 mb-2 break-words"></div>
+        <button type="button" onclick="confirmAddRightClickedPhrase()" class="w-full mochi-btn-green py-2 px-3 rounded-xl text-xs font-extrabold">
+            <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> AI tra nghĩa & Lưu từ
+        </button>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- ================= MODAL 1: TÀI KHOẢN & ĐỒNG BỘ ĐÁM MÂY ================= -->
+    <!-- ================= RIGHT SLIDE-OVER DRAWER: HỒ SƠ, THÀNH TÍCH & CÀI ĐẶT ================= -->
+    <div id="accountSideDrawer" onclick="if(event.target===this)closeAccountMenu()" class="side-drawer-backdrop hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex justify-end" role="dialog" aria-modal="true" aria-label="Thanh bên tài khoản">
+        <aside id="accountSidePanel" class="side-drawer-panel w-80 max-w-[88vw] h-full bg-white shadow-2xl flex flex-col overflow-hidden">
+            <!-- Yellow Mochi Drawer Header -->
+            <div class="account-hub-header relative flex items-center justify-between px-5 py-4 shrink-0">
+                <h3 class="text-base font-extrabold text-neutral-900">Tài khoản & Tiện ích</h3>
+                <button type="button" onclick="closeAccountMenu()" aria-label="Đóng thanh bên tài khoản" class="w-9 h-9 rounded-full bg-white text-[#ffcb08] hover:scale-105 flex items-center justify-center shadow-xs font-extrabold transition-transform">
+                    <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
+                </button>
+            </div>
+
+            <div class="p-4 flex-1 overflow-y-auto space-y-4">
+                <!-- Guest Profile Card -->
+                <div id="menuGuestHeader" class="p-4 rounded-2xl bg-amber-50/80 border border-amber-200 space-y-3 text-center">
+                    <div class="w-16 h-16 mx-auto rounded-full border-2 border-[#58cc02] bg-gradient-to-br from-[#ff9600] to-[#ffcb08] text-white flex items-center justify-center text-2xl font-extrabold">V</div>
+                    <div>
+                        <div class="text-sm font-extrabold text-neutral-900">Khách học thử</div>
+                        <p class="text-[11px] font-bold text-neutral-500 mt-0.5">Đăng ký để đồng bộ từ vựng & thành tích trên mọi thiết bị</p>
+                    </div>
+                    <button type="button" onclick="closeAccountMenu(); openAuthModal('register')" class="w-full mochi-btn-yellow py-2.5 px-4 rounded-full text-xs font-extrabold">
+                        Đăng ký / Đăng nhập
+                    </button>
+                </div>
+
+                <!-- Logged-in Profile Card -->
+                <div id="menuUserHeader" class="hidden p-4 rounded-2xl bg-amber-50/80 border border-amber-200 flex items-center gap-3">
+                    <div id="menuAvatarCircle" class="w-12 h-12 rounded-full border-2 border-[#58cc02] bg-gradient-to-br from-[#ff9600] to-[#ffcb08] text-white flex items-center justify-center text-lg font-extrabold overflow-hidden shrink-0">V</div>
+                    <div class="min-w-0">
+                        <div id="menuUserName" class="text-sm font-extrabold text-neutral-900 truncate">Người học</div>
+                        <div id="menuUserEmail" class="text-[11px] font-semibold text-neutral-500 truncate"></div>
+                        <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-[#58cc02] text-white text-[10px] font-extrabold">Free Account</span>
+                    </div>
+                </div>
+
+                <!-- Main Navigation Items -->
+                <div class="space-y-2">
+                    <button type="button" onclick="openAccountHub('profile')" class="account-dropdown-item w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border border-neutral-100 text-sm font-extrabold text-left">
+                        <span class="flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-xl bg-amber-100 text-[#ff9600] flex items-center justify-center shrink-0"><svg class="ic ic-lg" aria-hidden="true"><use href="#i-star"/></svg></span>
+                            <span>Hồ sơ người dùng</span>
+                        </span>
+                        <span class="text-neutral-400 text-xs">›</span>
+                    </button>
+
+                    <button type="button" onclick="openAccountHub('achievements')" class="account-dropdown-item w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border border-neutral-100 text-sm font-extrabold text-left">
+                        <span class="flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-xl bg-emerald-100 text-[#46a302] flex items-center justify-center shrink-0"><svg class="ic ic-lg" aria-hidden="true"><use href="#i-trophy"/></svg></span>
+                            <span>Thành tích học tập</span>
+                        </span>
+                        <span class="text-neutral-400 text-xs">›</span>
+                    </button>
+
+                    <button type="button" onclick="openAccountHub('settings')" class="account-dropdown-item w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border border-neutral-100 text-sm font-extrabold text-left">
+                        <span class="flex items-center gap-3">
+                            <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-600 flex items-center justify-center shrink-0"><svg class="ic ic-lg" aria-hidden="true"><use href="#i-settings"/></svg></span>
+                            <span>Cài đặt</span>
+                        </span>
+                        <span class="text-neutral-400 text-xs">›</span>
+                    </button>
+                </div>
+
+                <!-- Backup & Restore User Data inside Right Profile Drawer -->
+                <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+                    <div class="text-xs font-extrabold text-amber-900 flex items-center gap-1.5">
+                        <svg class="ic" aria-hidden="true"><use href="#i-save"/></svg>
+                        <span>Sao lưu & Khôi phục dữ liệu</span>
+                    </div>
+                    <p class="text-[11px] font-semibold text-amber-800/80 leading-snug">
+                        Tải dữ liệu người dùng về máy để lưu giữ an toàn hoặc khôi phục lại sổ tay bất cứ lúc nào.
+                    </p>
+                    <div class="flex flex-col gap-1.5">
+                        <button type="button" onclick="exportDeckJson()" class="w-full mochi-btn-white px-3 py-2 rounded-xl text-xs font-extrabold text-neutral-800 flex items-center justify-center gap-1.5">
+                            <svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> Tải dữ liệu người dùng
+                        </button>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button type="button" onclick="triggerImportDeckFile('merge')" class="mochi-btn-green px-2.5 py-2 rounded-xl text-[11px] font-extrabold flex items-center justify-center gap-1">
+                                <svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Gộp từ
+                            </button>
+                            <button type="button" onclick="triggerImportDeckFile('replace')" class="mochi-btn-white px-2.5 py-2 rounded-xl text-[11px] font-extrabold text-rose-700 flex items-center justify-center gap-1">
+                                <svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> Thay thế
+                            </button>
+                        </div>
+                        <input id="importDeckFileInput" type="file" accept=".json,application/json" class="hidden" onchange="handleImportDeckFileChange(event)">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Drawer Footer -->
+            <div id="menuLogoutWrap" class="hidden p-4 border-t border-neutral-100">
+                <button type="button" onclick="closeAccountMenu(); handleLogout()" class="w-full py-2.5 px-4 rounded-full border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-extrabold transition-colors">
+                    Đăng xuất
+                </button>
+            </div>
+        </aside>
+    </div>
+
+    <!-- ================= MODAL 1: ĐĂNG NHẬP / ĐĂNG KÝ (GOOGLE, APPLE, EMAIL) ================= -->
+    <div id="authModal" onclick="if(event.target===this)closeModal('authModal')" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="authModalTitle">
+        <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-neutral-200">
+            <!-- Yellow Mochi Header -->
+            <div class="account-hub-header relative flex items-center justify-center px-5 py-4">
+                <button type="button" onclick="closeModal('authModal')" aria-label="Đóng hộp đăng nhập" class="absolute left-4 w-9 h-9 rounded-full bg-white text-[#ffcb08] hover:scale-105 flex items-center justify-center shadow-xs font-extrabold transition-transform">
+                    <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
+                </button>
+                <h3 id="authModalTitle" class="text-base sm:text-lg font-extrabold text-neutral-900">Đăng nhập / Đăng ký</h3>
+            </div>
+
+            <div class="p-6 space-y-4">
+                <!-- Logged-in View (fallback if opened directly while signed in) -->
+                <div id="authLoggedInView" class="hidden space-y-4">
+                    <div class="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-4 flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-2xl bg-[#58cc02] text-white flex items-center justify-center text-xl font-extrabold shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-cloud"/></svg></div>
+                        <div class="min-w-0">
+                            <div id="authUserName" class="text-sm font-extrabold text-neutral-900 truncate"></div>
+                            <div id="authUserEmail" class="text-xs font-bold text-neutral-500 truncate"></div>
+                            <div class="text-[11px] font-extrabold text-emerald-700 mt-0.5"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Tự động đồng bộ sổ tay đa thiết bị</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2.5">
+                        <button type="button" onclick="closeModal('authModal'); openAccountHub('profile')" class="flex-1 mochi-btn-green py-2.5 px-4 rounded-full text-xs sm:text-sm font-extrabold">
+                            Mở Hồ sơ & Cài đặt
+                        </button>
+                        <button type="button" onclick="handleLogout()" class="mochi-btn-white py-2.5 px-5 rounded-full text-xs sm:text-sm font-extrabold text-rose-600">
+                            Đăng xuất
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Guest Login / Register View -->
+                <div id="authGuestView" class="space-y-4">
+                    <!-- Mode Switch Tabs -->
+                    <div class="grid grid-cols-2 gap-1.5 bg-neutral-100 p-1 rounded-2xl">
+                        <button type="button" id="authTabLogin" onclick="setAuthMode('login')" class="py-2 rounded-xl text-xs font-extrabold bg-white text-neutral-900 shadow-2xs">
+                            Đăng nhập
+                        </button>
+                        <button type="button" id="authTabRegister" onclick="setAuthMode('register')" class="py-2 rounded-xl text-xs font-extrabold text-neutral-500 hover:text-neutral-800">
+                            Đăng ký
+                        </button>
+                    </div>
+
+                    <!-- Social Login Buttons: Google & Apple -->
+                    <div class="space-y-2.5">
+                        <!-- Real Google Identity Services button (shown when GOOGLE_CLIENT_ID is configured) -->
+                        <div id="googleSignInSection" class="hidden flex justify-center">
+                            <div id="googleSignInContainer" class="flex justify-center"></div>
+                        </div>
+                        <!-- Styled Google Button (always visible when GIS button isn't rendered) -->
+                        <button type="button" id="googleFallbackBtn" onclick="handleGoogleButtonClick()" class="social-btn social-btn-google w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2.5">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                                <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.7 2.87c2.16-2 3.72-4.94 3.72-8.69z"/>
+                                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09L2.18 7.07C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+                                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.7-2.87c-.98.66-2.23 1.06-3.58 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                            </svg>
+                            <span>Tiếp tục với Google</span>
+                        </button>
+                        <!-- Styled Apple Button -->
+                        <button type="button" id="appleLoginBtn" onclick="handleAppleSignInClick()" class="social-btn social-btn-apple w-full py-2.5 px-4 rounded-full text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2.5">
+                            <svg class="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z"/>
+                            </svg>
+                            <span>Tiếp tục với Apple</span>
+                        </button>
+                    </div>
+
+                    <div class="flex items-center gap-2 text-[11px] font-extrabold text-neutral-400 uppercase">
+                        <div class="flex-1 h-px bg-neutral-200"></div>
+                        <span>hoặc bằng Email</span>
+                        <div class="flex-1 h-px bg-neutral-200"></div>
+                    </div>
+
+                    <form id="authForm" onsubmit="submitAuthForm(event)" autocomplete="off" class="space-y-2.5">
+                        <div id="authNameWrap" class="hidden">
+                            <input id="authNameInput" name="vocabdaily_name" type="text" autocomplete="name" placeholder="Tên hiển thị của bạn"
+                                class="w-full px-4 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
+                        </div>
+                        <input id="authEmailInput" name="vocabdaily_email" type="email" required autocomplete="email" placeholder="Địa chỉ Email của bạn *"
+                            class="w-full px-4 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
+                        <input id="authPasswordInput" name="vocabdaily_password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mật khẩu (từ 6 ký tự) *"
+                            class="w-full px-4 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
+                        <p id="authErrorText" class="hidden text-xs font-extrabold text-rose-600 px-1"></p>
+                        <button type="submit" id="authSubmitBtn" class="w-full mochi-btn-green py-3 rounded-full text-sm font-extrabold">
+                            Đăng nhập & Đồng bộ
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL 1B: TRUNG TÂM TÀI KHOẢN (HỒ SƠ, THÀNH TÍCH, CÀI ĐẶT) ================= -->
+    <div id="accountHubModal" onclick="if(event.target===this)closeModal('accountHubModal')" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="accountHubTitle">
+        <div class="w-full max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-neutral-200 max-h-[92vh] flex flex-col">
+            <!-- Yellow Mochi Top Bar -->
+            <div class="account-hub-header relative flex items-center justify-center px-5 py-4 shrink-0">
+                <button type="button" onclick="closeModal('accountHubModal')" aria-label="Đóng trung tâm tài khoản" class="absolute left-4 w-9 h-9 rounded-full bg-white text-[#ffcb08] hover:scale-105 flex items-center justify-center shadow-xs font-extrabold transition-transform">
+                    <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
+                </button>
+                <h3 id="accountHubTitle" class="text-base sm:text-lg font-extrabold text-neutral-900">Cài đặt</h3>
+            </div>
+
+            <!-- Section Switcher Tabs -->
+            <div class="px-6 pt-4 pb-2 shrink-0">
+                <div class="grid grid-cols-2 gap-1.5 bg-neutral-100 p-1 rounded-2xl">
+                    <button type="button" id="hubTabSettings" onclick="switchAccountHubTab('settings')" class="py-2 rounded-xl text-xs font-extrabold bg-white text-neutral-900 shadow-2xs">
+                        Hồ sơ & Cài đặt
+                    </button>
+                    <button type="button" id="hubTabAchievements" onclick="switchAccountHubTab('achievements')" class="py-2 rounded-xl text-xs font-extrabold text-neutral-500 hover:text-neutral-800">
+                        Thành tích học tập
+                    </button>
+                </div>
+            </div>
+
+            <!-- Scrollable Body -->
+            <div class="p-6 pt-3 overflow-y-auto space-y-5">
+                <!-- PANEL A: HỒ SƠ & CÀI ĐẶT TÀI KHOẢN (Screenshot 1 Style) -->
+                <div id="hubPanelSettings" class="space-y-5">
+                    <!-- Profile Summary Block -->
+                    <div class="flex flex-col sm:flex-row items-center gap-5 px-2">
+                        <div class="relative flex flex-col items-center shrink-0">
+                            <div id="hubAvatarCircle" class="w-24 h-24 rounded-full border-[3px] border-[#58cc02] bg-gradient-to-br from-[#ff9600] to-[#ffcb08] text-white flex items-center justify-center text-3xl font-extrabold overflow-hidden shadow-xs">
+                                V
+                            </div>
+                            <button type="button" onclick="document.getElementById('avatarFileInput').click()" title="Đổi ảnh đại diện" aria-label="Đổi ảnh đại diện" class="absolute right-0 bottom-5 w-8 h-8 rounded-xl bg-white border border-neutral-200 shadow-sm flex items-center justify-center text-neutral-700 hover:border-[#ff9600]">
+                                <svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>
+                            </button>
+                            <input id="avatarFileInput" type="file" accept="image/*" class="hidden" onchange="handleAvatarFileChange(event)">
+                            <span id="hubPlanBadge" class="-mt-3 relative z-10 px-4 py-1 rounded-full bg-[#58cc02] text-white text-xs font-extrabold shadow-xs">Free Account</span>
+                        </div>
+
+                        <div class="flex-1 min-w-0 text-center sm:text-left space-y-1.5">
+                            <!-- Display Name + Inline Edit -->
+                            <div id="hubNameView" class="flex items-center justify-center sm:justify-start gap-2">
+                                <span id="hubDisplayNameText" class="text-lg font-extrabold text-neutral-900 truncate">Khách học thử</span>
+                                <button type="button" onclick="toggleProfileNameEdit(true)" title="Đổi tên hiển thị" aria-label="Đổi tên hiển thị" class="w-7 h-7 rounded-lg hover:bg-neutral-100 text-neutral-600 flex items-center justify-center">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>
+                                </button>
+                            </div>
+                            <form id="hubNameEditForm" onsubmit="saveProfileNameEdit(event)" class="hidden flex items-center gap-1.5">
+                                <input id="hubNameEditInput" type="text" maxlength="60" required placeholder="Tên hiển thị" class="flex-1 px-3 py-1.5 rounded-xl bg-neutral-50 border-2 border-[#ff9600] text-xs font-bold focus:outline-none">
+                                <button type="submit" class="mochi-btn-green px-3 py-1.5 rounded-xl text-xs font-extrabold">Lưu</button>
+                                <button type="button" onclick="toggleProfileNameEdit(false)" class="mochi-btn-white px-2.5 py-1.5 rounded-xl text-xs font-bold">Hủy</button>
+                            </form>
+
+                            <div class="text-xs font-bold text-neutral-600 flex items-center justify-center sm:justify-start gap-1.5 truncate">
+                                <span class="text-neutral-400">✉</span>
+                                <span>Email: <span id="hubEmailText" class="text-neutral-800">Chưa đăng nhập</span></span>
+                            </div>
+                            <div class="text-xs font-bold text-neutral-600 flex items-center justify-center sm:justify-start gap-1.5">
+                                <span class="text-neutral-400">📅</span>
+                                <span>Ngày kích hoạt: <span id="hubJoinedText" class="text-neutral-800">--/--/----</span></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Setting Rows -->
+                    <div class="space-y-2.5">
+                        <!-- Row 1: Display Language -->
+                        <div class="account-setting-row flex items-center justify-between gap-3 px-4 py-3 rounded-2xl">
+                            <div class="flex items-center gap-3">
+                                <span class="w-9 h-9 rounded-xl bg-amber-100 text-[#ff9600] flex items-center justify-center font-extrabold text-sm shrink-0">A文</span>
+                                <span class="text-sm font-bold text-neutral-800">Ngôn ngữ hiển thị</span>
+                            </div>
+                            <select id="settingLangSelect" onchange="setDisplayLanguage(this.value)" aria-label="Ngôn ngữ hiển thị" class="bg-white border border-neutral-200 rounded-xl px-3 py-1.5 text-xs font-extrabold text-neutral-800 shadow-2xs focus:outline-none focus:border-[#ff9600]">
+                                <option value="vi">🇻🇳 Tiếng Việt</option>
+                                <option value="en">🇬🇧 English</option>
+                            </select>
+                        </div>
+
+                        <!-- Row 2: Sound Effects Volume -->
+                        <div class="account-setting-row flex items-center justify-between gap-3 px-4 py-3 rounded-2xl">
+                            <div class="flex items-center gap-3">
+                                <span class="w-9 h-9 rounded-xl bg-amber-100 text-[#ff9600] flex items-center justify-center shrink-0">
+                                    <svg class="ic ic-lg" aria-hidden="true"><use href="#i-volume"/></svg>
+                                </span>
+                                <span class="text-sm font-bold text-neutral-800">Hiệu ứng âm thanh</span>
+                            </div>
+                            <div class="flex items-center gap-2 w-36 sm:w-44">
+                                <input id="settingSfxVolume" type="range" min="0" max="100" value="80" oninput="setSfxVolume(this.value)" aria-label="Âm lượng hiệu ứng âm thanh" class="w-full accent-[#2563eb] cursor-pointer">
+                                <span id="settingSfxVolumeVal" class="text-[11px] font-extrabold text-neutral-500 w-8 text-right">80%</span>
+                            </div>
+                        </div>
+
+                        <!-- Row 3: Help Accordion (Expandable) -->
+                        <div class="account-setting-row rounded-2xl overflow-hidden">
+                            <button type="button" onclick="toggleHelpAccordion()" class="w-full flex items-center justify-between gap-3 px-4 py-3 text-left">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-9 h-9 rounded-xl bg-emerald-100 text-[#46a302] flex items-center justify-center shrink-0">
+                                        <svg class="ic ic-lg" aria-hidden="true"><use href="#i-lightbulb"/></svg>
+                                    </span>
+                                    <span class="text-sm font-bold text-neutral-800">Hướng dẫn sử dụng</span>
+                                </div>
+                                <span id="helpAccordionArrow" class="text-xs font-extrabold text-neutral-400">▾</span>
+                            </button>
+                            <div id="helpAccordionBody" class="hidden px-4 pb-3.5 pt-0.5 text-xs font-semibold text-neutral-600 space-y-1.5 border-t border-neutral-200/60">
+                                <p>• <b>Thời Điểm Vàng</b> tự động chọn từ sắp quên theo 5 cấp độ thông thạo (15 phút → 7 ngày).</p>
+                                <p>• Phím tắt khi làm bài: <b>Tab</b> (nghe), <b>Shift+Tab</b> (nghe chậm), <b>↑</b> (mở 1 chữ), <b>Enter</b> (kiểm tra), <b>Esc</b> (xem đáp án).</p>
+                                <p>• Bấm vào từng cột Cấp 1–5 trên biểu đồ để ôn riêng nhóm từ ở cấp đó.</p>
+                            </div>
+                        </div>
+
+                        <!-- Row 4: Theme / Dark Mode inside Settings -->
+                        <div class="account-setting-row flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3 rounded-2xl">
+                            <div class="flex items-center gap-3">
+                                <span class="w-9 h-9 rounded-xl bg-slate-200 text-slate-700 flex items-center justify-center shrink-0">
+                                    <svg class="ic ic-lg" aria-hidden="true"><use href="#i-moon"/></svg>
+                                </span>
+                                <span class="text-sm font-bold text-neutral-800">Giao diện (Dark mode)</span>
+                            </div>
+                            <div class="flex items-center gap-2.5">
+                                <div id="themePrefGroup" class="grid grid-cols-3 gap-1 bg-white border border-neutral-200 p-1 rounded-xl">
+                                    <button type="button" data-theme-pref="light" onclick="setThemePreference('light')" class="theme-pref-btn is-active px-2.5 py-1 rounded-lg text-[11px] font-extrabold">Sáng</button>
+                                    <button type="button" data-theme-pref="dark" onclick="setThemePreference('dark')" class="theme-pref-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold">Tối</button>
+                                    <button type="button" data-theme-pref="system" onclick="setThemePreference('system')" class="theme-pref-btn px-2.5 py-1 rounded-lg text-[11px] font-extrabold">Hệ thống</button>
+                                </div>
+                                <label class="toggle-switch hidden" aria-label="Bật tắt chế độ giao diện tối">
+                                    <input id="settingDarkModeToggle" type="checkbox" onchange="toggleTheme()">
+                                    <span class="toggle-slider"></span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Row 5: Support Center -->
+                        <div class="account-setting-row flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-2xl">
+                            <div class="flex items-center gap-3">
+                                <img src="/static/mascot/mascot_logo.png" alt="" class="w-9 h-9 rounded-xl bg-white p-0.5 object-contain border border-amber-100 shrink-0">
+                                <div>
+                                    <div class="text-sm font-bold text-neutral-800">Trung tâm hỗ trợ</div>
+                                    <div class="text-[11px] font-semibold text-neutral-500">Gửi yêu cầu hỗ trợ, khiếu nại và theo dõi phản hồi</div>
+                                </div>
+                            </div>
+                            <button type="button" onclick="closeModal('accountHubModal'); openSupportCenter()" class="px-3.5 py-1.5 rounded-xl bg-[#ff9600] hover:bg-[#e58500] text-white text-xs font-extrabold transition-colors">
+                                Mở hỗ trợ
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Footer Actions -->
+                    <div class="pt-1 flex flex-col items-center gap-2.5">
+                        <button type="button" id="hubSyncNowBtn" onclick="syncStateToServer(true)" class="hidden mochi-btn-green px-6 py-2.5 rounded-full text-xs font-extrabold">
+                            <svg class="ic" aria-hidden="true"><use href="#i-refresh"/></svg> Đồng bộ dữ liệu ngay
+                        </button>
+                        <button type="button" id="hubGuestLoginBtn" onclick="closeModal('accountHubModal'); openAuthModal('login')" class="mochi-btn-green px-7 py-2.5 rounded-full text-xs sm:text-sm font-extrabold">
+                            Đăng nhập / Đăng ký ngay
+                        </button>
+                        <button type="button" id="hubLogoutBtn" onclick="closeModal('accountHubModal'); handleLogout()" class="hidden text-xs font-extrabold text-neutral-500 hover:text-rose-600 underline underline-offset-4 py-1">
+                            Đăng xuất
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PANEL B: THÀNH TÍCH HỌC TẬP (Tiến độ học tập + Biểu đồ nhiệt 1 năm + Huy hiệu) -->
+                <div id="hubPanelAchievements" class="hidden space-y-6">
+                    <div class="flex flex-col items-center">
+                        <div id="hubAchAvatarCircle" class="w-20 h-20 rounded-full border-[3px] border-[#58cc02] bg-gradient-to-br from-[#ff9600] to-[#ffcb08] text-white flex items-center justify-center text-2xl font-extrabold overflow-hidden shadow-xs">
+                            V
+                        </div>
+                        <span class="-mt-2.5 relative z-10 px-3.5 py-0.5 rounded-full bg-[#58cc02] text-white text-[11px] font-extrabold shadow-xs">Free Account</span>
+                    </div>
+
+                    <!-- Section 1: Tiến độ học tập (4 KPI + Tiến độ theo chủ đề + Hoạt động 1 năm qua) -->
+                    <div id="learningProgressSection" class="rounded-2xl border border-neutral-200 bg-white overflow-hidden">
+                        <div class="px-5 py-3.5 border-b border-neutral-100 font-extrabold text-sm sm:text-base text-neutral-900">
+                            Tiến độ học tập
+                        </div>
+                        <div class="p-5 space-y-6">
+                            <!-- 4 KPI Stats -->
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+                                <div class="space-y-1">
+                                    <div class="text-xs font-semibold text-neutral-400">Từ đã nhớ</div>
+                                    <div class="inline-flex items-center gap-1.5 text-xl sm:text-2xl font-extrabold text-neutral-900">
+                                        <span class="w-6 h-6 rounded-full border-2 border-[#58cc02] text-[#58cc02] inline-flex items-center justify-center text-xs"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg></span>
+                                        <span id="progMasteredCount">0</span>
+                                    </div>
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="text-xs font-semibold text-neutral-400">Lượt ôn tập</div>
+                                    <div class="inline-flex items-center gap-1.5 text-xl sm:text-2xl font-extrabold text-neutral-900">
+                                        <span class="text-blue-500 text-lg"><svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg></span>
+                                        <span id="progTotalReviews">0</span>
+                                    </div>
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="text-xs font-semibold text-neutral-400">Chuỗi hiện tại</div>
+                                    <div class="inline-flex items-center gap-1 text-xl sm:text-2xl font-extrabold text-neutral-900">
+                                        <span class="text-[#ff9600] text-lg"><svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg></span>
+                                        <span id="progCurrentStreak">0 ngày</span>
+                                    </div>
+                                </div>
+                                <div class="space-y-1">
+                                    <div class="text-xs font-semibold text-neutral-400">Chuỗi dài nhất</div>
+                                    <div id="progLongestStreak" class="text-xl sm:text-2xl font-extrabold text-neutral-900">0 ngày</div>
+                                </div>
+                            </div>
+
+                            <!-- Tiến độ theo chủ đề -->
+                            <div class="space-y-3">
+                                <div class="flex items-center gap-3">
+                                    <div class="flex-1 h-px bg-neutral-200"></div>
+                                    <span class="text-xs font-extrabold text-neutral-700">Tiến độ theo chủ đề</span>
+                                    <div class="flex-1 h-px bg-neutral-200"></div>
+                                </div>
+                                <div id="topicProgressBars" class="space-y-3"></div>
+                            </div>
+
+                            <!-- Hoạt động 1 năm qua (Heatmap) -->
+                            <div class="space-y-3">
+                                <div class="flex items-center gap-3">
+                                    <div class="flex-1 h-px bg-neutral-200"></div>
+                                    <span class="text-xs font-extrabold text-neutral-700">Hoạt động 1 năm qua</span>
+                                    <div class="flex-1 h-px bg-neutral-200"></div>
+                                </div>
+                                <div class="overflow-x-auto pb-1">
+                                    <div id="yearHeatmapGrid" class="year-heatmap-grid mx-auto"></div>
+                                </div>
+                                <div class="flex items-center justify-center gap-1.5 text-[11px] font-semibold text-neutral-400">
+                                    <span>Ít</span>
+                                    <span class="hm-cell hm-0"></span>
+                                    <span class="hm-cell hm-1"></span>
+                                    <span class="hm-cell hm-2"></span>
+                                    <span class="hm-cell hm-3"></span>
+                                    <span class="hm-cell hm-4"></span>
+                                    <span>Nhiều</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Section 2: Huy hiệu (Starred Badge Grid) -->
+                    <div id="badgesSection" class="rounded-2xl border border-neutral-200 bg-white overflow-hidden">
+                        <div class="px-5 py-3.5 border-b border-neutral-100 font-extrabold text-sm sm:text-base text-neutral-900">
+                            Huy hiệu
+                        </div>
+                        <div id="badgesGrid" class="p-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+                    </div>
+
+                    <!-- Legacy Compact Achievements Container -->
+                    <div id="achievementsList" class="space-y-2.5"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL 2: CHỈNH SỬA TỪ VỰNG TRONG SỔ TAY ================= -->
+    <div id="editWordModal" onclick="if(event.target===this)closeModal('editWordModal')" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="editWordModalTitle">
+        <div class="w-full max-w-lg bg-white rounded-3xl border-2 border-[#ff9600] shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="editWordModalTitle" class="text-lg sm:text-xl font-extrabold text-neutral-900"><svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg> Chỉnh sửa từ vựng</h3>
+                <button type="button" onclick="closeModal('editWordModal')" aria-label="Đóng hộp sửa từ" class="w-9 h-9 rounded-full hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700 font-extrabold"><svg class="ic" aria-hidden="true"><use href="#i-x"/></svg></button>
+            </div>
+
+            <form onsubmit="saveEditedWord(event)" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <div class="sm:col-span-6">
+                        <label class="block text-[11px] font-extrabold text-neutral-500 mb-1">Từ / Cụm từ tiếng Anh *</label>
+                        <input id="editWordText" type="text" required class="w-full px-3.5 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-extrabold text-neutral-500 mb-1">Từ loại</label>
+                        <input id="editWordPos" type="text" placeholder="n, v, adj..." class="w-full px-3 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
+                    </div>
+                    <div class="sm:col-span-3">
+                        <label class="block text-[11px] font-extrabold text-neutral-500 mb-1">Cấp độ nhớ</label>
+                        <select id="editWordMastery" class="w-full px-3 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-extrabold focus:outline-none">
+                            <option value="0">Cấp 0 (Từ mới)</option>
+                            <option value="1">Cấp 1</option>
+                            <option value="2">Cấp 2</option>
+                            <option value="3">Cấp 3</option>
+                            <option value="4">Cấp 4</option>
+                            <option value="5">Cấp 5</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <div class="sm:col-span-5">
+                        <label class="block text-[11px] font-extrabold text-neutral-500 mb-1">Phiên âm IPA</label>
+                        <input id="editWordPhonetic" type="text" placeholder="/.../" class="w-full px-3.5 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
+                    </div>
+                    <div class="sm:col-span-7">
+                        <label class="block text-[11px] font-extrabold text-neutral-500 mb-1">Chủ đề</label>
+                        <input id="editWordTopic" type="text" placeholder="Tên chủ đề" class="w-full px-3.5 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-extrabold text-neutral-500 mb-1">Nghĩa tiếng Việt *</label>
+                    <input id="editWordMeaning" type="text" required class="w-full px-3.5 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-extrabold text-neutral-500 mb-1">Câu ví dụ tiếng Anh</label>
+                    <textarea id="editWordExample" rows="2" class="w-full px-3.5 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-semibold focus:outline-none"></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeModal('editWordModal')" class="mochi-btn-white px-5 py-2.5 rounded-full text-xs font-extrabold">Hủy</button>
+                    <button type="submit" class="mochi-btn-green px-7 py-2.5 rounded-full text-xs sm:text-sm font-extrabold">Lưu thay đổi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= MODAL 4: MỤC TIÊU HẰNG NGÀY ================= -->
+    <div id="goalModal" onclick="if(event.target===this)closeModal('goalModal')" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="goalModalTitle">
+        <div class="w-full max-w-sm bg-white rounded-3xl border-2 border-[#ff9600] shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="goalModalTitle" class="text-lg font-extrabold text-neutral-900">
+                    <svg class="ic text-[#ff9600]" aria-hidden="true"><use href="#i-target"/></svg> Mục tiêu mỗi ngày
+                </h3>
+                <button type="button" onclick="closeModal('goalModal')" aria-label="Đóng hộp mục tiêu" class="w-9 h-9 rounded-full hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700 font-extrabold">
+                    <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
+                </button>
+            </div>
+            <p class="text-xs font-semibold text-neutral-500">Chọn số lượt ôn tập mục tiêu mỗi ngày (1–200 từ):</p>
+            <div class="grid grid-cols-4 gap-2">
+                <button type="button" onclick="document.getElementById('goalInput').value='10'" class="bento-pill py-2 rounded-xl text-xs font-extrabold">10</button>
+                <button type="button" onclick="document.getElementById('goalInput').value='15'" class="bento-pill py-2 rounded-xl text-xs font-extrabold">15</button>
+                <button type="button" onclick="document.getElementById('goalInput').value='25'" class="bento-pill py-2 rounded-xl text-xs font-extrabold">25</button>
+                <button type="button" onclick="document.getElementById('goalInput').value='40'" class="bento-pill py-2 rounded-xl text-xs font-extrabold">40</button>
+            </div>
+            <form onsubmit="event.preventDefault(); saveDailyGoal(document.getElementById('goalInput').value);" class="space-y-3">
+                <input id="goalInput" type="number" min="1" max="200" required class="bento-input w-full px-4 py-2.5 rounded-2xl text-center text-lg font-extrabold">
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeModal('goalModal')" class="mochi-btn-white px-5 py-2.5 rounded-full text-xs font-extrabold">Hủy</button>
+                    <button type="submit" class="mochi-btn-green px-6 py-2.5 rounded-full text-xs font-extrabold">Lưu mục tiêu</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Floating Support Center Button -->
+    <div id="supportCenterFabWrap" class="fixed bottom-20 md:bottom-5 right-4 z-40">
+        <button type="button" id="supportCenterFabBtn" onclick="openSupportCenter()" title="Trung tâm hỗ trợ &amp; gửi khiếu nại" aria-label="Mở Trung tâm hỗ trợ"
+            class="ml-auto flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-neutral-200 shadow-lg hover:border-[#ff9600] text-xs font-extrabold text-neutral-700 transition-all">
+            <img src="/static/mascot/mascot_logo.png" alt="" class="w-6 h-6 rounded-full object-contain shrink-0">
+            <span class="hidden sm:inline">Hỗ trợ</span>
+        </button>
+    </div>
+
+    <!-- Support Center Modal (Trung tâm hỗ trợ) -->
+    <div id="supportCenterModal" class="hidden fixed inset-0 bg-neutral-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-5">
+        <div class="bg-white w-full max-w-3xl max-h-[90vh] rounded-3xl shadow-2xl border border-neutral-200 flex flex-col overflow-hidden">
+            <!-- Top Header matching reference layout -->
+            <div class="px-6 sm:px-8 pt-6 pb-4 flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-neutral-100">
+                <div class="min-w-0">
+                    <h2 class="text-xl sm:text-2xl font-extrabold text-neutral-900 tracking-tight">Trung tâm hỗ trợ</h2>
+                    <p class="text-xs sm:text-sm font-medium text-neutral-500 mt-1">Theo dõi yêu cầu hỗ trợ và nhận phản hồi từ VocabDaily</p>
+                </div>
+                <div class="flex items-start gap-2.5 shrink-0">
+                    <div class="flex flex-col items-end gap-1.5">
+                        <button type="button" id="btnToggleSupportForm" onclick="toggleSupportForm()" class="px-4 py-2 rounded-full bg-[#ff9600] hover:bg-[#e58500] text-white text-xs sm:text-sm font-extrabold shadow-xs transition-colors flex items-center gap-1.5">
+                            <span>+ Gửi yêu cầu hỗ trợ</span>
+                        </button>
+                        <button type="button" onclick="toggleSupportFaq()" class="text-xs font-semibold text-neutral-500 hover:text-neutral-800 underline underline-offset-2 pr-1">
+                            Các lỗi thường gặp
+                        </button>
+                    </div>
+                    <button type="button" onclick="closeSupportCenter()" aria-label="Đóng Trung tâm hỗ trợ" class="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-400 hover:text-neutral-700 flex items-center justify-center shrink-0">
+                        <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4 Filter Tabs -->
+            <div class="px-6 sm:px-8 border-b border-neutral-200 flex items-center gap-6 overflow-x-auto bg-white shrink-0">
+                <button type="button" data-support-tab="all" onclick="setSupportTab('all')" class="support-tab-btn py-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 border-[#ff9600] text-[#ff9600]">
+                    Tất cả
+                </button>
+                <button type="button" data-support-tab="open" onclick="setSupportTab('open')" class="support-tab-btn py-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 border-transparent text-neutral-500 hover:text-neutral-800">
+                    Đang hỗ trợ
+                </button>
+                <button type="button" data-support-tab="resolved" onclick="setSupportTab('resolved')" class="support-tab-btn py-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 border-transparent text-neutral-500 hover:text-neutral-800">
+                    Đã xử lý
+                </button>
+                <button type="button" data-support-tab="closed" onclick="setSupportTab('closed')" class="support-tab-btn py-3 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 border-transparent text-neutral-500 hover:text-neutral-800">
+                    Đã đóng
+                </button>
+            </div>
+
+            <!-- Scrollable Content Body -->
+            <div class="p-6 sm:p-8 overflow-y-auto flex-1 space-y-5">
+                <!-- Collapsible New Ticket Form -->
+                <form id="supportTicketForm" onsubmit="submitSupportTicket(event)" class="hidden rounded-2xl bg-amber-50/50 border border-amber-200 p-4 sm:p-5 space-y-3.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-sm font-extrabold text-neutral-900">Tạo yêu cầu hỗ trợ / khiếu nại mới</h3>
+                        <button type="button" onclick="toggleSupportForm(false)" class="text-xs font-bold text-neutral-500 hover:text-neutral-800">Đóng biểu mẫu</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="supportCategory" class="block text-[11px] font-bold text-neutral-600 mb-1">Phân loại vấn đề</label>
+                            <select id="supportCategory" class="w-full px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs sm:text-sm font-semibold text-neutral-800 focus:outline-none focus:border-[#ff9600]">
+                                <option value="bug">Báo lỗi kỹ thuật</option>
+                                <option value="account">Tài khoản &amp; Đồng bộ dữ liệu</option>
+                                <option value="feature">Góp ý tính năng</option>
+                                <option value="billing">Thanh toán &amp; Gói học</option>
+                                <option value="general">Khiếu nại / Vấn đề khác</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="supportEmail" class="block text-[11px] font-bold text-neutral-600 mb-1">Email nhận phản hồi (tùy chọn)</label>
+                            <input type="email" id="supportEmail" placeholder="name@example.com"
+                                class="w-full px-3 py-2 rounded-xl bg-white border border-neutral-200 text-xs sm:text-sm font-semibold text-neutral-800 focus:outline-none focus:border-[#ff9600]">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="supportSubject" class="block text-[11px] font-bold text-neutral-600 mb-1">Tiêu đề yêu cầu *</label>
+                        <input type="text" id="supportSubject" required maxlength="160" placeholder="Ví dụ: Không nghe được phát âm ở bài ôn tập..."
+                            class="w-full px-3.5 py-2 rounded-xl bg-white border border-neutral-200 text-xs sm:text-sm font-semibold text-neutral-800 focus:outline-none focus:border-[#ff9600]">
+                    </div>
+                    <div>
+                        <label for="supportMessage" class="block text-[11px] font-bold text-neutral-600 mb-1">Mô tả chi tiết *</label>
+                        <textarea id="supportMessage" required rows="3" maxlength="3000" placeholder="Mô tả rõ vấn đề bạn gặp phải hoặc góp ý để đội ngũ quản trị hỗ trợ nhanh nhất..."
+                            class="w-full px-3.5 py-2 rounded-xl bg-white border border-neutral-200 text-xs sm:text-sm font-medium text-neutral-800 focus:outline-none focus:border-[#ff9600]"></textarea>
+                    </div>
+                    <div class="flex items-center justify-end gap-2">
+                        <button type="button" onclick="toggleSupportForm(false)" class="px-4 py-2 rounded-xl border border-neutral-200 bg-white text-xs font-bold text-neutral-600 hover:bg-neutral-50">Hủy</button>
+                        <button type="submit" id="supportSubmitBtn" class="px-5 py-2 rounded-xl bg-[#ff9600] hover:bg-[#e58500] text-white text-xs font-extrabold transition-colors">
+                            Gửi yêu cầu
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Collapsible FAQ Box -->
+                <div id="supportFaqPanel" class="hidden rounded-2xl bg-neutral-50 border border-neutral-200 p-4 sm:p-5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="text-sm font-extrabold text-neutral-900">Các lỗi thường gặp</h3>
+                        <button type="button" onclick="toggleSupportFaq(false)" class="text-xs font-bold text-neutral-500 hover:text-neutral-800">Ẩn</button>
+                    </div>
+                    <details class="rounded-xl bg-white border border-neutral-200/80 px-3.5 py-2.5 text-xs">
+                        <summary class="font-bold text-neutral-800 cursor-pointer">Không nghe thấy phát âm tiếng Anh khi ôn tập</summary>
+                        <p class="mt-1.5 text-neutral-600 leading-relaxed">Kiểm tra nút biểu tượng loa trên thanh phiên học hoặc trong mục Cài đặt đã bật âm thanh chưa, đồng thời đảm bảo trình duyệt không tắt tiếng tab hiện tại.</p>
+                    </details>
+                    <details class="rounded-xl bg-white border border-neutral-200/80 px-3.5 py-2.5 text-xs">
+                        <summary class="font-bold text-neutral-800 cursor-pointer">Hết lượt Quét AI miễn phí trong ngày</summary>
+                        <p class="mt-1.5 text-neutral-600 leading-relaxed">Mỗi tài khoản có 5 lượt Quét AI miễn phí mỗi ngày và tự động làm mới vào 00:00 (UTC+7). Bạn vẫn có thể thêm từ thủ công hoặc học toàn bộ sổ tay bình thường.</p>
+                    </details>
+                    <details class="rounded-xl bg-white border border-neutral-200/80 px-3.5 py-2.5 text-xs">
+                        <summary class="font-bold text-neutral-800 cursor-pointer">Làm sao đồng bộ từ vựng sang thiết bị khác?</summary>
+                        <p class="mt-1.5 text-neutral-600 leading-relaxed">Đăng nhập cùng một tài khoản ở góc phải màn hình, dữ liệu từ vựng và tiến độ ôn tập sẽ tự động đồng bộ. Bạn cũng có thể sao lưu/khôi phục trong mục Cài đặt.</p>
+                    </details>
+                </div>
+
+                <!-- Ticket List / Empty State -->
+                <div id="supportTicketsContainer" class="space-y-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ================= MODAL 5: XÁC NHẬN THOÁT PHIÊN HỌC ================= -->
+    <div id="exitQuizConfirmModal" onclick="if(event.target===this)cancelExitQuiz()" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="exitQuizConfirmTitle">
+        <div class="exit-confirm-card w-full max-w-md bg-white rounded-3xl border-2 border-[#ff9600] shadow-2xl p-6 sm:p-7 text-center space-y-4">
+            <div class="mx-auto w-20 h-20 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center p-2 shadow-xs">
+                <img src="/static/mascot/mascot_logo.png" alt="VocabDaily" class="w-full h-full object-contain">
+            </div>
+
+            <div class="space-y-2">
+                <h3 id="exitQuizConfirmTitle" class="text-lg sm:text-xl font-extrabold text-neutral-900 leading-snug">
+                    Bạn sắp hoàn thành phiên học rồi
+                </h3>
+                <p id="exitConfirmProgressText" class="text-sm font-bold text-neutral-700">
+                    Bạn đã làm 4/12 câu, chỉ còn 8 câu nữa thôi.
+                </p>
+                <p id="exitConfirmStreakNote" class="exit-confirm-note rounded-xl px-3.5 py-2.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200/80 leading-relaxed">
+                    Tiến độ phiên học sẽ được lưu tạm để bạn học tiếp bất cứ lúc nào.
+                </p>
+            </div>
+
+            <div class="flex flex-col gap-2.5 pt-2">
+                <button type="button" onclick="cancelExitQuiz()" class="btn-primary w-full py-3 px-6 rounded-full bg-[#ff9600] text-white text-sm font-extrabold tracking-wide">
+                    Tiếp tục học nốt
+                </button>
+                <button type="button" onclick="confirmExitQuiz()" class="exit-confirm-secondary w-full py-2.5 px-5 rounded-full text-xs sm:text-sm font-bold transition-colors">
+                    Lưu dở &amp; Thoát
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+.env
+.env.*
+data/
+*.db
+*.db-wal
+*.db-shm
+taskly_server_data.json
+owner_vocab_backup.json
+session_backups/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.git/
+.superpowers/
+tests/
+docs/

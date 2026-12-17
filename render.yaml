@@ -1,0 +1,41 @@
+services:
+  - type: web
+    name: vocabdaily
+    runtime: python
+    # Mặc định dùng gói Free ($0, không cần thẻ tín dụng) để deploy ngay.
+    # Khi muốn lưu SQLite lâu dài qua mỗi lần deploy/restart, nâng cấp lên `plan: starter`,
+    # bỏ dấu `#` ở khối `disk:` bên dưới và đổi `DATA_DIR` thành `/var/data`.
+    plan: free
+    buildCommand: "echo 'Zero external pip packages required'"
+    startCommand: "python server.py"
+    healthCheckPath: /healthz
+    # Lưu ý: Render Blueprint không cho phép gắn `disk:` trên `plan: free`.
+    # Khi nâng cấp lên `plan: starter`, hãy bỏ comment khối `disk:` sau:
+    # disk:
+    #   name: vocabdaily-sqlite
+    #   mountPath: /var/data
+    #   sizeGB: 1
+    envVars:
+      # Đổi thành `/var/data` khi nâng cấp lên Starter và bật `disk:` ở trên
+      - key: DATA_DIR
+        value: ./data
+      - key: DAILY_FREE_SCAN_LIMIT
+        value: "5"
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: TRUST_PROXY
+        value: "true"
+      - key: SECRET_SALT
+        generateValue: true
+      - key: ADMIN_SUPPORT_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: CF_ACCOUNT_ID
+        sync: false
+      - key: CF_AI_TOKEN
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false

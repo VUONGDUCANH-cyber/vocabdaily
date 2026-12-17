@@ -1,0 +1,759 @@
+import dataclasses
+import datetime
+import hashlib
+import hmac
+import http.server
+import json
+import os
+import re
+import secrets
+import urllib.parse
+from typing import Any, Callable, Optional
+
+from backend.ai_proxy import (
+    DEFAULT_CF_AI_MODELS,
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_GEMINI_MODELS,
+    DEFAULT_GROQ_MODELS,
+    DEFAULT_OPENROUTER_MODEL,
+    FreePoolConfig,
+    ProxyError,
+    SqliteQuotaStore,
+    execute_free_pool_ai,
+    today_utc7,
+)
+from backend.auth import (
+    GUEST_COOKIE_NAME,
+    SESSION_COOKIE_NAME,
+    AuthError,
+    format_cookie,
+    hash_password,
+    hash_token,
+    issue_session,
+    parse_cookies,
+    sign_guest_token,
+    verify_google_id_token,
+    verify_guest_token,
+    verify_password,
+)
+from backend.db import AccountConflictError, Database, DuplicateEmailError, merge_vocab_states
+
+MAX_BODY_BYTES = 524_288  # 512 KiB
+# Exact-match allowlist of extra static assets: URL path -> (relative file path, content type)
+STATIC_FILES: dict[str, tuple[str, str]] = {
+    "/static/app.css": ("static/app.css", "text/css; charset=utf-8"),
+    "/static/app.js": ("static/app.js", "application/javascript; charset=utf-8"),
+    "/static/starter_decks.json": ("static/starter_decks.json", "application/json; charset=utf-8"),
+    "/static/mascot/mascot_logo.png": ("static/mascot/mascot_logo.png", "image/png"),
+    "/static/mascot/mascot_study.jpg": ("static/mascot/mascot_study.jpg", "image/jpeg"),
+    "/static/mascot/mascot_celebrate.jpg": ("static/mascot/mascot_celebrate.jpg", "image/jpeg"),
+    "/static/mascot/mascot_write.jpg": ("static/mascot/mascot_write.jpg", "image/jpeg"),
+    "/static/mascot/mascot_streak.jpg": ("static/mascot/mascot_streak.jpg", "image/jpeg"),
+}
+SESSION_TTL_SECONDS = 30 * 24 * 3600
+GUEST_TTL_SECONDS = 365 * 24 * 3600
+_EMAIL_RE = re.compile(r"^[^@\s]{1,80}@[^@\s]{1,120}\.[^@\s]{2,24}$")
+
+
+def _parse_csv_models(raw: str, default: tuple[str, ...]) -> tuple[str, ...]:
+    items = [x.strip() for x in (raw or "").split(",") if x.strip()]
+    return tuple(items) if items else default
+
+
+@dataclasses.dataclass
+class AppConfig:
+    host: str = "0.0.0.0"
+    port: int = 8080
+    data_dir: str = "./data"
+    static_root: str = "."
+    gemini_api_key: str = ""
+    gemini_model: str = DEFAULT_GEMINI_MODEL
+    gemini_models: tuple[str, ...] = DEFAULT_GEMINI_MODELS
+    groq_api_key: str = ""
+    groq_models: tuple[str, ...] = DEFAULT_GROQ_MODELS
+    cf_account_id: str = ""
+    cf_ai_token: str = ""
+    cf_ai_models: tuple[str, ...] = DEFAULT_CF_AI_MODELS
+    openrouter_api_key: str = ""
+    openrouter_model: str = DEFAULT_OPENROUTER_MODEL
+    daily_ai_limit: int = 5
+    google_client_id: str = ""
+    apple_client_id: str = ""
+    secret_salt: str = ""
+    admin_support_key: str = "vocabdaily-admin"
+    trust_proxy: bool = False
+    quiet_logs: bool = False
+
+    def to_free_pool_config(self) -> FreePoolConfig:
+        g_models = self.gemini_models or (self.gemini_model or DEFAULT_GEMINI_MODEL,)
+        if self.gemini_model and self.gemini_model not in g_models:
+            g_models = (self.gemini_model,) + tuple(g_models)
+        return FreePoolConfig(
+            gemini_api_key=self.gemini_api_key,
+            gemini_models=g_models,
+            groq_api_key=self.groq_api_key,
+            groq_models=self.groq_models,
+            cf_account_id=self.cf_account_id,
+            cf_ai_token=self.cf_ai_token,
+            cf_ai_models=self.cf_ai_models,
+            openrouter_api_key=self.openrouter_api_key,
+            openrouter_model=self.openrouter_model,
+        )
+
+
+def _load_dotenv_file(dotenv_path: str) -> dict[str, str]:
+    values: dict[str, str] = {}
+    if not os.path.isfile(dotenv_path):
+        return values
+    with open(dotenv_path, "r", encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            key = key.strip()
+            val = val.strip()
+            if len(val) >= 2 and ((val[0] == val[-1] == '"') or (val[0] == val[-1] == "'")):
+                val = val[1:-1]
+            if key:
+                values[key] = val
+    return values
+
+
+def _ensure_secret_salt(data_dir: str, configured_salt: str) -> str:
+    if configured_salt:
+        return configured_salt
+    os.makedirs(data_dir, exist_ok=True)
+    salt_file = os.path.join(data_dir, ".secret_salt")
+    if os.path.isfile(salt_file):
+        existing = open(salt_file, "r", encoding="utf-8").read().strip()
+        if existing:
+            return existing
+    generated = secrets.token_hex(32)
+    with open(salt_file, "w", encoding="utf-8") as f:
+        f.write(generated)
+    return generated
+
+
+def load_config_from_env(base_dir: Optional[str] = None) -> AppConfig:
+    root = os.path.abspath(base_dir or os.path.dirname(os.path.abspath(__file__)))
+    dotenv_vals = _load_dotenv_file(os.path.join(root, ".env"))
+
+    def get_var(name: str, default: str = "") -> str:
+        if name in os.environ and os.environ[name] != "":
+            return os.environ[name]
+        return dotenv_vals.get(name, default)
+
+    data_dir = os.path.abspath(get_var("DATA_DIR", os.path.join(root, "data")))
+    try:
+        port = int(get_var("PORT", "8080"))
+    except ValueError:
+        port = 8080
+    try:
+        raw_limit = get_var("DAILY_FREE_SCAN_LIMIT", "") or get_var("DAILY_AI_LIMIT", "5")
+        daily_limit = max(0, int(raw_limit))
+    except ValueError:
+        daily_limit = 5
+
+    secret_salt = _ensure_secret_salt(data_dir, get_var("SECRET_SALT", ""))
+    primary_gemini = get_var("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+    gemini_models = _parse_csv_models(get_var("GEMINI_MODELS", ""), (primary_gemini,) + tuple(m for m in DEFAULT_GEMINI_MODELS if m != primary_gemini))
+    return AppConfig(
+        host=get_var("HOST", "0.0.0.0"),
+        port=port,
+        data_dir=data_dir,
+        static_root=root,
+        gemini_api_key=get_var("GEMINI_API_KEY", "").strip(),
+        gemini_model=primary_gemini,
+        gemini_models=gemini_models,
+        groq_api_key=get_var("GROQ_API_KEY", "").strip(),
+        groq_models=_parse_csv_models(get_var("GROQ_MODELS", ""), DEFAULT_GROQ_MODELS),
+        cf_account_id=get_var("CF_ACCOUNT_ID", "").strip(),
+        cf_ai_token=get_var("CF_AI_TOKEN", "").strip(),
+        cf_ai_models=_parse_csv_models(get_var("CF_AI_MODELS", ""), DEFAULT_CF_AI_MODELS),
+        openrouter_api_key=get_var("OPENROUTER_API_KEY", "").strip(),
+        openrouter_model=get_var("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip() or DEFAULT_OPENROUTER_MODEL,
+        daily_ai_limit=daily_limit,
+        google_client_id=get_var("GOOGLE_CLIENT_ID", "").strip(),
+        apple_client_id=get_var("APPLE_CLIENT_ID", "").strip(),
+        secret_salt=secret_salt,
+        admin_support_key=get_var("ADMIN_SUPPORT_KEY", "vocabdaily-admin").strip() or "vocabdaily-admin",
+        trust_proxy=get_var("TRUST_PROXY", "").lower() in ("1", "true", "yes"),
+        quiet_logs=get_var("QUIET_LOGS", "").lower() in ("1", "true", "yes"),
+    )
+
+
+def _public_user(user: dict) -> dict:
+    return {
+        "id": user["id"],
+        "email": user["email"],
+        "displayName": user["displayName"],
+        "avatarUrl": user.get("avatarUrl") or "",
+        "createdAt": int(user.get("createdAt") or 0),
+        "plan": "free",
+    }
+
+
+class VocabHTTPServer(http.server.ThreadingHTTPServer):
+    allow_reuse_address = True
+
+    def __init__(
+        self,
+        server_address: tuple[str, int],
+        handler_cls: type[http.server.BaseHTTPRequestHandler],
+        config: AppConfig,
+        ai_transport: Optional[Callable] = None,
+        google_token_fetcher: Optional[Callable] = None,
+    ):
+        config.secret_salt = _ensure_secret_salt(config.data_dir, config.secret_salt)
+        self.config = config
+        self.db = Database(os.path.join(config.data_dir, "vocabdaily.db"))
+        self.ai_transport = ai_transport
+        self.google_token_fetcher = google_token_fetcher
+        super().__init__(server_address, handler_cls)
+
+    def server_close(self) -> None:
+        try:
+            self.db.close()
+        finally:
+            super().server_close()
+
+
+class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
+    server: VocabHTTPServer
+
+    def log_message(self, fmt: str, *args: Any) -> None:
+        if self.server.config.quiet_logs or self.server.config.port == 0:
+            return
+        super().log_message(fmt, *args)
+
+    def _is_https(self) -> bool:
+        proto = (self.headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower()
+        return proto == "https"
+
+    def _client_ip_hash(self) -> str:
+        raw_ip = self.client_address[0] if self.client_address else "unknown"
+        if self.server.config.trust_proxy:
+            xff = (self.headers.get("X-Forwarded-For") or "").strip()
+            if xff:
+                raw_ip = xff.split(",")[-1].strip() or raw_ip
+        digest = hashlib.sha256(f"{self.server.config.secret_salt}:{raw_ip}".encode("utf-8")).hexdigest()
+        return digest[:20]
+
+    def _send_security_headers(self, is_api: bool = True) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        if is_api:
+            self.send_header("Cache-Control", "no-store")
+
+    def _send_json(
+        self,
+        status: int,
+        payload: dict,
+        cookies: Optional[list[str]] = None,
+    ) -> None:
+        raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self._send_security_headers(is_api=True)
+        for c in cookies or []:
+            self.send_header("Set-Cookie", c)
+        self.end_headers()
+        self.wfile.write(raw)
+
+    def _read_json_body(self) -> Optional[dict]:
+        try:
+            length = int(self.headers.get("Content-Length") or "0")
+        except ValueError:
+            self._send_json(400, {"error": "Content-Length không hợp lệ.", "code": "BAD_LENGTH"})
+            return None
+
+        if length > MAX_BODY_BYTES:
+            # Drain up to 4 MiB so Windows TCP does not send RST before client reads 413 JSON response
+            remaining = min(length, 4 * 1024 * 1024)
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 65536))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+            self.close_connection = True
+            self._send_json(413, {"error": "Dữ liệu gửi lên vượt quá giới hạn 512KB.", "code": "PAYLOAD_TOO_LARGE"})
+            return None
+
+        raw = self.rfile.read(length).decode("utf-8", errors="replace") if length > 0 else "{}"
+
+        def _reject_non_finite(const: str) -> None:
+            raise ValueError(f"Non-finite JSON constant: {const}")
+
+        try:
+            parsed = json.loads(raw, parse_constant=_reject_non_finite) if raw.strip() else {}
+        except ValueError:
+            self._send_json(400, {"error": "Định dạng JSON không hợp lệ.", "code": "INVALID_JSON"})
+            return None
+
+        if not isinstance(parsed, dict):
+            self._send_json(400, {"error": "Dữ liệu JSON phải là một đối tượng.", "code": "INVALID_OBJECT"})
+            return None
+        return parsed
+
+    def _get_authenticated_user(self) -> tuple[Optional[dict], Optional[str]]:
+        cookies = parse_cookies(self.headers.get("Cookie"))
+        raw_tok = cookies.get(SESSION_COOKIE_NAME)
+        if not raw_tok:
+            return None, None
+        tok_hash = hash_token(raw_tok)
+        user = self.server.db.get_user_by_session_hash(tok_hash)
+        return user, tok_hash
+
+    def _resolve_actor_and_guest_cookie(self, user: Optional[dict]) -> tuple[str, Optional[str]]:
+        if user:
+            return f"user:{user['id']}", None
+        cookies = parse_cookies(self.headers.get("Cookie"))
+        guest_id = verify_guest_token(cookies.get(GUEST_COOKIE_NAME), self.server.config.secret_salt)
+        if guest_id:
+            return f"guest:{guest_id}", None
+        new_guest_id = secrets.token_hex(12)
+        signed = sign_guest_token(new_guest_id, self.server.config.secret_salt)
+        set_cookie = format_cookie(GUEST_COOKIE_NAME, signed, max_age=GUEST_TTL_SECONDS, secure=self._is_https())
+        # When request arrived without a valid guest cookie, key quota by IP hash so cookie-less bots cannot bypass limits
+        return f"ip:{self._client_ip_hash()}", set_cookie
+
+    def _is_valid_admin_request(self) -> bool:
+        expected = (self.server.config.admin_support_key or "").strip()
+        provided = (self.headers.get("X-Admin-Key") or "").strip()
+        return bool(expected and provided and hmac.compare_digest(provided, expected))
+
+    def _serve_html_file(self, filename: str) -> None:
+        html_path = os.path.join(self.server.config.static_root, filename)
+        if not os.path.isfile(html_path):
+            self._send_json(404, {"error": "Không tìm thấy trang yêu cầu."})
+            return
+        with open(html_path, "rb") as f:
+            content = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-cache")
+        self._send_security_headers(is_api=False)
+        self.end_headers()
+        self.wfile.write(content)
+
+    def _serve_index_html(self) -> None:
+        self._serve_html_file("vocab_quiz.html")
+
+    def _serve_static_asset(self, url_path: str) -> bool:
+        entry = STATIC_FILES.get(url_path)
+        if not entry:
+            return False
+        rel_path, content_type = entry
+        file_path = os.path.join(self.server.config.static_root, *rel_path.split("/"))
+        if not os.path.isfile(file_path):
+            return False
+        with open(file_path, "rb") as f:
+            content = f.read()
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-cache")
+        self._send_security_headers(is_api=False)
+        self.end_headers()
+        self.wfile.write(content)
+        return True
+
+    def do_GET(self) -> None:
+        parsed_path = urllib.parse.urlsplit(self.path).path
+
+        if parsed_path in STATIC_FILES and self._serve_static_asset(parsed_path):
+            return
+
+        if parsed_path in ("/", "/vocab_quiz.html"):
+            self._serve_index_html()
+            return
+
+        if parsed_path in ("/admin/support", "/admin/support/"):
+            self._serve_html_file("admin_support.html")
+            return
+
+        if parsed_path == "/healthz":
+            self._send_json(200, {"ok": True})
+            return
+
+        if parsed_path == "/api/config":
+            cfg = self.server.config
+            user, _ = self._get_authenticated_user()
+            cookies_to_set: list[str] = []
+            cookies = parse_cookies(self.headers.get("Cookie"))
+            guest_id = verify_guest_token(cookies.get(GUEST_COOKIE_NAME), cfg.secret_salt)
+            if not guest_id:
+                guest_id = secrets.token_hex(12)
+                signed = sign_guest_token(guest_id, cfg.secret_salt)
+                cookies_to_set.append(
+                    format_cookie(GUEST_COOKIE_NAME, signed, max_age=GUEST_TTL_SECONDS, secure=self._is_https())
+                )
+            actor_key = f"user:{user['id']}" if user else f"guest:{guest_id}"
+            day_key = today_utc7()
+            used = self.server.db.get_ai_usage(actor_key, day_key)
+            limit = cfg.daily_ai_limit
+            self._send_json(
+                200,
+                {
+                    "googleClientId": cfg.google_client_id,
+                    "appleClientId": cfg.apple_client_id,
+                    "aiServerAvailable": cfg.to_free_pool_config().has_any_provider(),
+                    "dailyAiLimit": limit,
+                    "model": cfg.gemini_model,
+                    "quota": {
+                        "used": used,
+                        "limit": limit,
+                        "remaining": max(0, limit - used),
+                    },
+                    "user": _public_user(user) if user else None,
+                },
+                cookies=cookies_to_set,
+            )
+            return
+
+        if parsed_path == "/api/vocab/state":
+            user, _ = self._get_authenticated_user()
+            if not user:
+                self._send_json(401, {"error": "Vui lòng đăng nhập để đồng bộ sổ tay.", "code": "UNAUTHORIZED"})
+                return
+            state = self.server.db.get_vocab_state(user["id"])
+            self._send_json(200, {"user": _public_user(user), "state": state})
+            return
+
+        if parsed_path == "/api/support/tickets":
+            user, _ = self._get_authenticated_user()
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            status_filter = (qs.get("status") or [""])[0].strip().lower()
+            cookies = parse_cookies(self.headers.get("Cookie"))
+            guest_id = verify_guest_token(cookies.get(GUEST_COOKIE_NAME), self.server.config.secret_salt) or ""
+            tickets = self.server.db.list_user_support_tickets(
+                user_id=user["id"] if user else None,
+                guest_key=guest_id,
+                status=status_filter or None,
+            )
+            self._send_json(200, {"ok": True, "tickets": tickets})
+            return
+
+        if parsed_path == "/api/admin/support/tickets":
+            if not self._is_valid_admin_request():
+                self._send_json(401, {"error": "Mã xác thực quản trị viên không chính xác.", "code": "ADMIN_UNAUTHORIZED"})
+                return
+            qs = urllib.parse.parse_qs(urllib.parse.urlsplit(self.path).query)
+            status_filter = (qs.get("status") or [""])[0].strip().lower()
+            all_tickets = self.server.db.list_all_support_tickets(status=None, limit=300)
+            counts = {"all": len(all_tickets), "open": 0, "resolved": 0, "closed": 0}
+            for t in all_tickets:
+                st = t.get("status", "open")
+                if st in counts:
+                    counts[st] += 1
+            filtered = [t for t in all_tickets if t.get("status") == status_filter] if status_filter in ("open", "resolved", "closed") else all_tickets
+            self._send_json(200, {"ok": True, "tickets": filtered, "counts": counts})
+            return
+
+        self._send_json(404, {"error": "Không tìm thấy đường dẫn này.", "code": "NOT_FOUND"})
+
+    def do_POST(self) -> None:
+        parsed_path = urllib.parse.urlsplit(self.path).path
+
+        if parsed_path == "/api/auth/register":
+            body = self._read_json_body()
+            if body is None:
+                return
+            email = str(body.get("email") or "").strip().lower()
+            password = str(body.get("password") or "")
+            display_name = str(body.get("displayName") or "").strip()
+
+            if not _EMAIL_RE.match(email):
+                self._send_json(400, {"error": "Địa chỉ email không hợp lệ.", "code": "INVALID_EMAIL"})
+                return
+            if len(password) < 6 or len(password) > 128:
+                self._send_json(400, {"error": "Mật khẩu cần từ 6 đến 128 ký tự.", "code": "WEAK_PASSWORD"})
+                return
+
+            try:
+                user = self.server.db.create_user(email, hash_password(password), display_name)
+            except DuplicateEmailError as exc:
+                self._send_json(409, {"error": str(exc), "code": "EMAIL_EXISTS"})
+                return
+
+            local_state = body.get("localState") if isinstance(body.get("localState"), dict) else {}
+            saved_state = self.server.db.save_vocab_state(user["id"], local_state)
+            raw_token = issue_session(self.server.db, user["id"], ttl_seconds=SESSION_TTL_SECONDS)
+            cookie = format_cookie(SESSION_COOKIE_NAME, raw_token, max_age=SESSION_TTL_SECONDS, secure=self._is_https())
+            self._send_json(200, {"user": _public_user(user), "state": saved_state}, cookies=[cookie])
+            return
+
+        if parsed_path == "/api/auth/login":
+            body = self._read_json_body()
+            if body is None:
+                return
+            email = str(body.get("email") or "").strip().lower()
+            password = str(body.get("password") or "")
+            user = self.server.db.get_user_by_email(email)
+            if not user or not verify_password(password, user.get("passwordHash")):
+                self._send_json(401, {"error": "Email hoặc mật khẩu chưa chính xác.", "code": "INVALID_CREDENTIALS"})
+                return
+
+            cloud_state = self.server.db.get_vocab_state(user["id"])
+            local_state = body.get("localState") if isinstance(body.get("localState"), dict) else None
+            if local_state:
+                merged = merge_vocab_states(cloud_state, local_state)
+                final_state = self.server.db.save_vocab_state(user["id"], merged)
+            else:
+                final_state = cloud_state
+
+            raw_token = issue_session(self.server.db, user["id"], ttl_seconds=SESSION_TTL_SECONDS)
+            cookie = format_cookie(SESSION_COOKIE_NAME, raw_token, max_age=SESSION_TTL_SECONDS, secure=self._is_https())
+            self._send_json(200, {"user": _public_user(user), "state": final_state}, cookies=[cookie])
+            return
+
+        if parsed_path == "/api/auth/google":
+            body = self._read_json_body()
+            if body is None:
+                return
+            credential = str(body.get("credential") or "").strip()
+            try:
+                ginfo = verify_google_id_token(
+                    credential,
+                    self.server.config.google_client_id,
+                    fetcher=self.server.google_token_fetcher,
+                )
+            except AuthError as exc:
+                self._send_json(exc.status_code, {"error": str(exc), "code": "GOOGLE_AUTH_FAILED"})
+                return
+
+            try:
+                user = self.server.db.upsert_google_user(ginfo["sub"], ginfo["email"], ginfo["name"])
+            except AccountConflictError as exc:
+                self._send_json(409, {"error": str(exc), "code": "ACCOUNT_CONFLICT"})
+                return
+            cloud_state = self.server.db.get_vocab_state(user["id"])
+            local_state = body.get("localState") if isinstance(body.get("localState"), dict) else None
+            if local_state:
+                merged = merge_vocab_states(cloud_state, local_state)
+                final_state = self.server.db.save_vocab_state(user["id"], merged)
+            else:
+                final_state = cloud_state
+
+            raw_token = issue_session(self.server.db, user["id"], ttl_seconds=SESSION_TTL_SECONDS)
+            cookie = format_cookie(SESSION_COOKIE_NAME, raw_token, max_age=SESSION_TTL_SECONDS, secure=self._is_https())
+            self._send_json(200, {"user": _public_user(user), "state": final_state}, cookies=[cookie])
+            return
+
+        if parsed_path == "/api/auth/logout":
+            body = self._read_json_body()
+            if body is None:
+                return
+            _, tok_hash = self._get_authenticated_user()
+            if tok_hash:
+                self.server.db.delete_session(tok_hash)
+            clear_cookie = format_cookie(SESSION_COOKIE_NAME, "", max_age=0, secure=self._is_https())
+            self._send_json(200, {"ok": True}, cookies=[clear_cookie])
+            return
+
+        if parsed_path in ("/api/ai", "/api/ai/generate"):
+            body = self._read_json_body()
+            if body is None:
+                return
+            user, _ = self._get_authenticated_user()
+            actor_key, new_guest_cookie = self._resolve_actor_and_guest_cookie(user)
+            cookies_out = [new_guest_cookie] if new_guest_cookie else []
+            cfg = self.server.config
+            day_key = today_utc7()
+
+            # Secondary per-IP daily safety cap for unauthenticated traffic (prevents cookie-clearing abuse)
+            ip_cap_key = f"ipcap:{self._client_ip_hash()}"
+            ip_cap_limit = max(cfg.daily_ai_limit * 3, 15)
+            reserved_ip_cap = False
+            if not user:
+                reserved_ip_cap, _ = self.server.db.try_reserve_ai_quota(ip_cap_key, day_key, ip_cap_limit)
+                if not reserved_ip_cap:
+                    self._send_json(
+                        429,
+                        {
+                            "error": f"Hạn mức miễn phí dành cho khách đã hết. Đăng nhập để nhận {cfg.daily_ai_limit} lượt mỗi ngày.",
+                            "code": "QUOTA_EXCEEDED",
+                        },
+                        cookies=cookies_out,
+                    )
+                    return
+
+            try:
+                out = execute_free_pool_ai(
+                    quota_store=SqliteQuotaStore(self.server.db),
+                    actor_key=actor_key,
+                    pool_config=cfg.to_free_pool_config(),
+                    daily_limit=cfg.daily_ai_limit,
+                    payload=body,
+                    day_key=day_key,
+                    transport=self.server.ai_transport,
+                )
+                self._send_json(200, out, cookies=cookies_out)
+            except ProxyError as exc:
+                if reserved_ip_cap:
+                    self.server.db.release_ai_quota(ip_cap_key, day_key)
+                self._send_json(
+                    exc.status_code,
+                    {"error": str(exc), "code": exc.code},
+                    cookies=cookies_out,
+                )
+            except Exception:
+                if reserved_ip_cap:
+                    self.server.db.release_ai_quota(ip_cap_key, day_key)
+                raise
+            return
+
+        if parsed_path == "/api/support/tickets":
+            body = self._read_json_body()
+            if body is None:
+                return
+            subject = str(body.get("subject") or "").strip()
+            message = str(body.get("message") or "").strip()
+            category = str(body.get("category") or "general").strip().lower()
+            contact_email = str(body.get("contactEmail") or "").strip().lower()
+
+            if len(subject) < 3 or len(subject) > 160:
+                self._send_json(400, {"error": "Tiêu đề cần từ 3 đến 160 ký tự.", "code": "INVALID_SUBJECT"})
+                return
+            if len(message) < 5 or len(message) > 3000:
+                self._send_json(400, {"error": "Nội dung khiếu nại/góp ý cần từ 5 đến 3000 ký tự.", "code": "INVALID_MESSAGE"})
+                return
+            if contact_email and not _EMAIL_RE.match(contact_email):
+                self._send_json(400, {"error": "Email liên hệ không hợp lệ.", "code": "INVALID_EMAIL"})
+                return
+
+            user, _ = self._get_authenticated_user()
+            cookies_out: list[str] = []
+            cookies = parse_cookies(self.headers.get("Cookie"))
+            guest_id = verify_guest_token(cookies.get(GUEST_COOKIE_NAME), self.server.config.secret_salt)
+            if not guest_id:
+                guest_id = secrets.token_hex(12)
+                signed = sign_guest_token(guest_id, self.server.config.secret_salt)
+                cookies_out.append(format_cookie(GUEST_COOKIE_NAME, signed, max_age=GUEST_TTL_SECONDS, secure=self._is_https()))
+
+            ticket = self.server.db.create_support_ticket(
+                user_id=user["id"] if user else None,
+                guest_key=guest_id,
+                contact_email=contact_email or (user["email"] if user else ""),
+                user_name=(user["displayName"] if user else str(body.get("userName") or "Khách").strip()[:80] or "Khách"),
+                category=category,
+                subject=subject,
+                message=message,
+            )
+            self._send_json(201, {"ok": True, "ticket": ticket}, cookies=cookies_out)
+            return
+
+        if parsed_path == "/api/admin/support/tickets/update":
+            if not self._is_valid_admin_request():
+                self._send_json(401, {"error": "Mã xác thực quản trị viên không chính xác.", "code": "ADMIN_UNAUTHORIZED"})
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            try:
+                ticket_id = int(body.get("id") or 0)
+            except (TypeError, ValueError):
+                ticket_id = 0
+            if ticket_id <= 0:
+                self._send_json(400, {"error": "Mã yêu cầu không hợp lệ.", "code": "INVALID_TICKET_ID"})
+                return
+            status = body.get("status")
+            if status is not None and str(status).strip().lower() not in ("open", "resolved", "closed"):
+                self._send_json(400, {"error": "Trạng thái không hợp lệ.", "code": "INVALID_STATUS"})
+                return
+            updated = self.server.db.update_support_ticket_admin(
+                ticket_id,
+                status=str(status).strip().lower() if status is not None else None,
+                admin_reply=str(body.get("adminReply") or "").strip() if "adminReply" in body else None,
+            )
+            if not updated:
+                self._send_json(404, {"error": "Không tìm thấy yêu cầu hỗ trợ.", "code": "TICKET_NOT_FOUND"})
+                return
+            self._send_json(200, {"ok": True, "ticket": updated})
+            return
+
+        self._send_json(404, {"error": "Không tìm thấy API này.", "code": "NOT_FOUND"})
+
+    def do_PUT(self) -> None:
+        parsed_path = urllib.parse.urlsplit(self.path).path
+        if parsed_path == "/api/vocab/state":
+            user, _ = self._get_authenticated_user()
+            if not user:
+                self._send_json(401, {"error": "Phiên đăng nhập đã hết hạn.", "code": "UNAUTHORIZED"})
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            if "deck" not in body or not isinstance(body.get("deck"), list):
+                self._send_json(400, {"error": "Thiếu danh sách từ vựng (deck) hợp lệ.", "code": "INVALID_STATE"})
+                return
+            saved = self.server.db.save_vocab_state(user["id"], body)
+            self._send_json(200, {"ok": True, "updatedAt": saved["updatedAt"]})
+            return
+
+        if parsed_path == "/api/auth/profile":
+            user, _ = self._get_authenticated_user()
+            if not user:
+                self._send_json(401, {"error": "Vui lòng đăng nhập để cập nhật hồ sơ.", "code": "UNAUTHORIZED"})
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            display_name = body.get("displayName")
+            avatar_url = body.get("avatarUrl")
+            if display_name is not None:
+                clean_name = str(display_name).strip()
+                if not clean_name or len(clean_name) > 60:
+                    self._send_json(400, {"error": "Tên hiển thị cần từ 1 đến 60 ký tự.", "code": "INVALID_NAME"})
+                    return
+            if avatar_url is not None:
+                av_str = str(avatar_url).strip()
+                if av_str and not av_str.startswith("preset:") and not (av_str.startswith("data:image/") and len(av_str) <= 65536):
+                    self._send_json(400, {"error": "Ảnh đại diện không hợp lệ hoặc vượt quá 64KB.", "code": "INVALID_AVATAR"})
+                    return
+            updated = self.server.db.update_user_profile(
+                user["id"],
+                display_name=str(display_name).strip() if display_name is not None else None,
+                avatar_url=str(avatar_url).strip() if avatar_url is not None else None,
+            )
+            self._send_json(200, {"ok": True, "user": _public_user(updated)})
+            return
+
+        self._send_json(404, {"error": "Không tìm thấy API này.", "code": "NOT_FOUND"})
+
+
+def create_http_server(
+    config: AppConfig,
+    ai_transport: Optional[Callable] = None,
+    google_token_fetcher: Optional[Callable] = None,
+) -> VocabHTTPServer:
+    return VocabHTTPServer(
+        (config.host, config.port),
+        VocabRequestHandler,
+        config=config,
+        ai_transport=ai_transport,
+        google_token_fetcher=google_token_fetcher,
+    )
+
+
+def main() -> None:
+    cfg = load_config_from_env()
+    httpd = create_http_server(cfg)
+    ai_status = f"BẬT ({cfg.daily_ai_limit} lượt miễn phí/ngày, model {cfg.gemini_model})" if cfg.gemini_api_key else "CHƯA ĐẶT GEMINI_API_KEY (dùng chế độ Key cá nhân)"
+    print(f"VocabDaily Public Server đang chạy tại: http://{cfg.host}:{cfg.port}")
+    print(f"  • Thư mục dữ liệu SQLite: {cfg.data_dir}")
+    print(f"  • AI miễn phí từ Server : {ai_status}")
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nĐang tắt máy chủ VocabDaily...")
+    finally:
+        httpd.server_close()
+
+
+if __name__ == "__main__":
+    main()
