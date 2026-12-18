@@ -1,5 +1,6 @@
 import dataclasses
 import datetime
+import gzip
 import hashlib
 import hmac
 import http.server
@@ -43,6 +44,9 @@ MAX_BODY_BYTES = 524_288  # 512 KiB
 STATIC_FILES: dict[str, tuple[str, str]] = {
     "/static/app.css": ("static/app.css", "text/css; charset=utf-8"),
     "/static/app.js": ("static/app.js", "application/javascript; charset=utf-8"),
+    "/static/audio_fallback.js": ("static/audio_fallback.js", "application/javascript; charset=utf-8"),
+    "/static/manifest.json": ("static/manifest.json", "application/manifest+json; charset=utf-8"),
+    "/static/sw.js": ("static/sw.js", "application/javascript; charset=utf-8"),
     "/static/starter_decks.json": ("static/starter_decks.json", "application/json; charset=utf-8"),
     "/static/mascot/mascot_logo.png": ("static/mascot/mascot_logo.png", "image/png"),
     "/static/mascot/mascot_study.jpg": ("static/mascot/mascot_study.jpg", "image/jpeg"),
@@ -50,6 +54,30 @@ STATIC_FILES: dict[str, tuple[str, str]] = {
     "/static/mascot/mascot_write.jpg": ("static/mascot/mascot_write.jpg", "image/jpeg"),
     "/static/mascot/mascot_streak.jpg": ("static/mascot/mascot_streak.jpg", "image/jpeg"),
 }
+_CACHE_BUSTED_ASSETS: tuple[tuple[str, str], ...] = (
+    ("/static/app.css", "static/app.css"),
+    ("/static/app.js", "static/app.js"),
+    ("/static/audio_fallback.js", "static/audio_fallback.js"),
+)
+_ASSET_HASH_CACHE: dict[str, tuple[int, int, str]] = {}
+
+
+def _asset_version_hash(static_root: str, rel_path: str) -> str:
+    file_path = os.path.join(static_root, *rel_path.split("/"))
+    try:
+        st = os.stat(file_path)
+    except OSError:
+        return ""
+    cached = _ASSET_HASH_CACHE.get(file_path)
+    if cached and cached[0] == st.st_mtime_ns and cached[1] == st.st_size:
+        return cached[2]
+    try:
+        with open(file_path, "rb") as f:
+            digest = hashlib.sha256(f.read()).hexdigest()[:8]
+    except OSError:
+        return ""
+    _ASSET_HASH_CACHE[file_path] = (st.st_mtime_ns, st.st_size, digest)
+    return digest
 SESSION_TTL_SECONDS = 30 * 24 * 3600
 GUEST_TTL_SECONDS = 365 * 24 * 3600
 DEFAULT_ADMIN_EMAIL = "thcsphqducanh28@gmail.com"
@@ -274,6 +302,16 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
         if is_api:
             self.send_header("Cache-Control", "no-store")
 
+    def _maybe_gzip(self, content: bytes, content_type: str) -> tuple[bytes, bool]:
+        accept_enc = (self.headers.get("Accept-Encoding") or "").lower()
+        ct_base = (content_type or "").split(";", 1)[0].strip().lower()
+        compressible = ct_base.startswith(
+            ("text/", "application/javascript", "application/json", "application/manifest+json", "image/svg+xml")
+        )
+        if "gzip" in accept_enc and len(content) >= 512 and compressible:
+            return gzip.compress(content, compresslevel=6), True
+        return content, False
+
     def _send_json(
         self,
         status: int,
@@ -281,14 +319,19 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
         cookies: Optional[list[str]] = None,
     ) -> None:
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        content_type = "application/json; charset=utf-8"
+        body, is_gzipped = self._maybe_gzip(raw, content_type)
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Vary", "Accept-Encoding")
+        if is_gzipped:
+            self.send_header("Content-Encoding", "gzip")
         self._send_security_headers(is_api=True)
         for c in cookies or []:
             self.send_header("Set-Cookie", c)
         self.end_headers()
-        self.wfile.write(raw)
+        self.wfile.write(body)
 
     def _read_json_body(self) -> Optional[dict]:
         try:
@@ -363,25 +406,43 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
         provided = (self.headers.get("X-Admin-Key") or "").strip()
         return bool(expected and provided and hmac.compare_digest(provided, expected))
 
-    def _serve_html_file(self, filename: str) -> None:
+    def _serve_html_file(self, filename: str, transform: Optional[Callable[[bytes], bytes]] = None) -> None:
         html_path = os.path.join(self.server.config.static_root, filename)
         if not os.path.isfile(html_path):
             self._send_json(404, {"error": "Không tìm thấy trang yêu cầu."})
             return
         with open(html_path, "rb") as f:
             content = f.read()
+        if transform is not None:
+            content = transform(content)
+        content_type = "text/html; charset=utf-8"
+        body, is_gzipped = self._maybe_gzip(content, content_type)
         self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-cache")
+        self.send_header("Vary", "Accept-Encoding")
+        if is_gzipped:
+            self.send_header("Content-Encoding", "gzip")
         self._send_security_headers(is_api=False)
         self.end_headers()
-        self.wfile.write(content)
+        self.wfile.write(body)
+
+    def _inject_cache_busting(self, raw_html: bytes) -> bytes:
+        html_text = raw_html.decode("utf-8")
+        static_root = self.server.config.static_root
+        for url_path, rel_path in _CACHE_BUSTED_ASSETS:
+            ver = _asset_version_hash(static_root, rel_path)
+            if not ver:
+                continue
+            html_text = html_text.replace(f'"{url_path}"', f'"{url_path}?v={ver}"')
+            html_text = html_text.replace(f"'{url_path}'", f"'{url_path}?v={ver}'")
+        return html_text.encode("utf-8")
 
     def _serve_index_html(self) -> None:
-        self._serve_html_file("vocab_quiz.html")
+        self._serve_html_file("vocab_quiz.html", transform=self._inject_cache_busting)
 
-    def _serve_static_asset(self, url_path: str) -> bool:
+    def _serve_static_asset(self, url_path: str, query_string: str = "") -> bool:
         entry = STATIC_FILES.get(url_path)
         if not entry:
             return False
@@ -391,19 +452,32 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             return False
         with open(file_path, "rb") as f:
             content = f.read()
+        body, is_gzipped = self._maybe_gzip(content, content_type)
+        qs = urllib.parse.parse_qs(query_string)
+        has_version = "v" in qs and any(v.strip() for v in qs["v"])
         self.send_response(200)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(content)))
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Content-Length", str(len(body)))
+        if url_path == "/static/sw.js":
+            self.send_header("Service-Worker-Allowed", "/")
+            self.send_header("Cache-Control", "no-cache")
+        elif has_version:
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+        else:
+            self.send_header("Cache-Control", "no-cache")
+        self.send_header("Vary", "Accept-Encoding")
+        if is_gzipped:
+            self.send_header("Content-Encoding", "gzip")
         self._send_security_headers(is_api=False)
         self.end_headers()
-        self.wfile.write(content)
+        self.wfile.write(body)
         return True
 
     def do_GET(self) -> None:
-        parsed_path = urllib.parse.urlsplit(self.path).path
+        parsed_url = urllib.parse.urlsplit(self.path)
+        parsed_path = parsed_url.path
 
-        if parsed_path in STATIC_FILES and self._serve_static_asset(parsed_path):
+        if parsed_path in STATIC_FILES and self._serve_static_asset(parsed_path, parsed_url.query):
             return
 
         if parsed_path in ("/", "/vocab_quiz.html"):

@@ -186,6 +186,37 @@ class TestFrontendContract(unittest.TestCase):
         self.assertIn("canUseChoiceMode", self.html)
         self.assertNotRegex(self.html, r"btn\.textContent\s*=\s*old")
 
+    def test_pwa_manifest_and_audio_fallback_integration(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for marker in (
+            '<link rel="manifest" href="/static/manifest.json">',
+            '<meta name="theme-color" content="#ff9600">',
+            '<meta name="apple-mobile-web-app-capable" content="yes">',
+            '<link rel="apple-touch-icon" href="/static/mascot/mascot_logo.png">',
+            '<script src="/static/audio_fallback.js"></script>',
+        ):
+            self.assertIn(marker, self.shell, f"Missing PWA/audio marker in vocab_quiz.html: {marker}")
+
+        # audio_fallback.js must load before app.js
+        self.assertLess(
+            self.shell.index('/static/audio_fallback.js'),
+            self.shell.index('/static/app.js'),
+        )
+
+        # app.js integrates VocabAudioEngine and registers Service Worker
+        self.assertIn("window.VocabAudioEngine", self.html)
+        self.assertIn("navigator.serviceWorker.register('/static/sw.js', { scope: '/' })", self.html)
+
+        # audio_fallback.js and sw.js exist and follow safety contracts
+        with open(os.path.join(root, "static", "audio_fallback.js"), encoding="utf-8") as f:
+            audio_js = f.read()
+        self.assertIn("window.VocabAudioEngine", audio_js)
+        self.assertNotIn("innerHTML", audio_js)
+
+        with open(os.path.join(root, "static", "sw.js"), encoding="utf-8") as f:
+            sw_js = f.read()
+        self.assertIn("url.pathname.startsWith('/api/')", sw_js)
+
 
 if __name__ == "__main__":
     unittest.main()

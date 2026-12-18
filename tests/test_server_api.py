@@ -1,4 +1,6 @@
 import contextlib
+import gzip
+import http.client
 import json
 import os
 import socket
@@ -654,6 +656,61 @@ class TestServerApi(unittest.TestCase):
             {"email": "learner_rbac@example.com", "password": "UserPass123!"},
         )
         self.assertEqual(st_login_gone, 401)
+
+    def test_gzip_cache_busting_pwa_routes_and_mascot_budget(self):
+        # 1. Gzip compression with raw byte decompression
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        try:
+            conn.request("GET", "/static/app.js", headers={"Accept-Encoding": "gzip"})
+            resp = conn.getresponse()
+            raw_gz = resp.read()
+            self.assertEqual(resp.status, 200)
+            self.assertEqual(resp.getheader("Content-Encoding"), "gzip")
+            self.assertIn("Accept-Encoding", resp.getheader("Vary") or "")
+            decompressed = gzip.decompress(raw_gz).decode("utf-8")
+            self.assertIn("VocabAudioEngine", decompressed)
+        finally:
+            conn.close()
+
+        # 2. Index HTML injects ?v=<hash> cache-busting params
+        st_idx, _, html_idx = self._req("GET", "/")
+        self.assertEqual(st_idx, 200)
+        self.assertRegex(html_idx, r'/static/app\.css\?v=[0-9a-f]{8}')
+        self.assertRegex(html_idx, r'/static/app\.js\?v=[0-9a-f]{8}')
+        self.assertRegex(html_idx, r'/static/audio_fallback\.js\?v=[0-9a-f]{8}')
+
+        # 3. PWA static routes (/static/manifest.json, /static/sw.js, /static/audio_fallback.js)
+        st_man, h_man, raw_man = self._req("GET", "/static/manifest.json")
+        self.assertEqual(st_man, 200)
+        self.assertIn("manifest+json", h_man.get("Content-Type") or "")
+        self.assertEqual(json.loads(raw_man)["short_name"], "VocabDaily")
+
+        st_sw, h_sw, raw_sw = self._req("GET", "/static/sw.js")
+        self.assertEqual(st_sw, 200)
+        self.assertEqual(h_sw.get("Service-Worker-Allowed"), "/")
+        self.assertEqual(h_sw.get("Cache-Control"), "no-cache")
+        self.assertIn("vocabdaily-shell-v1", raw_sw)
+
+        st_aud, _, raw_aud = self._req("GET", "/static/audio_fallback.js")
+        self.assertEqual(st_aud, 200)
+        self.assertIn("VocabAudioEngine", raw_aud)
+
+        # 4. Versioned static asset gets immutable Cache-Control
+        st_ver, h_ver, _ = self._req("GET", "/static/app.js?v=test123")
+        self.assertEqual(st_ver, 200)
+        cc_ver = h_ver.get("Cache-Control") or ""
+        self.assertIn("immutable", cc_ver)
+        self.assertIn("max-age=31536000", cc_ver)
+
+        # 5. Optimized mascot images total size < 250 KB
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        mascot_dir = os.path.join(root, "static", "mascot")
+        total_mascot_bytes = sum(
+            os.path.getsize(os.path.join(mascot_dir, fn))
+            for fn in os.listdir(mascot_dir)
+            if os.path.isfile(os.path.join(mascot_dir, fn))
+        )
+        self.assertLess(total_mascot_bytes, 250 * 1024, f"Mascot assets too large: {total_mascot_bytes} bytes")
 
 
 if __name__ == "__main__":

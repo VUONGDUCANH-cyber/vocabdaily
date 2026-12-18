@@ -508,7 +508,14 @@
         }
 
         function speakText(text, rate = 1.0) {
-            if (!('speechSynthesis' in window) || !text) return;
+            if (!text) return;
+            if (window.VocabAudioEngine && typeof window.VocabAudioEngine.speak === 'function') {
+                try {
+                    window.VocabAudioEngine.speak(text, rate);
+                    return;
+                } catch (e) {}
+            }
+            if (!('speechSynthesis' in window)) return;
             try {
                 window.speechSynthesis.cancel();
                 const utter = new SpeechSynthesisUtterance(text);
@@ -2586,6 +2593,9 @@
         function muteAudioForCurrentSession() {
             muteAudioExercisesForSession = true;
             try {
+                if (window.VocabAudioEngine && typeof window.VocabAudioEngine.stop === 'function') {
+                    window.VocabAudioEngine.stop();
+                }
                 if ('speechSynthesis' in window) window.speechSynthesis.cancel();
             } catch (e) {}
             updateMuteAudioButtonUI();
@@ -5436,4 +5446,12 @@
                     refreshDashboardChart();
                 }
             }, 30000);
+        });
+
+        window.addEventListener('load', () => {
+            try {
+                if ('serviceWorker' in navigator && typeof navigator.serviceWorker.register === 'function') {
+                    navigator.serviceWorker.register('/static/sw.js', { scope: '/' }).catch(() => {});
+                }
+            } catch (e) {}
         });

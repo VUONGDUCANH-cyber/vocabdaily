@@ -1,0 +1,17 @@
+{
+  "name": "VocabDaily — Luyện Từ Vựng Thông Minh",
+  "short_name": "VocabDaily",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#ff9600",
+  "background_color": "#f8fafc",
+  "icons": [
+    {
+      "src": "/static/mascot/mascot_logo.png",
+      "sizes": "256x256",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
