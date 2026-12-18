@@ -805,6 +805,9 @@ input, textarea {
 :root[data-theme="dark"] .bg-amber-100 {
     background-color: rgba(129, 140, 248, 0.2) !important;
 }
+:root[data-theme="dark"] .bg-sky-100 {
+    background-color: rgba(56, 189, 248, 0.18) !important;
+}
 :root[data-theme="dark"] .bg-emerald-50,
 :root[data-theme="dark"] .bg-emerald-50\/80,
 :root[data-theme="dark"] .bg-emerald-100 {

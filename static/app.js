@@ -3,6 +3,7 @@
         // =========================================================================
         const STORAGE_KEY = 'vocabdaily_mochi_deck_v2';
         const WRITING_HISTORY_KEY = 'vocabdaily_writing_history_v1';
+        const WRITING_CONFIG_KEY = 'vocabdaily_writing_config_v1';
         const USER_GEMINI_KEY_STORAGE = 'vocabdaily_user_gemini_key';
         const THEME_KEY = 'vocabdaily_theme';
         const REVIEW_MODE_KEY = 'vocabdaily_review_mode';
@@ -1773,6 +1774,7 @@
             }
             if (tabName === 'notebook') renderDeckList();
             if (tabName === 'writing') {
+                restoreWritingConfig();
                 if (writingSelectedWords.length === 0) pickWritingWords();
                 renderWritingHistory();
             }
@@ -4647,6 +4649,84 @@
         // =========================================================================
         // 11. TAB LUYỆN VIẾT & AI CHẤM LỖI NGỮ PHÁP / TỪ VỰNG
         // =========================================================================
+        const WRITING_WORD_COUNTS = new Set([3, 5, 7, 10]);
+        const WRITING_LENGTH_SPECS = {
+            short: {
+                label: 'Ngắn (50–80 từ)',
+                prompt: '50–80 Vietnamese words (3–4 concise sentences)'
+            },
+            medium: {
+                label: 'Trung bình (90–140 từ)',
+                prompt: '90–140 Vietnamese words (5–6 coherent sentences)'
+            },
+            long: {
+                label: 'Dài (150–220 từ)',
+                prompt: '150–220 Vietnamese words (7–9 well-developed sentences)'
+            }
+        };
+        const WRITING_DIFFICULTY_SPECS = {
+            basic: {
+                label: 'Cơ bản (A2–B1)',
+                cefr: 'A2–B1',
+                prompt: 'CEFR A2–B1 level (simple, clear sentences in everyday communication contexts, easy to express in English)'
+            },
+            intermediate: {
+                label: 'Trung cấp (B2)',
+                cefr: 'B2',
+                prompt: 'CEFR B2 level (natural compound sentences in study/workplace contexts with clear flow and coherence)'
+            },
+            advanced: {
+                label: 'Học thuật / IELTS (C1)',
+                cefr: 'C1 IELTS',
+                prompt: 'CEFR C1 / IELTS Academic level (formal academic tone, sharp argumentation, complex sentence structures and advanced collocations)'
+            }
+        };
+
+        function getWritingConfig() {
+            const rawCount = Number(document.getElementById('writingWordCountSelect')?.value);
+            const rawLen = String(document.getElementById('writingLengthSelect')?.value || '').trim();
+            const rawDiff = String(document.getElementById('writingDifficultySelect')?.value || '').trim();
+            return {
+                wordCount: WRITING_WORD_COUNTS.has(rawCount) ? rawCount : 5,
+                length: WRITING_LENGTH_SPECS[rawLen] ? rawLen : 'medium',
+                difficulty: WRITING_DIFFICULTY_SPECS[rawDiff] ? rawDiff : 'intermediate'
+            };
+        }
+
+        function restoreWritingConfig() {
+            let saved = null;
+            try {
+                const raw = localStorage.getItem(WRITING_CONFIG_KEY);
+                if (raw) saved = JSON.parse(raw);
+            } catch (e) {}
+            if (!saved || typeof saved !== 'object') return;
+
+            const wcEl = document.getElementById('writingWordCountSelect');
+            const lenEl = document.getElementById('writingLengthSelect');
+            const diffEl = document.getElementById('writingDifficultySelect');
+            const savedCount = Number(saved.wordCount);
+            if (wcEl && WRITING_WORD_COUNTS.has(savedCount)) {
+                wcEl.value = String(savedCount);
+            }
+            if (lenEl && WRITING_LENGTH_SPECS[saved.length]) {
+                lenEl.value = saved.length;
+            }
+            if (diffEl && WRITING_DIFFICULTY_SPECS[saved.difficulty]) {
+                diffEl.value = saved.difficulty;
+            }
+        }
+
+        function onWritingConfigChange(repickWords = false) {
+            const cfg = getWritingConfig();
+            try {
+                localStorage.setItem(WRITING_CONFIG_KEY, JSON.stringify(cfg));
+            } catch (e) {}
+            playSfx('click');
+            if (repickWords) {
+                pickWritingWords();
+            }
+        }
+
         function renderWritingTargetChips() {
             const chipsEl = document.getElementById('writingTargetChips');
             if (!chipsEl) return;
@@ -4662,13 +4742,26 @@
             const pool = topicVal === 'ALL'
                 ? [...vocabDeck]
                 : vocabDeck.filter(w => (w.topic || 'Chưa phân loại') === topicVal);
+            const config = getWritingConfig();
+            const targetCount = Math.min(pool.length, config.wordCount);
 
-            const rec = getSmartRecommendation(pool, 6);
-            writingSelectedWords = rec.selected.map(x => x.word);
-            if (writingSelectedWords.length < 5 && pool.length >= 5) {
-                writingSelectedWords = shuffleArray(pool).slice(0, 6);
+            if (targetCount <= 0) {
+                writingSelectedWords = [];
+                renderWritingTargetChips();
+                return;
             }
 
+            const rec = getSmartRecommendation(pool, targetCount);
+            const picked = rec.selected.map(x => x.word).slice(0, targetCount);
+            if (picked.length < targetCount) {
+                const pickedIds = new Set(picked.map(w => w.id));
+                const extras = shuffleArray(pool).filter(w => !pickedIds.has(w.id));
+                for (const w of extras) {
+                    if (picked.length >= targetCount) break;
+                    picked.push(w);
+                }
+            }
+            writingSelectedWords = picked.slice(0, targetCount);
             renderWritingTargetChips();
         }
 
@@ -4678,6 +4771,10 @@
                 showToast('Chưa có từ vựng nào để tạo đề!', 'warning');
                 return;
             }
+
+            const config = getWritingConfig();
+            const lengthSpec = WRITING_LENGTH_SPECS[config.length] || WRITING_LENGTH_SPECS.medium;
+            const diffSpec = WRITING_DIFFICULTY_SPECS[config.difficulty] || WRITING_DIFFICULTY_SPECS.intermediate;
 
             const btn = document.getElementById('btnGenViPassage');
             const oldHtml = btn.innerHTML;
@@ -4694,12 +4791,17 @@
                 };
                 const wordList = writingSelectedWords.map(w => `- ${w.word} (${w.meaning})`).join('\n');
                 const res = await callGeminiStructured(
-                    `Create a natural, coherent Vietnamese paragraph (3-5 sentences) that naturally requires using these English target words when translated to English:\n${wordList}`,
-                    "You are a Vietnamese-English translation coach. Write only a smooth, natural Vietnamese paragraph (no English words inside).",
+                    `Create a natural, coherent Vietnamese paragraph that naturally requires using all of these English target words when translated to English.\n\nLength requirement: ${lengthSpec.prompt}.\nDifficulty & style requirement: ${diffSpec.prompt}.\n\nTarget English vocabulary (${writingSelectedWords.length} words):\n${wordList}`,
+                    "You are a Vietnamese-English translation coach. Write only a smooth, natural Vietnamese paragraph matching the requested length and CEFR difficulty level (do not include any English words inside the Vietnamese paragraph).",
                     schema
                 );
 
                 document.getElementById('writingViText').textContent = res.vietnameseParagraph;
+                const metaEl = document.getElementById('writingPromptMeta');
+                if (metaEl) {
+                    metaEl.textContent = `${lengthSpec.label} · ${diffSpec.label}`;
+                    metaEl.classList.remove('hidden');
+                }
                 document.getElementById('writingPromptBox').classList.remove('hidden');
                 document.getElementById('writingGradeResult').classList.add('hidden');
                 playSfx('correct');
@@ -4764,9 +4866,11 @@
                     required: ["score", "summary", "targetChecks", "errors", "modelTranslation"]
                 };
 
+                const config = getWritingConfig();
+                const diffSpec = WRITING_DIFFICULTY_SPECS[config.difficulty] || WRITING_DIFFICULTY_SPECS.intermediate;
                 const targets = writingSelectedWords.map(w => w.word).join(', ');
-                const prompt = `Vietnamese source:\n${viText}\n\nTarget English vocabulary:\n${targets}\n\nStudent's English translation:\n${enText}`;
-                const sys = "You are a supportive, sharp IELTS/English writing tutor. Grade the student's translation from 0 to 100, check each target vocabulary word, point out grammar/vocabulary/phrasing errors clearly in Vietnamese, and provide a natural model English translation.";
+                const prompt = `Target difficulty level: ${diffSpec.cefr} (${diffSpec.prompt})\n\nVietnamese source:\n${viText}\n\nTarget English vocabulary:\n${targets}\n\nStudent's English translation:\n${enText}`;
+                const sys = `You are a supportive, sharp English/IELTS writing tutor. Evaluate the student's translation strictly against the ${diffSpec.cefr} target level from 0 to 100, check each target vocabulary word, point out grammar/vocabulary/phrasing errors clearly in Vietnamese, and provide a natural model English translation written at the ${diffSpec.cefr} level.`;
                 const res = await callGeminiStructured(prompt, sys, schema);
 
                 // Lưu vào lịch sử luyện viết
@@ -5437,6 +5541,7 @@
             renderReviewModeButtons();
             loadDeckFromStorage();
             refreshAllViews();
+            restoreWritingConfig();
             pickWritingWords();
             await initAppConfigAndSession();
 

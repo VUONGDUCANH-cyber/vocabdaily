@@ -788,6 +788,34 @@
                         </button>
                     </div>
 
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                            <label for="writingWordCountSelect" class="block text-[11px] font-extrabold text-amber-800 uppercase mb-1">Số từ cần luyện</label>
+                            <select id="writingWordCountSelect" onchange="onWritingConfigChange(true)" class="bento-input w-full px-3 py-2 rounded-2xl text-xs font-extrabold">
+                                <option value="3">3 từ</option>
+                                <option value="5" selected>5 từ</option>
+                                <option value="7">7 từ</option>
+                                <option value="10">10 từ</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="writingLengthSelect" class="block text-[11px] font-extrabold text-amber-800 uppercase mb-1">Độ dài đoạn văn</label>
+                            <select id="writingLengthSelect" onchange="onWritingConfigChange(false)" class="bento-input w-full px-3 py-2 rounded-2xl text-xs font-extrabold">
+                                <option value="short">Ngắn (50–80 từ)</option>
+                                <option value="medium" selected>Trung bình (90–140 từ)</option>
+                                <option value="long">Dài (150–220 từ)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="writingDifficultySelect" class="block text-[11px] font-extrabold text-amber-800 uppercase mb-1">Độ khó văn bản</label>
+                            <select id="writingDifficultySelect" onchange="onWritingConfigChange(false)" class="bento-input w-full px-3 py-2 rounded-2xl text-xs font-extrabold">
+                                <option value="basic">Cơ bản (A2–B1)</option>
+                                <option value="intermediate" selected>Trung cấp (B2)</option>
+                                <option value="advanced">Học thuật / IELTS (C1)</option>
+                            </select>
+                        </div>
+                    </div>
+
                     <div>
                         <div class="text-[11px] font-extrabold text-amber-800 uppercase mb-1.5">Các từ mục tiêu cần dùng:</div>
                         <div id="writingTargetChips" class="flex flex-wrap gap-1.5"></div>
@@ -796,7 +824,10 @@
 
                 <!-- Generated Vietnamese Passage -->
                 <div id="writingPromptBox" class="hidden rounded-3xl bg-white border-2 border-sky-200 p-5 space-y-2">
-                    <div class="text-xs font-extrabold text-sky-700 uppercase"><svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg> Đoạn văn tiếng Việt cần dịch sang tiếng Anh:</div>
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="text-xs font-extrabold text-sky-700 uppercase"><svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg> Đoạn văn tiếng Việt cần dịch sang tiếng Anh:</div>
+                        <span id="writingPromptMeta" class="hidden text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800"></span>
+                    </div>
                     <p id="writingViText" class="text-sm sm:text-base font-bold text-neutral-800 leading-relaxed"></p>
                 </div>
 

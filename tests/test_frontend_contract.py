@@ -217,6 +217,38 @@ class TestFrontendContract(unittest.TestCase):
             sw_js = f.read()
         self.assertIn("url.pathname.startsWith('/api/')", sw_js)
 
+    def test_writing_practice_word_count_length_and_difficulty_controls(self):
+        for marker in (
+            'id="writingWordCountSelect"',
+            'onchange="onWritingConfigChange(true)"',
+            'id="writingLengthSelect"',
+            'onchange="onWritingConfigChange(false)"',
+            'id="writingDifficultySelect"',
+            'id="writingPromptMeta"',
+            '<option value="3">3 từ</option>',
+            '<option value="5" selected>5 từ</option>',
+            '<option value="7">7 từ</option>',
+            '<option value="10">10 từ</option>',
+            '<option value="short">Ngắn (50–80 từ)</option>',
+            '<option value="medium" selected>Trung bình (90–140 từ)</option>',
+            '<option value="long">Dài (150–220 từ)</option>',
+            '<option value="basic">Cơ bản (A2–B1)</option>',
+            '<option value="intermediate" selected>Trung cấp (B2)</option>',
+            '<option value="advanced">Học thuật / IELTS (C1)</option>',
+        ):
+            self.assertIn(marker, self.shell, f"Missing writing selector marker in vocab_quiz.html: {marker}")
+
+        for js_sym in (
+            "WRITING_CONFIG_KEY = 'vocabdaily_writing_config_v1'",
+            "function getWritingConfig(",
+            "function restoreWritingConfig(",
+            "function onWritingConfigChange(",
+            "metaEl.textContent =",
+        ):
+            self.assertIn(js_sym, self.html, f"Missing writing config JS symbol: {js_sym}")
+
+        self.assertIn(':root[data-theme="dark"] .bg-sky-100', self.html)
+
 
 if __name__ == "__main__":
     unittest.main()
