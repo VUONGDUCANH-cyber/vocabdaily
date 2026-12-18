@@ -43,3 +43,9 @@ services:
         sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
+      - key: ADMIN_AI_API_KEY
+        sync: false
+      - key: ADMIN_AI_BASE_URL
+        value: https://api.deepseek.com/v1/chat/completions
+      - key: ADMIN_AI_MODEL
+        value: deepseek-chat

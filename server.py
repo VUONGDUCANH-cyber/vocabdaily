@@ -12,6 +12,8 @@ import urllib.parse
 from typing import Any, Callable, Optional
 
 from backend.ai_proxy import (
+    DEFAULT_ADMIN_AI_BASE_URL,
+    DEFAULT_ADMIN_AI_MODEL,
     DEFAULT_CF_AI_MODELS,
     DEFAULT_GEMINI_MODEL,
     DEFAULT_GEMINI_MODELS,
@@ -109,6 +111,9 @@ class AppConfig:
     cf_ai_models: tuple[str, ...] = DEFAULT_CF_AI_MODELS
     openrouter_api_key: str = ""
     openrouter_model: str = DEFAULT_OPENROUTER_MODEL
+    admin_ai_api_key: str = ""
+    admin_ai_base_url: str = DEFAULT_ADMIN_AI_BASE_URL
+    admin_ai_model: str = DEFAULT_ADMIN_AI_MODEL
     daily_ai_limit: int = 5
     google_client_id: str = ""
     secret_salt: str = ""
@@ -119,7 +124,7 @@ class AppConfig:
     trust_proxy: bool = False
     quiet_logs: bool = False
 
-    def to_free_pool_config(self) -> FreePoolConfig:
+    def to_free_pool_config(self, is_admin: bool = False) -> FreePoolConfig:
         g_models = self.gemini_models or (self.gemini_model or DEFAULT_GEMINI_MODEL,)
         if self.gemini_model and self.gemini_model not in g_models:
             g_models = (self.gemini_model,) + tuple(g_models)
@@ -133,6 +138,10 @@ class AppConfig:
             cf_ai_models=self.cf_ai_models,
             openrouter_api_key=self.openrouter_api_key,
             openrouter_model=self.openrouter_model,
+            admin_ai_api_key=self.admin_ai_api_key if is_admin else "",
+            admin_ai_base_url=self.admin_ai_base_url,
+            admin_ai_model=self.admin_ai_model,
+            use_admin_priority=bool(is_admin),
         )
 
 
@@ -216,6 +225,9 @@ def load_config_from_env(base_dir: Optional[str] = None) -> AppConfig:
         cf_ai_models=_parse_csv_models(get_var("CF_AI_MODELS", ""), DEFAULT_CF_AI_MODELS),
         openrouter_api_key=get_var("OPENROUTER_API_KEY", "").strip(),
         openrouter_model=get_var("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip() or DEFAULT_OPENROUTER_MODEL,
+        admin_ai_api_key=get_var("ADMIN_AI_API_KEY", "").strip(),
+        admin_ai_base_url=get_var("ADMIN_AI_BASE_URL", DEFAULT_ADMIN_AI_BASE_URL).strip() or DEFAULT_ADMIN_AI_BASE_URL,
+        admin_ai_model=get_var("ADMIN_AI_MODEL", DEFAULT_ADMIN_AI_MODEL).strip() or DEFAULT_ADMIN_AI_MODEL,
         daily_ai_limit=daily_limit,
         google_client_id=get_var("GOOGLE_CLIENT_ID", "").strip(),
         secret_salt=secret_salt,
@@ -379,6 +391,8 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def _effective_ai_limit(self, user: Optional[dict]) -> int:
         cfg = self.server.config
+        if user and user.get("role") == "admin":
+            return max(cfg.daily_ai_limit, 500)
         if user and user.get("plan") == "pro":
             return max(cfg.daily_ai_limit, 50)
         return cfg.daily_ai_limit
@@ -510,11 +524,12 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             day_key = today_utc7()
             used = self.server.db.get_ai_usage(actor_key, day_key)
             limit = self._effective_ai_limit(user)
+            is_admin = bool(user and user.get("role") == "admin")
             self._send_json(
                 200,
                 {
                     "googleClientId": cfg.google_client_id,
-                    "aiServerAvailable": cfg.to_free_pool_config().has_any_provider(),
+                    "aiServerAvailable": cfg.to_free_pool_config(is_admin=is_admin).has_any_provider(),
                     "dailyAiLimit": limit,
                     "model": cfg.gemini_model,
                     "quota": {
@@ -751,10 +766,11 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                     return
 
             try:
+                is_admin = bool(user and user.get("role") == "admin")
                 out = execute_free_pool_ai(
                     quota_store=SqliteQuotaStore(self.server.db),
                     actor_key=actor_key,
-                    pool_config=cfg.to_free_pool_config(),
+                    pool_config=cfg.to_free_pool_config(is_admin=is_admin),
                     daily_limit=self._effective_ai_limit(user),
                     payload=body,
                     day_key=day_key,

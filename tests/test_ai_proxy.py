@@ -241,6 +241,49 @@ class TestAiProxy(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 503)
         self.assertEqual(store.get_usage("user:42", "2026-12-17"), 1)
 
+    def test_admin_dedicated_ai_key_only_used_for_admin(self):
+        store = InMemoryQuotaStore()
+        calls = []
+
+        def fake_transport(url, headers, body_bytes):
+            calls.append((url, headers.get("Authorization", "")))
+            if "api.deepseek.com" in url:
+                return 200, {"choices": [{"message": {"content": '{"meaning": "quản trị"}'}}]}
+            return 200, {"candidates": [{"content": {"parts": [{"text": '{"meaning": "người dùng"}'}]}}]}
+
+        req_body = {
+            "task": "scan",
+            "payload": {
+                "userPrompt": "word: admin",
+                "systemPrompt": "Return JSON",
+                "responseSchema": {"type": "OBJECT", "properties": {"meaning": {"type": "STRING"}}},
+            },
+        }
+        admin_pool = FreePoolConfig(
+            gemini_api_key="GKEY",
+            admin_ai_api_key="sk-admin-secret",
+            use_admin_priority=True,
+        )
+        out_admin = execute_free_pool_ai(
+            store, "user:1", admin_pool, daily_limit=500, payload=req_body, day_key="2026-12-18", transport=fake_transport
+        )
+        self.assertEqual(out_admin["result"]["meaning"], "quản trị")
+        self.assertIn("api.deepseek.com", calls[0][0])
+        self.assertEqual(calls[0][1], "Bearer sk-admin-secret")
+
+        # Non-admin pool must NEVER touch admin_ai_api_key even if set on config
+        calls.clear()
+        user_pool = FreePoolConfig(
+            gemini_api_key="GKEY",
+            admin_ai_api_key="sk-admin-secret",
+            use_admin_priority=False,
+        )
+        out_user = execute_free_pool_ai(
+            store, "user:2", user_pool, daily_limit=5, payload=req_body, day_key="2026-12-18", transport=fake_transport
+        )
+        self.assertEqual(out_user["result"]["meaning"], "người dùng")
+        self.assertTrue(all("api.deepseek.com" not in u for u, _ in calls))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -20,6 +20,8 @@ DEFAULT_GEMINI_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
 DEFAULT_GROQ_MODELS = ("openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b")
 DEFAULT_CF_AI_MODELS = ("@cf/google/gemma-4-26b-a4b-it", "@cf/zai-org/glm-4.7-flash")
 DEFAULT_OPENROUTER_MODEL = "openrouter/free"
+DEFAULT_ADMIN_AI_BASE_URL = "https://api.deepseek.com/v1/chat/completions"
+DEFAULT_ADMIN_AI_MODEL = "deepseek-chat"
 DEFAULT_PROVIDER_TIMEOUT_SEC = 15.0
 UTC_PLUS_7 = datetime.timezone(datetime.timedelta(hours=7))
 
@@ -93,11 +95,16 @@ class FreePoolConfig:
     cf_ai_models: tuple[str, ...] = DEFAULT_CF_AI_MODELS
     openrouter_api_key: str = ""
     openrouter_model: str = DEFAULT_OPENROUTER_MODEL
+    admin_ai_api_key: str = ""
+    admin_ai_base_url: str = DEFAULT_ADMIN_AI_BASE_URL
+    admin_ai_model: str = DEFAULT_ADMIN_AI_MODEL
+    use_admin_priority: bool = False
     timeout_seconds: float = DEFAULT_PROVIDER_TIMEOUT_SEC
 
     def has_any_provider(self) -> bool:
         return bool(
-            self.gemini_api_key.strip()
+            (self.use_admin_priority and self.admin_ai_api_key.strip())
+            or self.gemini_api_key.strip()
             or self.groq_api_key.strip()
             or (self.cf_account_id.strip() and self.cf_ai_token.strip())
             or self.openrouter_api_key.strip()
@@ -458,6 +465,25 @@ def execute_free_pool_ai(
         )
 
     attempts: list[tuple[str, str, Callable[[], dict]]] = []
+
+    # Tier 0 (Admin-only dedicated AI key — never exposed or used for non-admin accounts)
+    if pool_config.use_admin_priority and pool_config.admin_ai_api_key.strip():
+        a_key = pool_config.admin_ai_api_key.strip()
+        a_url = (pool_config.admin_ai_base_url or DEFAULT_ADMIN_AI_BASE_URL).strip()
+        a_model = (pool_config.admin_ai_model or DEFAULT_ADMIN_AI_MODEL).strip()
+        attempts.append((
+            "admin_ai",
+            a_model,
+            lambda _u=a_url, _k=a_key, _m=a_model: _call_openai_compat_provider(
+                url=_u,
+                api_key=_k,
+                model=_m,
+                user_prompt=user_prompt,
+                system_prompt=system_prompt,
+                response_schema=response_schema,
+                transport=transport,
+            ),
+        ))
 
     # Tier 1: Gemini Free Tier
     if pool_config.gemini_api_key.strip():
