@@ -875,6 +875,27 @@
         }
 
         let googleScriptLoaded = false;
+        let googleInitialized = false;
+        function renderGoogleSignInButton() {
+            if (!serverConfig.googleClientId || !googleInitialized) return;
+            if (!window.google || !window.google.accounts || !window.google.accounts.id) return;
+            const container = document.getElementById('googleSignInContainer');
+            const section = document.getElementById('googleSignInSection');
+            if (!container || !section) return;
+            section.classList.remove('hidden');
+            const fb = document.getElementById('googleFallbackBtn');
+            if (fb) fb.classList.add('hidden');
+            container.innerHTML = '';
+            window.google.accounts.id.renderButton(container, {
+                theme: 'outline',
+                size: 'large',
+                shape: 'pill',
+                text: authMode === 'register' ? 'signup_with' : 'signin_with',
+                locale: 'vi',
+                width: 340
+            });
+        }
+
         function initGoogleIdentityScript(clientId) {
             if (!clientId || googleScriptLoaded) return;
             googleScriptLoaded = true;
@@ -888,20 +909,8 @@
                     client_id: clientId,
                     callback: handleGoogleCredentialResponse
                 });
-                const container = document.getElementById('googleSignInContainer');
-                const section = document.getElementById('googleSignInSection');
-                if (container && section) {
-                    section.classList.remove('hidden');
-                    const fb = document.getElementById('googleFallbackBtn');
-                    if (fb) fb.classList.add('hidden');
-                    window.google.accounts.id.renderButton(container, {
-                        theme: 'outline',
-                        size: 'large',
-                        shape: 'pill',
-                        text: 'signin_with',
-                        width: 300
-                    });
-                }
+                googleInitialized = true;
+                renderGoogleSignInButton();
             };
             document.head.appendChild(script);
         }
@@ -911,6 +920,7 @@
             try {
                 const res = await fetch('/api/auth/google', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         credential: response.credential,
@@ -925,7 +935,16 @@
                 closeModal('authModal');
                 playSfx('win');
                 showToast(`Xin chào ${currentUser.displayName}! Đã đồng bộ sổ tay của bạn.`, 'success');
+                fetch('/api/config', { cache: 'no-store', credentials: 'same-origin' })
+                    .then(r => r.ok ? r.json() : null)
+                    .then(cfg => { if (cfg && cfg.quota) { aiQuota = cfg.quota; updateAiQuotaIndicator(); } })
+                    .catch(() => {});
             } catch (err) {
+                const errEl = document.getElementById('authErrorText');
+                if (errEl) {
+                    errEl.textContent = err.message;
+                    errEl.classList.remove('hidden');
+                }
                 showToast(err.message, 'error');
             }
         }
@@ -1016,6 +1035,8 @@
             const loginBtn = document.getElementById('authTabLogin');
             const regBtn = document.getElementById('authTabRegister');
             const nameWrap = document.getElementById('authNameWrap');
+            const confirmWrap = document.getElementById('authConfirmPasswordWrap');
+            const confirmInput = document.getElementById('authConfirmPasswordInput');
             const submitBtn = document.getElementById('authSubmitBtn');
             const pwdInput = document.getElementById('authPasswordInput');
             document.getElementById('authErrorText').classList.add('hidden');
@@ -1024,26 +1045,42 @@
                 regBtn.className = 'py-2 rounded-xl text-xs font-extrabold bg-white text-neutral-900 shadow-2xs';
                 loginBtn.className = 'py-2 rounded-xl text-xs font-extrabold text-neutral-500 hover:text-neutral-800';
                 nameWrap.classList.remove('hidden');
+                if (confirmWrap) confirmWrap.classList.remove('hidden');
+                if (confirmInput) confirmInput.required = true;
                 submitBtn.textContent = 'Tạo tài khoản & Lưu sổ tay';
                 pwdInput.setAttribute('autocomplete', 'new-password');
             } else {
                 loginBtn.className = 'py-2 rounded-xl text-xs font-extrabold bg-white text-neutral-900 shadow-2xs';
                 regBtn.className = 'py-2 rounded-xl text-xs font-extrabold text-neutral-500 hover:text-neutral-800';
                 nameWrap.classList.add('hidden');
+                if (confirmWrap) confirmWrap.classList.add('hidden');
+                if (confirmInput) {
+                    confirmInput.required = false;
+                    confirmInput.value = '';
+                }
                 submitBtn.textContent = 'Đăng nhập & Đồng bộ';
                 pwdInput.setAttribute('autocomplete', 'current-password');
             }
+            renderGoogleSignInButton();
         }
 
         async function submitAuthForm(event) {
             event.preventDefault();
             const email = document.getElementById('authEmailInput').value.trim();
             const password = document.getElementById('authPasswordInput').value;
+            const confirmInput = document.getElementById('authConfirmPasswordInput');
+            const confirmPassword = confirmInput ? confirmInput.value : '';
             const displayName = document.getElementById('authNameInput').value.trim();
             const errEl = document.getElementById('authErrorText');
             const btn = document.getElementById('authSubmitBtn');
 
             errEl.classList.add('hidden');
+            if (authMode === 'register' && password !== confirmPassword) {
+                errEl.textContent = 'Mật khẩu xác nhận không khớp. Vui lòng nhập lại.';
+                errEl.classList.remove('hidden');
+                if (confirmInput) confirmInput.focus();
+                return;
+            }
             btn.disabled = true;
             const oldHtml = btn.innerHTML;
             btn.textContent = 'Đang xử lý...';
@@ -1052,6 +1089,7 @@
             try {
                 const res = await fetch(endpoint, {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         email,
@@ -1068,11 +1106,12 @@
                 applyRemoteState(data.state);
                 updateSyncIndicator('ok', currentUser.displayName || 'Đã đồng bộ');
                 document.getElementById('authPasswordInput').value = '';
+                if (confirmInput) confirmInput.value = '';
                 closeModal('authModal');
                 playSfx('win');
                 showToast(`Xin chào ${currentUser.displayName}! Sổ tay đã được đồng bộ.`, 'success');
                 // Cập nhật quota theo tài khoản
-                fetch('/api/config', { cache: 'no-store' })
+                fetch('/api/config', { cache: 'no-store', credentials: 'same-origin' })
                     .then(r => r.ok ? r.json() : null)
                     .then(cfg => { if (cfg && cfg.quota) { aiQuota = cfg.quota; updateAiQuotaIndicator(); } })
                     .catch(() => {});

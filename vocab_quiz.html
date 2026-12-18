@@ -1220,6 +1220,10 @@
                             class="w-full px-4 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
                         <input id="authPasswordInput" name="vocabdaily_password" type="password" required minlength="6" autocomplete="current-password" placeholder="Mật khẩu (từ 6 ký tự) *"
                             class="w-full px-4 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
+                        <div id="authConfirmPasswordWrap" class="hidden">
+                            <input id="authConfirmPasswordInput" name="vocabdaily_confirm_password" type="password" minlength="6" autocomplete="new-password" placeholder="Xác nhận lại mật khẩu *"
+                                class="w-full px-4 py-2.5 rounded-2xl bg-neutral-50 border-2 border-neutral-200 focus:bg-white focus:border-[#ff9600] text-sm font-bold focus:outline-none">
+                        </div>
                         <p id="authErrorText" class="hidden text-xs font-extrabold text-rose-600 px-1"></p>
                         <button type="submit" id="authSubmitBtn" class="w-full mochi-btn-green py-3 rounded-full text-sm font-extrabold">
                             Đăng nhập & Đồng bộ
