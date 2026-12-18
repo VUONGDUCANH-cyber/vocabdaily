@@ -237,6 +237,55 @@ class TestDatabase(unittest.TestCase):
         finally:
             migrated.close()
 
+    def test_mastery_streak_normalization_persistence_and_merge(self):
+        u = self.db.create_user("streak@test.com", "h", "Streak User")
+        self.db.save_vocab_state(
+            u["id"],
+            {
+                "deck": [
+                    {"id": 1, "word": "alpha", "meaning": "a", "mastery": 5, "masteryStreak": 3},
+                    {"id": 2, "word": "beta", "meaning": "b", "mastery": 5, "masteryStreak": 250},
+                    {"id": 3, "word": "gamma", "meaning": "g", "mastery": 2, "masteryStreak": -4},
+                    {"id": 4, "word": "delta", "meaning": "d", "mastery": 1},
+                ],
+                "streakCount": 1,
+                "writingHistory": [],
+            },
+        )
+        loaded = self.db.get_vocab_state(u["id"])
+        by_word = {w["word"]: w for w in loaded["deck"]}
+        self.assertEqual(by_word["alpha"]["masteryStreak"], 3)
+        self.assertEqual(by_word["beta"]["masteryStreak"], 100)
+        self.assertEqual(by_word["gamma"]["masteryStreak"], 0)
+        self.assertEqual(by_word["delta"]["masteryStreak"], 0)
+
+        # Merge rules: same mastery -> max streak; higher mastery side wins streak
+        cloud = {
+            "deck": [
+                {"id": 1, "word": "same_lvl", "meaning": "m", "mastery": 5, "masteryStreak": 2},
+                {"id": 2, "word": "cloud_higher", "meaning": "m", "mastery": 5, "masteryStreak": 1},
+                {"id": 3, "word": "local_higher", "meaning": "m", "mastery": 3, "masteryStreak": 4},
+            ],
+            "streakCount": 0,
+            "writingHistory": [],
+        }
+        local = {
+            "deck": [
+                {"id": 1, "word": "same_lvl", "meaning": "m", "mastery": 5, "masteryStreak": 4},
+                {"id": 2, "word": "cloud_higher", "meaning": "m", "mastery": 3, "masteryStreak": 9},
+                {"id": 3, "word": "local_higher", "meaning": "m", "mastery": 5, "masteryStreak": 2},
+            ],
+            "streakCount": 0,
+            "writingHistory": [],
+        }
+        merged = merge_vocab_states(cloud, local)
+        m_by_word = {w["word"]: w for w in merged["deck"]}
+        self.assertEqual(m_by_word["same_lvl"]["masteryStreak"], 4)
+        self.assertEqual(m_by_word["cloud_higher"]["mastery"], 5)
+        self.assertEqual(m_by_word["cloud_higher"]["masteryStreak"], 1)
+        self.assertEqual(m_by_word["local_higher"]["mastery"], 5)
+        self.assertEqual(m_by_word["local_higher"]["masteryStreak"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

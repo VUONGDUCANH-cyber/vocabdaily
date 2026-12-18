@@ -48,6 +48,7 @@ def normalize_word_item(raw: Any, fallback_id: int = 1) -> Optional[dict]:
         "example": str(raw.get("example") or "").strip()[:600],
         "topic": str(raw.get("topic") or "Chưa phân loại").strip()[:120] or "Chưa phân loại",
         "mastery": _clamp_int(raw.get("mastery"), default=0, lo=0, hi=5),
+        "masteryStreak": _clamp_int(raw.get("masteryStreak"), default=0, lo=0, hi=100),
         "lastReviewedAt": _clamp_int(raw.get("lastReviewedAt"), default=0, lo=0),
         "nextReviewAt": _clamp_int(raw.get("nextReviewAt"), default=0, lo=0),
         "wrongCount": _clamp_int(raw.get("wrongCount"), default=0, lo=0),
@@ -176,7 +177,17 @@ def merge_vocab_states(cloud_state: dict, local_state: dict) -> dict:
             order.append(k)
         else:
             c = merged_by_key[k]
-            c["mastery"] = max(c["mastery"], w["mastery"])
+            c_mastery = c["mastery"]
+            w_mastery = w["mastery"]
+            c_streak = c.get("masteryStreak", 0)
+            w_streak = w.get("masteryStreak", 0)
+            if w_mastery > c_mastery:
+                c["masteryStreak"] = w_streak
+            elif c_mastery > w_mastery:
+                c["masteryStreak"] = c_streak
+            else:
+                c["masteryStreak"] = max(c_streak, w_streak)
+            c["mastery"] = max(c_mastery, w_mastery)
             c["lastReviewedAt"] = max(c["lastReviewedAt"], w["lastReviewedAt"])
             c["nextReviewAt"] = max(c["nextReviewAt"], w["nextReviewAt"])
             c["reviewCount"] = max(c["reviewCount"], w["reviewCount"])

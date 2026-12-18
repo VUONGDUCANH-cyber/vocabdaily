@@ -110,7 +110,29 @@ class TestReviewEngineUIAndContract(unittest.TestCase):
         )
         if m:
             keys = re.findall(r"^\s*['\"]?([a-zA-Z0-9_:-]+)['\"]?\s*:", m.group(1), re.MULTILINE)
-            self.assertEqual(len(keys), 15, f"Expected 15 exercise type keys, found {len(keys)}: {keys}")
+            expected_original_15 = {
+                "context_mcq",
+                "meaning_to_word_mcq",
+                "context_word_mcq",
+                "word_bank",
+                "scramble_letters",
+                "sentence_order",
+                "meaning_ghost_easy",
+                "meaning_ghost_hard",
+                "context_ghost",
+                "meaning_blank",
+                "context_blank",
+                "audio_to_meaning",
+                "meaning_to_audio",
+                "context_to_audio",
+                "dictation",
+            }
+            self.assertTrue(
+                expected_original_15.issubset(set(keys)),
+                f"Missing original exercise keys: {sorted(expected_original_15 - set(keys))}",
+            )
+            self.assertIn("collocation_blank", keys)
+            self.assertEqual(len(keys), 16, f"Expected 16 exercise type keys (15 original + collocation_blank), found {len(keys)}: {keys}")
             return
 
         # Fallback: inspect pickExerciseTypeForLevel body for 15 distinct exercise type strings
@@ -277,6 +299,53 @@ class TestReviewEngineUIAndContract(unittest.TestCase):
         proc = subprocess.run([node_bin, "-e", script], capture_output=True, text=True, check=False)
         self.assertEqual(proc.returncode, 0, f"Node behavior test failed:\nSTDOUT: {proc.stdout}\nSTDERR: {proc.stderr}")
         self.assertIn("NODE_BEHAVIOR_OK", proc.stdout)
+
+    def test_six_learning_upgrades_contract(self):
+        # 1. HTML hooks (Leech review button, Leech badge, Typo hint banner)
+        for marker in (
+            'id="btnReviewLeeches"',
+            'onclick="startLeechReviewSession()"',
+            'id="leechCountBadge"',
+            'id="quizLeechBadge"',
+            'id="typoHintBanner"',
+        ):
+            self.assertIn(marker, self.html, f"Missing learning-upgrade HTML marker: {marker}")
+
+        # 2. CSS Light/Dark styles without conflicting display properties
+        for css_cls in (
+            ".leech-review-btn",
+            ':root[data-theme="dark"] .leech-review-btn',
+            ".quiz-leech-badge",
+            ':root[data-theme="dark"] .quiz-leech-badge',
+            ".typo-hint-banner",
+            ':root[data-theme="dark"] .typo-hint-banner',
+        ):
+            self.assertIn(css_cls, self.css, f"Missing learning-upgrade CSS rule: {css_cls}")
+
+        for cls_name in ("leech-review-btn", "quiz-leech-badge", "typo-hint-banner"):
+            rule = re.search(rf"\.{re.escape(cls_name)}\s*\{{([^}}]*)\}}", self.css)
+            self.assertIsNotNone(rule)
+            self.assertNotIn("display:", rule.group(1))
+
+        # 3. JS symbols for all 6 learning upgrades
+        for sym in (
+            "LEVEL5_SRS_STEPS_MS",
+            "masteryStreak",
+            "collocation_blank",
+            "function extractCollocationWindow(",
+            "function levenshteinDistance(",
+            "currentQuestionTypoUsed",
+            "function startLeechReviewSession(",
+            "isForgot",
+            "isLearnStep2",
+            "learn_step2",
+            "forcedType",
+            "escapeHtml(collWin.before)",
+            "escapeHtml(collWin.after)",
+            "leechBadge.textContent =",
+            "typoBanner.textContent =",
+        ):
+            self.assertIn(sym, self.js, f"Missing learning-upgrade JS symbol: {sym}")
 
 
 if __name__ == "__main__":

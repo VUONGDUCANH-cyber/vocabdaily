@@ -343,6 +343,9 @@
                                 <button type="button" onclick="startQuizSession('all')" class="btn-ghost px-5 py-3.5 rounded-full text-xs sm:text-sm font-bold">
                                     Ôn toàn bộ
                                 </button>
+                                <button type="button" id="btnReviewLeeches" onclick="startLeechReviewSession()" class="hidden leech-review-btn px-5 py-3.5 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all">
+                                    🔥 Ôn từ hay nhầm (<span id="leechCountBadge">0</span>)
+                                </button>
                             </div>
                         </div>
 
@@ -454,6 +457,7 @@
                         <span id="quizMasteryBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">Cấp 1</span>
                         <span id="quizSrsReasonBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-sky-100 text-sky-700">Từ mới</span>
                         <span id="quizRetryBadge" class="hidden px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">🔁 Học lại mức dễ hơn</span>
+                        <span id="quizLeechBadge" class="hidden quiz-leech-badge px-2.5 py-0.5 rounded-full text-[11px] font-extrabold">🔥 Hay nhầm</span>
                     </div>
 
                     <!-- Audio Buttons (prominent in Listening mode, compact in others) -->
@@ -509,6 +513,9 @@
                         <p id="imeWarningHint" class="hidden mt-2 text-xs font-bold text-rose-500">
                             <svg class="ic" aria-hidden="true"><use href="#i-alert"/></svg> Bộ gõ tiếng Việt đang bật — ký tự đã được tự động chuyển sang không dấu.
                         </p>
+                        <div id="typoHintBanner" role="status" aria-live="polite" class="hidden typo-hint-banner mt-3 w-full max-w-lg rounded-2xl px-4 py-2.5 text-xs sm:text-sm font-bold text-center">
+                            Gần đúng! Bạn bị lệch 1 ký tự chính tả — hãy kiểm tra và gõ lại.
+                        </div>
 
                         <!-- Action Buttons (Mochi-style centered Check + underlined helper links) -->
                         <div class="w-full flex flex-col items-center gap-2.5 mt-7">

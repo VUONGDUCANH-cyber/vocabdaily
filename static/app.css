@@ -1136,6 +1136,58 @@ body.is-focus-mode #quizScreen {
     border-color: var(--color-border);
 }
 
+/* Learning Upgrades: Leech Review Button, Leech Badge & Typo Hint Banner */
+.leech-review-btn {
+    background: linear-gradient(135deg, #fff1f2 0%, #fef3c7 100%);
+    color: #be123c;
+    border: 1.5px solid #fda4af;
+    box-shadow: 0 2px 6px rgba(225, 29, 72, 0.08);
+}
+.leech-review-btn:hover:not(:disabled) {
+    background: linear-gradient(135deg, #ffe4e6 0%, #fde68a 100%);
+    border-color: #fb7185;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(225, 29, 72, 0.14);
+}
+.leech-review-btn:active:not(:disabled) {
+    transform: translateY(1px);
+}
+:root[data-theme="dark"] .leech-review-btn {
+    background: linear-gradient(135deg, #3b1219 0%, #3a2609 100%);
+    color: #fda4af;
+    border-color: #9f1239;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+}
+:root[data-theme="dark"] .leech-review-btn:hover:not(:disabled) {
+    border-color: #f43f5e;
+    filter: brightness(1.08);
+}
+
+.quiz-leech-badge {
+    background: #ffe4e6;
+    color: #be123c;
+    border: 1px solid #fda4af;
+}
+:root[data-theme="dark"] .quiz-leech-badge {
+    background: var(--color-danger-bg);
+    color: var(--color-danger-fg);
+    border-color: #9f1239;
+}
+
+.typo-hint-banner {
+    background: var(--color-warning-bg);
+    color: var(--color-warning-fg);
+    border: 1.5px solid #f59e0b;
+    box-shadow: 0 3px 10px rgba(245, 158, 11, 0.12);
+    animation: exitModalPop 0.16s ease-out;
+}
+:root[data-theme="dark"] .typo-hint-banner {
+    background: var(--color-warning-bg);
+    color: var(--color-warning-fg);
+    border-color: #d97706;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
+}
+
 /* Custom subtle scrollbar */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: var(--color-muted); }

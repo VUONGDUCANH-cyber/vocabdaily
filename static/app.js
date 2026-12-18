@@ -32,7 +32,8 @@
             audio_to_meaning: 'Nghe và chọn nghĩa đúng',
             meaning_to_audio: 'Chọn phát âm đúng với nghĩa',
             context_to_audio: 'Nghe chọn từ điền vào chỗ trống',
-            dictation: 'Nghe và viết lại'
+            dictation: 'Nghe và viết lại',
+            collocation_blank: 'Điền từ vào cụm kết hợp'
         };
         const AUDIO_EXERCISE_TYPES = new Set(['audio_to_meaning', 'meaning_to_audio', 'context_to_audio', 'dictation']);
         const MCQ_EXERCISE_TYPES = new Set([
@@ -42,7 +43,7 @@
         const TILE_EXERCISE_TYPES = new Set(['word_bank', 'scramble_letters', 'sentence_order']);
         const GHOST_EXERCISE_TYPES = new Set([
             'meaning_ghost_easy', 'meaning_ghost_hard', 'context_ghost',
-            'meaning_blank', 'context_blank'
+            'meaning_blank', 'context_blank', 'collocation_blank'
         ]);
         const BASIC_ENGLISH_WORD_BANK = [
             'system', 'process', 'create', 'manage', 'global', 'modern',
@@ -56,6 +57,12 @@
             4: 3 * 24 * 60 * 60 * 1000,  // Cấp 4: 3 ngày
             5: 7 * 24 * 60 * 60 * 1000   // Cấp 5: 7 ngày
         };
+        const LEVEL5_SRS_STEPS_MS = [
+            7 * 86400000,
+            14 * 86400000,
+            30 * 86400000,
+            60 * 86400000
+        ];
         const GENERIC_TOPICS = new Set(['', 'chưa phân loại', 'sổ tay cá nhân', 'bài đọc mới']);
 
         const DEFAULT_WORDS = [
@@ -139,6 +146,7 @@
         let isLearnNewMode = false;
         let isQuizActive = false;
         let isAnswered = false;
+        let currentQuestionTypoUsed = false;
         let correctCount = 0;
         let wrongWordsList = [];
 
@@ -205,6 +213,7 @@
                 nextReviewAt: Number(item.nextReviewAt) || 0,
                 wrongCount: Number(item.wrongCount) || 0,
                 reviewCount: Number(item.reviewCount) || 0,
+                masteryStreak: Math.min(100, Math.max(0, Math.trunc(Number(item.masteryStreak) || 0))),
                 addedAt: Number(item.addedAt) || Date.now()
             };
         }
@@ -1905,6 +1914,13 @@
             renderSessionSizeControls();
             renderDashboardCards();
             renderResumeSessionBanner();
+
+            // Leech detection (wrongCount >= 4)
+            const leechWords = topicPool.filter(w => (Number(w.wrongCount) || 0) >= 4);
+            const leechBtn = document.getElementById('btnReviewLeeches');
+            const leechBadge = document.getElementById('leechCountBadge');
+            if (leechBadge) leechBadge.textContent = String(leechWords.length);
+            if (leechBtn) leechBtn.classList.toggle('hidden', leechWords.length === 0);
         }
 
         function setSessionSize(n) {
@@ -2109,8 +2125,27 @@
             sessionReviewMode = 'typing';
 
             const fcStage = batch.map(w => ({ wordObj: w, stage: 'learn_flashcard', isRetry: false, retryTier: null, avoidType: null }));
-            const l1Stage = shuffleArray(batch).map(w => ({ wordObj: w, stage: 'learn_level1', isRetry: false, retryTier: 1, avoidType: null }));
-            sessionQueue = [...fcStage, ...l1Stage];
+            const deckLen = vocabDeck.length;
+            const step1Stage = shuffleArray(batch).map(w => {
+                const hasEx = Boolean(matchWordInExample(w.example, w.word));
+                let step1Type = 'word_bank';
+                if (hasEx) {
+                    step1Type = (deckLen >= 4 && Math.random() < 0.6) ? 'context_mcq' : 'word_bank';
+                } else if (deckLen >= 4) {
+                    step1Type = 'meaning_to_word_mcq';
+                }
+                return { wordObj: w, stage: 'learn_level1', forcedType: step1Type, isRetry: false, retryTier: 1, avoidType: null };
+            });
+            const step2Stage = shuffleArray(batch).map(w => ({
+                wordObj: w,
+                stage: 'learn_step2',
+                isLearnStep2: true,
+                forcedType: 'meaning_ghost_easy',
+                isRetry: false,
+                retryTier: 1,
+                avoidType: null
+            }));
+            sessionQueue = [...fcStage, ...step1Stage, ...step2Stage];
 
             retryTracker = {};
             muteAudioExercisesForSession = false;
@@ -2192,6 +2227,52 @@
                 before: exStr.slice(0, match.index),
                 after: exStr.slice(match.index + matchedText.length)
             };
+        }
+
+        function extractCollocationWindow(example, word) {
+            const exMatch = matchWordInExample(example, word);
+            if (!exMatch) return null;
+            const beforeWords = String(exMatch.before || '').trim().split(/\s+/).filter(Boolean);
+            const afterWords = String(exMatch.after || '').trim().split(/\s+/).filter(Boolean);
+            const trimmedBefore = beforeWords.length > 2;
+            const trimmedAfter = afterWords.length > 2;
+            const beforeSlice = beforeWords.slice(-2);
+            const afterSlice = afterWords.slice(0, 2);
+
+            const before = `${trimmedBefore ? '... ' : ''}${beforeSlice.join(' ')}${beforeSlice.length ? ' ' : ''}`;
+            const after = `${afterSlice.length ? ' ' : ''}${afterSlice.join(' ')}${trimmedAfter ? ' ...' : ''}`;
+            return {
+                before,
+                after,
+                text: `${before}______${after}`
+            };
+        }
+
+        function levenshteinDistance(a, b) {
+            const s = String(a || '');
+            const t = String(b || '');
+            const m = s.length;
+            const n = t.length;
+            if (m === 0) return n;
+            if (n === 0) return m;
+            let prev = new Array(n + 1);
+            let curr = new Array(n + 1);
+            for (let j = 0; j <= n; j++) prev[j] = j;
+            for (let i = 1; i <= m; i++) {
+                curr[0] = i;
+                for (let j = 1; j <= n; j++) {
+                    const cost = s[i - 1] === t[j - 1] ? 0 : 1;
+                    curr[j] = Math.min(
+                        prev[j] + 1,
+                        curr[j - 1] + 1,
+                        prev[j - 1] + cost
+                    );
+                }
+                const tmp = prev;
+                prev = curr;
+                curr = tmp;
+            }
+            return prev[n];
         }
 
         function inflectWordToMatchForm(baseWord, matchedForm, targetBaseWord = '') {
@@ -2403,17 +2484,20 @@
                 candidates.push({ type: 'meaning_ghost_hard', weight: 35 });
                 if (deckLen >= 3) candidates.push({ type: 'meaning_to_audio', weight: 10 });
             } else if (level === 4) {
-                if (exWords >= 5) candidates.push({ type: 'sentence_order', weight: 30 });
+                if (exWords >= 5) candidates.push({ type: 'sentence_order', weight: 15 });
                 if (exMatch) {
-                    candidates.push({ type: 'context_ghost', weight: 30 });
-                    if (deckLen >= 4) candidates.push({ type: 'context_word_mcq', weight: 25 });
-                    if (deckLen >= 3) candidates.push({ type: 'context_to_audio', weight: 15 });
+                    candidates.push({ type: 'context_ghost', weight: 35 });
+                    if (deckLen >= 4) candidates.push({ type: 'context_word_mcq', weight: 30 });
+                    if (deckLen >= 3) candidates.push({ type: 'context_to_audio', weight: 20 });
                 } else {
                     candidates.push({ type: 'meaning_blank', weight: 60 });
                 }
             } else {
-                if (exWords >= 5) candidates.push({ type: 'sentence_order', weight: 30 });
-                if (exMatch) candidates.push({ type: 'context_blank', weight: 30 });
+                if (exWords >= 5) candidates.push({ type: 'sentence_order', weight: 10 });
+                if (exMatch) {
+                    candidates.push({ type: 'context_blank', weight: 35 });
+                    candidates.push({ type: 'collocation_blank', weight: 15 });
+                }
                 candidates.push({ type: 'meaning_blank', weight: 25 });
                 candidates.push({ type: 'dictation', weight: 15 });
             }
@@ -2588,6 +2672,54 @@
             loadQuestion();
         }
 
+        function startLeechReviewSession() {
+            playSfx('click');
+            const selectedTopic = document.getElementById('reviewTopicSelect')?.value || 'ALL';
+            const topicPool = selectedTopic === 'ALL'
+                ? [...vocabDeck]
+                : vocabDeck.filter(w => (w.topic || 'Chưa phân loại') === selectedTopic);
+            const leeches = topicPool
+                .filter(w => (Number(w.wrongCount) || 0) >= 4)
+                .sort((a, b) => (Number(b.wrongCount) || 0) - (Number(a.wrongCount) || 0))
+                .slice(0, sessionSize);
+
+            if (leeches.length === 0) {
+                showToast('Hiện chưa có từ hay nhầm nào cần ôn!', 'info');
+                return;
+            }
+
+            sessionPool = [...vocabDeck];
+            sessionReviewMode = (activeReviewMode === 'choice' && !canUseChoiceMode(sessionPool))
+                ? 'typing'
+                : activeReviewMode;
+
+            sessionQueue = leeches.map(w => ({ wordObj: w, isRetry: false, retryTier: null, avoidType: null }));
+            retryTracker = {};
+            muteAudioExercisesForSession = false;
+            isLearnNewMode = false;
+            updateMuteAudioButtonUI();
+
+            currentIndex = 0;
+            correctCount = 0;
+            wrongWordsList = [];
+            isQuizActive = true;
+            isAnswered = false;
+
+            document.getElementById('feedbackDrawer')?.classList.remove('is-open');
+            updateSubTabBars('review');
+            document.getElementById('reviewDashboard')?.classList.add('hidden');
+            document.getElementById('resultScreen')?.classList.add('hidden');
+            document.getElementById('resultScreen')?.classList.remove('flex');
+            const quizEl = document.getElementById('quizScreen');
+            if (quizEl) {
+                quizEl.classList.remove('hidden');
+                quizEl.classList.add('flex');
+            }
+            setFocusMode(getFocusModePreference(), false);
+
+            loadQuestion();
+        }
+
         function computeHintIndices(chars, mode) {
             const hints = new Set();
             const letterIndices = [];
@@ -2598,6 +2730,7 @@
                 letterIndices.length === 0 ||
                 mode === 'meaning_blank' ||
                 mode === 'context_blank' ||
+                mode === 'collocation_blank' ||
                 mode === 'dictation' ||
                 mode === 'blind' ||
                 mode === 'listen'
@@ -2647,13 +2780,26 @@
                 : { wordObj: rawItem, isRetry: false, retryTier: null, avoidType: null };
             currentWordObj = currentQuestionItem.wordObj;
             isAnswered = false;
+            currentQuestionTypoUsed = false;
             currentMcqData = null;
             currentTileData = null;
 
             document.getElementById('feedbackDrawer').classList.remove('is-open');
             document.getElementById('imeWarningHint').classList.add('hidden');
+            document.getElementById('typoHintBanner')?.classList.add('hidden');
 
             updateQuizProgressUI();
+
+            const leechBadge = document.getElementById('quizLeechBadge');
+            if (leechBadge) {
+                const wrongCnt = Number(currentWordObj.wrongCount) || 0;
+                if (wrongCnt >= 4) {
+                    leechBadge.textContent = `🔥 Hay nhầm (${wrongCnt} lần)`;
+                    leechBadge.classList.remove('hidden');
+                } else {
+                    leechBadge.classList.add('hidden');
+                }
+            }
 
             const retryBadge = document.getElementById('quizRetryBadge');
             if (retryBadge) {
@@ -2668,7 +2814,7 @@
             const itemStage = currentQuestionItem.stage || null;
             const rawWordMastery = Math.min(5, Math.max(0, Number(currentWordObj.mastery) || 0));
             const wordMastery = itemStage === 'learn_flashcard' ? rawWordMastery : Math.max(1, rawWordMastery);
-            const effectiveLvl = itemStage === 'learn_level1'
+            const effectiveLvl = (itemStage === 'learn_level1' || itemStage === 'learn_step2' || currentQuestionItem.isLearnStep2)
                 ? 1
                 : (currentQuestionItem.isRetry && currentQuestionItem.retryTier
                     ? Math.min(5, Math.max(1, Number(currentQuestionItem.retryTier)))
@@ -2677,7 +2823,9 @@
             document.getElementById('quizMasteryBadge').textContent = `Cấp ${wordMastery}`;
             document.getElementById('quizSrsReasonBadge').textContent = itemStage === 'learn_flashcard'
                 ? '🆕 Từ mới'
-                : (itemStage === 'learn_level1' ? '⚡ Thực hành Cấp 1' : srs.reason);
+                : (itemStage === 'learn_step2' || currentQuestionItem.isLearnStep2
+                    ? '✍️ Bước 2: Gõ nhẹ'
+                    : (itemStage === 'learn_level1' ? '⚡ Bước 1: Nhận diện' : srs.reason));
 
             const typingEl = document.getElementById('typingScreen');
             const fcEl = document.getElementById('flashcardScreen');
@@ -2735,14 +2883,16 @@
                 }
             }
 
-            // Chế độ Smart/Adaptive: 15 dạng bài tập theo 5 cấp độ
+            // Chế độ Smart/Adaptive: 16 dạng bài tập theo 5 cấp độ
             typingEl.classList.remove('hidden');
-            const exType = pickExerciseTypeForLevel(
-                currentWordObj,
-                effectiveLvl,
-                currentQuestionItem.avoidType || null,
-                muteAudioExercisesForSession
-            );
+            const exType = currentQuestionItem.forcedType
+                ? currentQuestionItem.forcedType
+                : pickExerciseTypeForLevel(
+                    currentWordObj,
+                    effectiveLvl,
+                    currentQuestionItem.avoidType || null,
+                    muteAudioExercisesForSession
+                );
             currentMode = exType;
             document.getElementById('quizModeLabel').textContent = EXERCISE_LABELS[exType] || 'Ôn tập từ vựng';
 
@@ -2851,7 +3001,16 @@
             ghostBox.classList.remove('hidden');
             revealBtn.classList.remove('hidden');
 
-            if (exType === 'context_ghost' || exType === 'context_blank') {
+            if (exType === 'collocation_blank') {
+                meaningEl.textContent = `${currentWordObj.meaning} (${currentWordObj.pos})`;
+                const collWin = extractCollocationWindow(currentWordObj.example, currentWordObj.word);
+                if (collWin && contextEl) {
+                    contextEl.innerHTML = `${escapeHtml(collWin.before)}<span class="context-highlight">________</span>${escapeHtml(collWin.after)}`;
+                    contextEl.classList.remove('hidden');
+                } else {
+                    renderBlankSentence();
+                }
+            } else if (exType === 'context_ghost' || exType === 'context_blank') {
                 meaningEl.textContent = exType === 'context_ghost'
                     ? `${currentWordObj.meaning} (${currentWordObj.pos})`
                     : 'Điền từ tiếng Anh vào chỗ trống';
@@ -3325,12 +3484,33 @@
             const userNorm = stripVietnameseToAscii(userAnswer).trim().toLowerCase();
             const isCorrect = userNorm === expectedNorm;
 
+            if (
+                !isCorrect &&
+                !currentQuestionTypoUsed &&
+                expectedNorm.length >= 5 &&
+                levenshteinDistance(userNorm, expectedNorm) === 1
+            ) {
+                currentQuestionTypoUsed = true;
+                const typoBanner = document.getElementById('typoHintBanner');
+                if (typoBanner) {
+                    typoBanner.textContent = 'Gần đúng! Bạn bị lệch 1 ký tự chính tả — hãy kiểm tra và gõ lại.';
+                    typoBanner.classList.remove('hidden');
+                }
+                playSfx('click');
+                if (currentMode === 'dictation' || currentMode === 'listen') {
+                    document.getElementById('dictationInput')?.focus();
+                } else {
+                    focusHiddenInput();
+                }
+                return;
+            }
+
             finalizeQuestion(isCorrect, userAnswer);
         }
 
         function giveUpCurrentQuestion() {
             if (!isQuizActive || isAnswered || !currentWordObj) return;
-            finalizeQuestion(false, '');
+            finalizeQuestion(false, '', true);
         }
 
         function buildChoiceOptions(target, pool, count = 4) {
@@ -3404,18 +3584,21 @@
             }
         }
 
-        function recordAnswer(isCorrect, isRetry = false, stage = null) {
+        function recordAnswer(isCorrect, isRetry = false, stage = null, isForgot = false) {
             const oldMastery = Math.min(5, Math.max(0, Number(currentWordObj.mastery) || 0));
             let newMastery;
             if (stage === 'learn_flashcard') {
                 newMastery = isCorrect ? Math.max(1, oldMastery) : oldMastery;
-            } else if (stage === 'learn_level1') {
+            } else if (stage === 'learn_level1' || stage === 'learn_step2') {
                 newMastery = Math.max(1, oldMastery);
             } else {
                 const safeOld = Math.max(1, oldMastery);
-                newMastery = isCorrect
-                    ? (isRetry ? safeOld : Math.min(5, safeOld + 1))
-                    : Math.max(1, safeOld - 1);
+                if (isCorrect) {
+                    newMastery = isRetry ? safeOld : Math.min(5, safeOld + 1);
+                } else {
+                    const dropSteps = (isForgot && safeOld >= 4) ? 2 : 1;
+                    newMastery = Math.max(1, safeOld - dropSteps);
+                }
             }
 
             if (isCorrect) {
@@ -3437,8 +3620,17 @@
                 deckWord.lastReviewedAt = now;
                 deckWord.reviewCount = (Number(deckWord.reviewCount) || 0) + 1;
                 if (isCorrect) {
-                    deckWord.nextReviewAt = now + (SRS_INTERVALS_MS[newMastery] || SRS_INTERVALS_MS[1]);
+                    if (newMastery === 5 && !isRetry) {
+                        const nextStreak = Math.min(100, (Number(deckWord.masteryStreak) || 0) + 1);
+                        deckWord.masteryStreak = nextStreak;
+                        const stepIdx = Math.min(nextStreak - 1, LEVEL5_SRS_STEPS_MS.length - 1);
+                        deckWord.nextReviewAt = now + LEVEL5_SRS_STEPS_MS[stepIdx];
+                    } else {
+                        if (newMastery < 5) deckWord.masteryStreak = 0;
+                        deckWord.nextReviewAt = now + (SRS_INTERVALS_MS[newMastery] || SRS_INTERVALS_MS[1]);
+                    }
                 } else {
+                    deckWord.masteryStreak = 0;
                     deckWord.wrongCount = (Number(deckWord.wrongCount) || 0) + 1;
                     deckWord.nextReviewAt = now + 5 * 60 * 1000;
                 }
@@ -3449,8 +3641,9 @@
             return { oldMastery, newMastery };
         }
 
-        function finalizeQuestion(isCorrect, userAnswer) {
+        function finalizeQuestion(isCorrect, userAnswer, isForgot = false) {
             isAnswered = true;
+            document.getElementById('typoHintBanner')?.classList.add('hidden');
             const isRetry = Boolean(currentQuestionItem && currentQuestionItem.isRetry);
             const currentTier = (currentQuestionItem && currentQuestionItem.retryTier)
                 ? Math.min(5, Math.max(1, Number(currentQuestionItem.retryTier)))
@@ -3477,7 +3670,7 @@
             }
 
             const itemStage = currentQuestionItem ? (currentQuestionItem.stage || null) : null;
-            const { oldMastery, newMastery } = recordAnswer(isCorrect, isRetry, itemStage);
+            const { oldMastery, newMastery } = recordAnswer(isCorrect, isRetry, itemStage, isForgot);
 
             // Adaptive Retry: khi trả lời sai hoặc bỏ qua, chèn lại tối đa 2 lần ở mức dễ hơn (hoặc lặp lại Flashcard nếu quên từ Cấp 0)
             if (!isCorrect && currentWordObj) {
@@ -3488,9 +3681,13 @@
                     const retryTier = Math.max(1, currentTier - 1);
                     const avoidType = currentMode;
                     const insertPos = Math.min(sessionQueue.length, currentIndex + 3);
+                    const preservedStage = (itemStage === 'learn_flashcard' || itemStage === 'learn_level1' || itemStage === 'learn_step2')
+                        ? itemStage
+                        : null;
                     sessionQueue.splice(insertPos, 0, {
                         wordObj: currentWordObj,
-                        stage: itemStage === 'learn_flashcard' ? 'learn_flashcard' : (itemStage === 'learn_level1' ? 'learn_level1' : null),
+                        stage: preservedStage,
+                        isLearnStep2: Boolean(currentQuestionItem && currentQuestionItem.isLearnStep2),
                         isRetry: true,
                         retryTier,
                         avoidType
@@ -3728,6 +3925,8 @@
                 return {
                     wordObj: freshWord,
                     stage: item?.stage || null,
+                    isLearnStep2: Boolean(item?.isLearnStep2),
+                    forcedType: item?.forcedType || null,
                     isRetry: Boolean(item?.isRetry),
                     retryTier: item?.retryTier ?? null,
                     avoidType: item?.avoidType || null
