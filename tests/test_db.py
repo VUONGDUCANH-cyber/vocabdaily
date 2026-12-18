@@ -46,10 +46,19 @@ class TestDatabase(unittest.TestCase):
         self.db.delete_session("tok1")
         self.assertIsNone(self.db.get_user_by_session_hash("tok1", now_ts=1500))
 
-    def test_google_user_upsert_rejects_unverified_password_account_collision(self):
-        self.db.create_user("Learner@Gmail.com", "hash1", "Learner")
+    def test_google_user_upsert_links_existing_email_and_blocks_mismatched_sub(self):
+        existing = self.db.create_user("Learner@Gmail.com", "hash1", "Learner")
+        linked = self.db.upsert_google_user("google-sub-1", "learner@gmail.com", "Learner Google")
+        self.assertEqual(linked["id"], existing["id"])
+        self.assertEqual(linked["googleSub"], "google-sub-1")
+
+        # Subsequent Google sign-ins with the same sub succeed seamlessly
+        again_linked = self.db.upsert_google_user("google-sub-1", "learner@gmail.com", "Learner Google")
+        self.assertEqual(again_linked["id"], existing["id"])
+
+        # A different google_sub claiming the already-linked email is rejected
         with self.assertRaises(AccountConflictError):
-            self.db.upsert_google_user("google-sub-1", "learner@gmail.com", "Learner Google")
+            self.db.upsert_google_user("google-sub-hijack", "learner@gmail.com", "Hijacker")
 
         created = self.db.upsert_google_user("google-sub-2", "new@gmail.com", "New User")
         again = self.db.upsert_google_user("google-sub-2", "new@gmail.com", "New User")

@@ -335,15 +335,24 @@ class TestServerApi(unittest.TestCase):
         self.assertEqual(u2_state["dailyGoal"], 30)
         self.assertEqual(u2_state["dailyLog"]["2026-12-16"], {"reviewed": 12, "correct": 10})
 
-    def test_google_login_blocks_silent_takeover_of_password_account(self):
-        self._req(
+    def test_google_login_links_existing_email_for_passwordless_relogin(self):
+        st_reg, _, raw_reg = self._req(
             "POST",
             "/api/auth/register",
-            {"email": "guser@gmail.com", "password": "attackerPassword"},
+            {"email": "guser@gmail.com", "password": "userPassword123"},
         )
-        st, _, raw = self._req("POST", "/api/auth/google", {"credential": "fake-google-jwt"})
-        self.assertEqual(st, 409)
-        self.assertIn("mật khẩu", json.loads(raw)["error"].lower())
+        self.assertEqual(st_reg, 200)
+        reg_uid = json.loads(raw_reg)["user"]["id"]
+
+        st, hdrs, raw = self._req("POST", "/api/auth/google", {"credential": "fake-google-jwt"})
+        self.assertEqual(st, 200)
+        self.assertEqual(json.loads(raw)["user"]["id"], reg_uid)
+        self.assertIn("vd_session=", hdrs.get("Set-Cookie") or "")
+
+        # Signing in a second time via Google works without password
+        st2, _, raw2 = self._req("POST", "/api/auth/google", {"credential": "fake-google-jwt"})
+        self.assertEqual(st2, 200)
+        self.assertEqual(json.loads(raw2)["user"]["id"], reg_uid)
 
     def test_profile_update_requires_auth_and_persists_name_and_avatar(self):
         st_unauth, _, _ = self._req("PUT", "/api/auth/profile", {"displayName": "Hacker"})

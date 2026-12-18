@@ -1004,7 +1004,6 @@
         function openAuthModal(mode = 'login') {
             playSfx('click');
             closeAccountMenu();
-            setAuthMode(mode);
             const errEl = document.getElementById('authErrorText');
             if (errEl) errEl.classList.add('hidden');
             const loggedInView = document.getElementById('authLoggedInView');
@@ -1019,6 +1018,8 @@
                 guestView.classList.remove('hidden');
             }
             document.getElementById('authModal').classList.remove('hidden');
+            setAuthMode(mode);
+            requestAnimationFrame(() => renderGoogleSignInButton());
         }
 
         function setAuthMode(mode) {
@@ -1117,8 +1118,14 @@
 
         async function handleLogout() {
             try {
+                if (window.google && window.google.accounts && window.google.accounts.id) {
+                    window.google.accounts.id.disableAutoSelect();
+                }
+            } catch (e) {}
+            try {
                 await fetch('/api/auth/logout', {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: { 'Content-Type': 'application/json' },
                     body: '{}'
                 });

@@ -613,9 +613,16 @@ class Database:
                 return by_sub
             by_email = self.get_user_by_email(norm_email)
             if by_email:
-                raise AccountConflictError(
-                    "Email này đã được đăng ký bằng mật khẩu. Vui lòng đăng nhập bằng Email và Mật khẩu của bạn."
+                existing_sub = (by_email.get("googleSub") or "").strip()
+                if existing_sub and existing_sub != google_sub:
+                    raise AccountConflictError(
+                        "Email này đã được liên kết với một tài khoản Google khác."
+                    )
+                self._conn.execute(
+                    "UPDATE users SET google_sub = ? WHERE id = ?",
+                    (google_sub, by_email["id"]),
                 )
+                return self.get_user_by_id(by_email["id"])
             return self.create_user(norm_email, None, clean_name, google_sub=google_sub)
 
     def create_session(self, user_id: int, token_hash: str, expires_at: int) -> None:
