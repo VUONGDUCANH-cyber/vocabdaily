@@ -111,7 +111,6 @@ class AppConfig:
     openrouter_model: str = DEFAULT_OPENROUTER_MODEL
     daily_ai_limit: int = 5
     google_client_id: str = ""
-    apple_client_id: str = ""
     secret_salt: str = ""
     admin_email: str = DEFAULT_ADMIN_EMAIL
     admin_password_hash: str = DEFAULT_ADMIN_PASSWORD_HASH
@@ -219,7 +218,6 @@ def load_config_from_env(base_dir: Optional[str] = None) -> AppConfig:
         openrouter_model=get_var("OPENROUTER_MODEL", DEFAULT_OPENROUTER_MODEL).strip() or DEFAULT_OPENROUTER_MODEL,
         daily_ai_limit=daily_limit,
         google_client_id=get_var("GOOGLE_CLIENT_ID", "").strip(),
-        apple_client_id=get_var("APPLE_CLIENT_ID", "").strip(),
         secret_salt=secret_salt,
         admin_email=admin_email,
         admin_password_hash=admin_password_hash,
@@ -516,7 +514,6 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 200,
                 {
                     "googleClientId": cfg.google_client_id,
-                    "appleClientId": cfg.apple_client_id,
                     "aiServerAvailable": cfg.to_free_pool_config().has_any_provider(),
                     "dailyAiLimit": limit,
                     "model": cfg.gemini_model,

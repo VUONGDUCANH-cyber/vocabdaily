@@ -1001,15 +1001,6 @@
             showToast('Đăng nhập Google chưa được kích hoạt trên máy chủ. Vui lòng sử dụng Email.', 'info');
         }
 
-        function handleAppleSignInClick() {
-            playSfx('click');
-            if (serverConfig.appleClientId) {
-                showToast('Đang kết nối đăng nhập Apple...', 'info');
-                return;
-            }
-            showToast('Đăng nhập bằng Apple hiện chưa khả dụng. Vui lòng sử dụng Google hoặc Email.', 'info');
-        }
-
         function openAuthModal(mode = 'login') {
             playSfx('click');
             closeAccountMenu();

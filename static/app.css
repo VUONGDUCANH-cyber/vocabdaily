@@ -928,16 +928,6 @@ input, textarea {
     color: #1f2937;
     border-color: #d1d5db;
 }
-.social-btn-apple {
-    background: #111827;
-    color: #ffffff;
-    border-color: #111827;
-}
-:root[data-theme="dark"] .social-btn-apple {
-    background: #f8fafc;
-    color: #0f172a;
-    border-color: #f8fafc;
-}
 
 .achievement-card {
     background: var(--color-card);
