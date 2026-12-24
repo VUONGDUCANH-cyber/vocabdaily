@@ -6,7 +6,7 @@ services:
     # Khi muốn lưu SQLite lâu dài qua mỗi lần deploy/restart, nâng cấp lên `plan: starter`,
     # bỏ dấu `#` ở khối `disk:` bên dưới và đổi `DATA_DIR` thành `/var/data`.
     plan: free
-    buildCommand: "echo 'Zero external pip packages required'"
+    buildCommand: "pip install -r requirements.txt"
     startCommand: "python server.py"
     healthCheckPath: /healthz
     # Lưu ý: Render Blueprint không cho phép gắn `disk:` trên `plan: free`.
@@ -16,6 +16,9 @@ services:
     #   mountPath: /var/data
     #   sizeGB: 1
     envVars:
+      # Dán connection string PostgreSQL miễn phí (Neon.tech / Supabase) để KHÔNG mất dữ liệu khi redeploy
+      - key: DATABASE_URL
+        sync: false
       # Đổi thành `/var/data` khi nâng cấp lên Starter và bật `disk:` ở trên
       - key: DATA_DIR
         value: ./data

@@ -284,6 +284,61 @@ class TestAiProxy(unittest.TestCase):
         self.assertEqual(out_user["result"]["meaning"], "người dùng")
         self.assertTrue(all("api.deepseek.com" not in u for u, _ in calls))
 
+    def test_circuit_breaker_skips_429_provider_and_admin_rpm_guardrail(self):
+        from backend.ai_proxy import ProviderCircuitBreaker, SlidingWindowRateLimiter
+
+        store = InMemoryQuotaStore()
+        cb = ProviderCircuitBreaker(fail_threshold=2, cooldown_seconds=120.0)
+        rpm = SlidingWindowRateLimiter(max_requests=1, window_seconds=60.0)
+        calls = []
+
+        def transport(url, headers, body_bytes):
+            calls.append(url)
+            if "generativelanguage.googleapis.com" in url:
+                return 429, {"error": {"message": "rate limited"}}
+            if "api.deepseek.com" in url:
+                return 200, {"choices": [{"message": {"content": '{"meaning": "admin"}'}}]}
+            return 200, {"choices": [{"message": {"content": '{"meaning": "groq"}'}}]}
+
+        req_body = {
+            "task": "scan",
+            "payload": {
+                "userPrompt": "word: circuit",
+                "systemPrompt": "Return JSON",
+                "responseSchema": {"type": "OBJECT", "properties": {"meaning": {"type": "STRING"}}},
+            },
+        }
+        pool = FreePoolConfig(
+            gemini_api_key="GKEY",
+            gemini_models=("gemini-3.5-flash-lite",),
+            groq_api_key="QKEY",
+            groq_models=("openai/gpt-oss-120b",),
+        )
+        # Call 1: Gemini returns 429 -> immediately trips circuit breaker, falls back to Groq
+        out1 = execute_free_pool_ai(store, "u1", pool, 5, req_body, day_key="2026-12-24", transport=transport, circuit_breaker=cb)
+        self.assertEqual(out1["result"]["meaning"], "groq")
+        self.assertEqual(len(calls), 2)
+
+        # Call 2: Gemini is skipped in 0ms (circuit open) -> goes straight to Groq!
+        calls.clear()
+        out2 = execute_free_pool_ai(store, "u1", pool, 5, req_body, day_key="2026-12-24", transport=transport, circuit_breaker=cb)
+        self.assertEqual(out2["result"]["meaning"], "groq")
+        self.assertEqual(len(calls), 1)
+        self.assertIn("api.groq.com", calls[0])
+
+        # Admin RPM limiter: 1st call hits admin_ai, 2nd burst call falls back to free pool
+        calls.clear()
+        admin_pool = FreePoolConfig(
+            groq_api_key="QKEY",
+            groq_models=("openai/gpt-oss-120b",),
+            admin_ai_api_key="sk-admin",
+            use_admin_priority=True,
+        )
+        a1 = execute_free_pool_ai(store, "admin:1", admin_pool, 500, req_body, day_key="2026-12-24", transport=transport, circuit_breaker=cb, admin_rpm_limiter=rpm)
+        a2 = execute_free_pool_ai(store, "admin:1", admin_pool, 500, req_body, day_key="2026-12-24", transport=transport, circuit_breaker=cb, admin_rpm_limiter=rpm)
+        self.assertEqual(a1["result"]["meaning"], "admin")
+        self.assertEqual(a2["result"]["meaning"], "groq")
+
 
 if __name__ == "__main__":
     unittest.main()

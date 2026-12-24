@@ -893,3 +893,13 @@ class Database:
                 (int(ticket_id),),
             ).fetchone()
             return self._row_to_ticket(updated) if updated else None
+
+
+def open_database(data_dir: str, database_url: str = ""):
+    """Open PostgreSQL if DATABASE_URL is configured, else local SQLite."""
+    clean_url = (database_url or "").strip()
+    if clean_url.startswith(("postgres://", "postgresql://")):
+        from backend.pg_db import PostgresDatabase
+
+        return PostgresDatabase(clean_url)
+    return Database(os.path.join(data_dir, "vocabdaily.db"))

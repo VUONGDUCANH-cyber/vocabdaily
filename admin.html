@@ -318,7 +318,7 @@
         let currentAdmin = null;
         let currentMainTab = 'users';
         let currentTicketFilter = 'all';
-        let dailyLimits = { free: 5, pro: 50 };
+        let dailyLimits = { free: 5, pro: 50, admin: 500 };
         let usersCache = new Map();
         let searchTimer = null;
         let confirmResolver = null;
@@ -604,6 +604,7 @@
                     dailyLimits = {
                         free: Number(data.dailyLimits.free ?? 5),
                         pro: Number(data.dailyLimits.pro ?? 50),
+                        admin: Number(data.dailyLimits.admin ?? 500),
                     };
                 }
                 updateKpiCards(data.summary);
@@ -644,7 +645,7 @@
                 const isAdmin = u.role === 'admin';
                 const isPro = u.plan === 'pro';
                 const isBanned = Boolean(u.isBanned);
-                const limit = isPro ? dailyLimits.pro : dailyLimits.free;
+                const limit = isAdmin ? dailyLimits.admin : (isPro ? dailyLimits.pro : dailyLimits.free);
                 const aiUsed = Number(u.aiUsedToday || 0);
                 const wordCount = Number(u.wordCount || 0);
 
@@ -714,7 +715,7 @@
                 const isAdmin = u.role === 'admin';
                 const isPro = u.plan === 'pro';
                 const isBanned = Boolean(u.isBanned);
-                const limit = isPro ? dailyLimits.pro : dailyLimits.free;
+                const limit = isAdmin ? dailyLimits.admin : (isPro ? dailyLimits.pro : dailyLimits.free);
                 const aiUsed = Number(u.aiUsedToday || 0);
                 const wordCount = Number(u.wordCount || 0);
                 const disabledAttr = isSelf ? 'disabled' : '';

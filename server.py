@@ -39,7 +39,7 @@ from backend.auth import (
     verify_guest_token,
     verify_password,
 )
-from backend.db import AccountConflictError, Database, DuplicateEmailError, merge_vocab_states
+from backend.db import AccountConflictError, Database, DuplicateEmailError, merge_vocab_states, open_database
 
 MAX_BODY_BYTES = 524_288  # 512 KiB
 # Exact-match allowlist of extra static assets: URL path -> (relative file path, content type)
@@ -83,10 +83,6 @@ def _asset_version_hash(static_root: str, rel_path: str) -> str:
 SESSION_TTL_SECONDS = 30 * 24 * 3600
 GUEST_TTL_SECONDS = 365 * 24 * 3600
 DEFAULT_ADMIN_EMAIL = "thcsphqducanh28@gmail.com"
-DEFAULT_ADMIN_PASSWORD_HASH = (
-    "pbkdf2_sha256$200000$1ef82bf7ca954f31004d92a16ce2ec22$"
-    "e4cabfb5b0a09a54936e6968bdbc383d8b5f2ddb8bda78946b54631d2624451e"
-)
 _EMAIL_RE = re.compile(r"^[^@\s]{1,80}@[^@\s]{1,120}\.[^@\s]{2,24}$")
 
 
@@ -118,9 +114,10 @@ class AppConfig:
     google_client_id: str = ""
     secret_salt: str = ""
     admin_email: str = DEFAULT_ADMIN_EMAIL
-    admin_password_hash: str = DEFAULT_ADMIN_PASSWORD_HASH
+    admin_password_hash: str = ""
     admin_password_override: bool = False
-    admin_support_key: str = "vocabdaily-admin"
+    admin_support_key: str = ""
+    database_url: str = ""
     trust_proxy: bool = False
     quiet_logs: bool = False
 
@@ -208,7 +205,7 @@ def load_config_from_env(base_dir: Optional[str] = None) -> AppConfig:
         admin_password_hash = hash_password(raw_admin_password)
         admin_password_override = True
     else:
-        admin_password_hash = DEFAULT_ADMIN_PASSWORD_HASH
+        admin_password_hash = ""
         admin_password_override = False
     return AppConfig(
         host=get_var("HOST", "0.0.0.0"),
@@ -234,7 +231,8 @@ def load_config_from_env(base_dir: Optional[str] = None) -> AppConfig:
         admin_email=admin_email,
         admin_password_hash=admin_password_hash,
         admin_password_override=admin_password_override,
-        admin_support_key=get_var("ADMIN_SUPPORT_KEY", "vocabdaily-admin").strip() or "vocabdaily-admin",
+        admin_support_key=get_var("ADMIN_SUPPORT_KEY", "").strip(),
+        database_url=get_var("DATABASE_URL", "").strip(),
         trust_proxy=get_var("TRUST_PROXY", "").lower() in ("1", "true", "yes"),
         quiet_logs=get_var("QUIET_LOGS", "").lower() in ("1", "true", "yes"),
     )
@@ -266,8 +264,8 @@ class VocabHTTPServer(http.server.ThreadingHTTPServer):
     ):
         config.secret_salt = _ensure_secret_salt(config.data_dir, config.secret_salt)
         self.config = config
-        self.db = Database(os.path.join(config.data_dir, "vocabdaily.db"))
-        if config.admin_email:
+        self.db = open_database(config.data_dir, config.database_url)
+        if config.admin_email and config.admin_password_hash:
             self.db.ensure_admin_user(
                 config.admin_email,
                 config.admin_password_hash,
@@ -598,6 +596,7 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                     "dailyLimits": {
                         "free": cfg.daily_ai_limit,
                         "pro": max(cfg.daily_ai_limit, 50),
+                        "admin": max(cfg.daily_ai_limit, 500),
                     },
                 },
             )
@@ -1033,10 +1032,12 @@ def create_http_server(
 def main() -> None:
     cfg = load_config_from_env()
     httpd = create_http_server(cfg)
-    ai_status = f"BẬT ({cfg.daily_ai_limit} lượt miễn phí/ngày, model {cfg.gemini_model})" if cfg.gemini_api_key else "CHƯA ĐẶT GEMINI_API_KEY (dùng chế độ Key cá nhân)"
+    has_ai = cfg.to_free_pool_config().has_any_provider()
+    ai_status = f"BẬT ({cfg.daily_ai_limit} lượt miễn phí/ngày · Free Pool)" if has_ai else "CHƯA CẤU HÌNH PROVIDER AI (đặt GEMINI_API_KEY / GROQ_API_KEY trong .env)"
+    db_status = "PostgreSQL (DATABASE_URL)" if cfg.database_url else f"SQLite ({cfg.data_dir})"
     print(f"VocabDaily Public Server đang chạy tại: http://{cfg.host}:{cfg.port}")
-    print(f"  • Thư mục dữ liệu SQLite: {cfg.data_dir}")
-    print(f"  • AI miễn phí từ Server : {ai_status}")
+    print(f"  • Cơ sở dữ liệu        : {db_status}")
+    print(f"  • AI miễn phí từ Server: {ai_status}")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

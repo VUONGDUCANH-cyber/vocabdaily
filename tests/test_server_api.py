@@ -29,6 +29,7 @@ def _guard_default_port_during_import():
 
 
 with _guard_default_port_during_import():
+    from backend.auth import hash_password
     from server import AppConfig, create_http_server
 
 
@@ -46,6 +47,9 @@ class TestServerApi(unittest.TestCase):
             daily_ai_limit=2,
             google_client_id="client-xyz.apps.googleusercontent.com",
             secret_salt="test-salt-123",
+            admin_password_hash=hash_password("TestAdminPass!999"),
+            admin_password_override=True,
+            admin_support_key="test-support-key-xyz",
         )
         self.httpd = create_http_server(
             cfg,
@@ -522,11 +526,11 @@ class TestServerApi(unittest.TestCase):
         )
         self.assertEqual(st_non_admin_plan, 401)
 
-        # 4. Seeded Admin logs in with default credentials
+        # 4. Seeded Admin logs in with test-injected credentials
         st_admin_login, hdrs_admin, raw_admin = self._req(
             "POST",
             "/api/admin/login",
-            {"email": "thcsphqducanh28@gmail.com", "password": "Ducanh123@"},
+            {"email": "thcsphqducanh28@gmail.com", "password": "TestAdminPass!999"},
         )
         self.assertEqual(st_admin_login, 200)
         admin_user = json.loads(raw_admin)["user"]
@@ -548,6 +552,7 @@ class TestServerApi(unittest.TestCase):
         self.assertEqual(st_ov, 200)
         ov = json.loads(raw_ov)
         self.assertEqual(ov["dailyLimits"]["pro"], 50)
+        self.assertEqual(ov["dailyLimits"]["admin"], 500)
         self.assertEqual(ov["summary"]["totalUsers"], 2)
         self.assertEqual(ov["summary"]["proUsers"], 1)
         self.assertEqual(ov["summary"]["totalWords"], 2)

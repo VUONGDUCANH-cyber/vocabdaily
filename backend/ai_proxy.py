@@ -23,7 +23,97 @@ DEFAULT_OPENROUTER_MODEL = "openrouter/free"
 DEFAULT_ADMIN_AI_BASE_URL = "https://api.deepseek.com/v1/chat/completions"
 DEFAULT_ADMIN_AI_MODEL = "deepseek-chat"
 DEFAULT_PROVIDER_TIMEOUT_SEC = 15.0
+DEFAULT_TOTAL_BUDGET_SEC = 25.0
+DEFAULT_CIRCUIT_FAIL_THRESHOLD = 2
+DEFAULT_CIRCUIT_COOLDOWN_SEC = 180.0
+DEFAULT_ADMIN_RPM_LIMIT = 10
 UTC_PLUS_7 = datetime.timezone(datetime.timedelta(hours=7))
+
+
+class ProviderCircuitBreaker:
+    """Thread-safe circuit breaker per (provider, model) to skip failing/rate-limited models in 0ms."""
+
+    def __init__(
+        self,
+        fail_threshold: int = DEFAULT_CIRCUIT_FAIL_THRESHOLD,
+        cooldown_seconds: float = DEFAULT_CIRCUIT_COOLDOWN_SEC,
+    ):
+        self._lock = threading.Lock()
+        self._fail_threshold = max(1, int(fail_threshold))
+        self._cooldown_seconds = max(1.0, float(cooldown_seconds))
+        self._failures: dict[tuple[str, str], int] = {}
+        self._open_until: dict[tuple[str, str], float] = {}
+
+    def is_open(self, provider: str, model: str, now: Optional[float] = None) -> bool:
+        t = time.monotonic() if now is None else now
+        k = (provider, model)
+        with self._lock:
+            until = self._open_until.get(k, 0.0)
+            if until > t:
+                return True
+            if until > 0.0:
+                self._open_until.pop(k, None)
+                self._failures.pop(k, None)
+            return False
+
+    def record_success(self, provider: str, model: str) -> None:
+        k = (provider, model)
+        with self._lock:
+            self._failures.pop(k, None)
+            self._open_until.pop(k, None)
+
+    def record_failure(
+        self,
+        provider: str,
+        model: str,
+        *,
+        immediate_trip: bool = False,
+        now: Optional[float] = None,
+    ) -> bool:
+        t = time.monotonic() if now is None else now
+        k = (provider, model)
+        with self._lock:
+            fails = self._failures.get(k, 0) + 1
+            self._failures[k] = fails
+            if immediate_trip or fails >= self._fail_threshold:
+                self._open_until[k] = t + self._cooldown_seconds
+                return True
+            return False
+
+    def reset(self) -> None:
+        with self._lock:
+            self._failures.clear()
+            self._open_until.clear()
+
+
+class SlidingWindowRateLimiter:
+    """Per-actor burst rate limiter (e.g. 10 RPM for paid Admin AI tier)."""
+
+    def __init__(self, max_requests: int = DEFAULT_ADMIN_RPM_LIMIT, window_seconds: float = 60.0):
+        self._lock = threading.Lock()
+        self._max_requests = max(1, int(max_requests))
+        self._window_seconds = max(1.0, float(window_seconds))
+        self._hits: dict[str, list[float]] = {}
+
+    def allow(self, actor_key: str, now: Optional[float] = None) -> bool:
+        t = time.monotonic() if now is None else now
+        cutoff = t - self._window_seconds
+        with self._lock:
+            recent = [ts for ts in self._hits.get(actor_key, []) if ts > cutoff]
+            if len(recent) >= self._max_requests:
+                self._hits[actor_key] = recent
+                return False
+            recent.append(t)
+            self._hits[actor_key] = recent
+            return True
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+_DEFAULT_CIRCUIT_BREAKER = ProviderCircuitBreaker()
+_ADMIN_BURST_LIMITER = SlidingWindowRateLimiter()
 
 _MODEL_NAME_RE = re.compile(r"^[a-zA-Z0-9._-]{3,64}$")
 _DEPRECATED_PREFIXES = ("gemini-2.5", "gemini-2.0", "gemini-1.5", "gemini-4-argon")
@@ -444,6 +534,9 @@ def execute_free_pool_ai(
     payload: Any,
     day_key: Optional[str] = None,
     transport: Optional[Callable[[str, dict[str, str], bytes], tuple[int, dict]]] = None,
+    circuit_breaker: Optional[ProviderCircuitBreaker] = None,
+    admin_rpm_limiter: Optional[SlidingWindowRateLimiter] = None,
+    total_budget_seconds: float = DEFAULT_TOTAL_BUDGET_SEC,
 ) -> dict:
     """Execute AI request across 3-tier Free Pool (Gemini -> Groq -> Cloudflare Workers AI -> OpenRouter)."""
     user_prompt, system_prompt, response_schema = validate_ai_payload(payload)
@@ -467,23 +560,28 @@ def execute_free_pool_ai(
     attempts: list[tuple[str, str, Callable[[], dict]]] = []
 
     # Tier 0 (Admin-only dedicated AI key — never exposed or used for non-admin accounts)
+    cb = circuit_breaker if circuit_breaker is not None else (_DEFAULT_CIRCUIT_BREAKER if transport is None else ProviderCircuitBreaker())
+    rpm = admin_rpm_limiter if admin_rpm_limiter is not None else (_ADMIN_BURST_LIMITER if transport is None else SlidingWindowRateLimiter())
     if pool_config.use_admin_priority and pool_config.admin_ai_api_key.strip():
-        a_key = pool_config.admin_ai_api_key.strip()
-        a_url = (pool_config.admin_ai_base_url or DEFAULT_ADMIN_AI_BASE_URL).strip()
-        a_model = (pool_config.admin_ai_model or DEFAULT_ADMIN_AI_MODEL).strip()
-        attempts.append((
-            "admin_ai",
-            a_model,
-            lambda _u=a_url, _k=a_key, _m=a_model: _call_openai_compat_provider(
-                url=_u,
-                api_key=_k,
-                model=_m,
-                user_prompt=user_prompt,
-                system_prompt=system_prompt,
-                response_schema=response_schema,
-                transport=transport,
-            ),
-        ))
+        if rpm.allow(actor_key):
+            a_key = pool_config.admin_ai_api_key.strip()
+            a_url = (pool_config.admin_ai_base_url or DEFAULT_ADMIN_AI_BASE_URL).strip()
+            a_model = (pool_config.admin_ai_model or DEFAULT_ADMIN_AI_MODEL).strip()
+            attempts.append((
+                "admin_ai",
+                a_model,
+                lambda _u=a_url, _k=a_key, _m=a_model: _call_openai_compat_provider(
+                    url=_u,
+                    api_key=_k,
+                    model=_m,
+                    user_prompt=user_prompt,
+                    system_prompt=system_prompt,
+                    response_schema=response_schema,
+                    transport=transport,
+                ),
+            ))
+        else:
+            logger.warning("Admin AI burst limit reached actor=%s; falling back to free pool", actor_key)
 
     # Tier 1: Gemini Free Tier
     if pool_config.gemini_api_key.strip():
@@ -565,10 +663,19 @@ def execute_free_pool_ai(
             ),
         ))
 
+    req_started = time.monotonic()
+    budget_sec = max(1.0, float(total_budget_seconds))
     for provider_name, model_name, fn in attempts:
+        if (time.monotonic() - req_started) >= budget_sec:
+            logger.warning("AI proxy total wall-clock budget exceeded (%.1fs)", budget_sec)
+            break
+        if cb.is_open(provider_name, model_name):
+            logger.info("AI proxy circuit-open skip provider=%s model=%s", provider_name, model_name)
+            continue
         t0 = time.monotonic()
         try:
             result = fn()
+            cb.record_success(provider_name, model_name)
             elapsed_ms = int((time.monotonic() - t0) * 1000)
             logger.info("AI proxy ok provider=%s model=%s elapsed_ms=%d", provider_name, model_name, elapsed_ms)
             return {
@@ -581,22 +688,27 @@ def execute_free_pool_ai(
             }
         except ProxyError as exc:
             elapsed_ms = int((time.monotonic() - t0) * 1000)
+            is_rate_limit = exc.status_code == 429 or "429" in str(exc) or "rate limit" in str(exc).lower()
+            tripped = cb.record_failure(provider_name, model_name, immediate_trip=is_rate_limit)
             logger.warning(
-                "AI proxy failover provider=%s model=%s elapsed_ms=%d reason=%s",
+                "AI proxy failover provider=%s model=%s elapsed_ms=%d reason=%s circuit_tripped=%s",
                 provider_name,
                 model_name,
                 elapsed_ms,
                 exc.code,
+                tripped,
             )
             continue
         except Exception as exc:
             elapsed_ms = int((time.monotonic() - t0) * 1000)
+            tripped = cb.record_failure(provider_name, model_name)
             logger.warning(
-                "AI proxy failover provider=%s model=%s elapsed_ms=%d reason=%s",
+                "AI proxy failover provider=%s model=%s elapsed_ms=%d reason=%s circuit_tripped=%s",
                 provider_name,
                 model_name,
                 elapsed_ms,
                 type(exc).__name__,
+                tripped,
             )
             continue
 
