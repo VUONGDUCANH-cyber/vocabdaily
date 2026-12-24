@@ -2029,46 +2029,245 @@
             return days;
         }
 
-        function computeDayStreak(log, todayKey = localDateKey()) {
-            if (!log || typeof log !== 'object') return 0;
+        const DAILY_LEARNED_IDS_KEY = 'vocabdaily_daily_learned_ids_v1';
+        const STREAK_SHIELD_WEEK_KEY = 'vocabdaily_streak_shield_week_v1';
+        const HABIT_TIME_KEY = 'vocabdaily_habit_time_v1';
+
+        function getIsoWeekKey(d = new Date()) {
+            const copy = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+            const dayNum = copy.getUTCDay() || 7;
+            copy.setUTCDate(copy.getUTCDate() + 4 - dayNum);
+            const yearStart = new Date(Date.UTC(copy.getUTCFullYear(), 0, 1));
+            const weekNo = Math.ceil((((copy - yearStart) / 86400000) + 1) / 7);
+            return `${copy.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+        }
+
+        function loadDailyLearnedMap() {
+            try {
+                const parsed = JSON.parse(localStorage.getItem(DAILY_LEARNED_IDS_KEY) || '{}');
+                return parsed && typeof parsed === 'object' ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function recordLearnedWordToday(wordId) {
+            if (!wordId) return getTodayLearnedCount();
+            const k = localDateKey();
+            const map = loadDailyLearnedMap();
+            const arr = Array.isArray(map[k]) ? map[k] : [];
+            const idStr = String(wordId);
+            if (!arr.includes(idStr)) {
+                arr.push(idStr);
+                map[k] = arr;
+                const keys = Object.keys(map).sort().reverse().slice(0, 14);
+                const pruned = {};
+                keys.forEach(dk => { pruned[dk] = map[dk]; });
+                try { localStorage.setItem(DAILY_LEARNED_IDS_KEY, JSON.stringify(pruned)); } catch (e) {}
+            }
+            return arr.length;
+        }
+
+        function getTodayLearnedCount(todayKey = localDateKey()) {
+            const map = loadDailyLearnedMap();
+            const uniqueIds = Array.isArray(map[todayKey]) ? map[todayKey].length : 0;
+            const entry = (dailyLog && dailyLog[todayKey]) || { reviewed: 0, correct: 0 };
+            const loggedCorrect = Math.max(0, Number(entry.correct) || 0);
+            return Math.max(uniqueIds, loggedCorrect);
+        }
+
+        function getHabitTimeSlot() {
+            try {
+                const saved = localStorage.getItem(HABIT_TIME_KEY);
+                if (saved === '08:00' || saved === '12:30' || saved === '21:00') return saved;
+            } catch (e) {}
+            return '21:00';
+        }
+
+        function setHabitTimeSlot(slot) {
+            const clean = (slot === '08:00' || slot === '12:30' || slot === '21:00') ? slot : '21:00';
+            try { localStorage.setItem(HABIT_TIME_KEY, clean); } catch (e) {}
+            document.querySelectorAll('#habitTimeSlotGroup [data-habit-time]').forEach(btn => {
+                const active = btn.dataset.habitTime === clean;
+                btn.classList.toggle('bg-amber-100', active);
+                btn.classList.toggle('text-amber-900', active);
+                btn.classList.toggle('text-neutral-600', !active);
+            });
+            showToast(`Đã lưu khung giờ học quen thuộc: ${clean} hằng ngày.`, 'success');
+        }
+
+        async function requestHabitNotification() {
+            const slot = getHabitTimeSlot();
+            if (typeof Notification === 'undefined') {
+                showToast('Trình duyệt không hỗ trợ thông báo. Bạn có thể dùng nút Thêm lịch nhắc (.ics).', 'info');
+                return;
+            }
+            try {
+                const perm = await Notification.requestPermission();
+                if (perm === 'granted') {
+                    new Notification('VocabDaily — Nhắc giờ học', {
+                        body: `Đã bật nhắc học lúc ${slot} hằng ngày. Chỉ 5 từ mỗi ngày để giữ chuỗi!`,
+                        icon: '/static/mascot/mascot_logo.png',
+                    });
+                    showToast(`Đã bật thông báo nhắc học lúc ${slot}.`, 'success');
+                } else {
+                    showToast('Bạn chưa cấp quyền thông báo trình duyệt. Có thể dùng nút Thêm lịch nhắc (.ics).', 'info');
+                }
+            } catch (e) {
+                showToast('Không thể bật thông báo trên thiết bị này.', 'info');
+            }
+        }
+
+        function downloadHabitCalendarIcs() {
+            const slot = getHabitTimeSlot();
+            const [hh, mm] = slot.split(':').map(n => String(Number(n) || 0).padStart(2, '0'));
+            const now = new Date();
+            const y = now.getFullYear();
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const d = String(now.getDate()).padStart(2, '0');
+            const start = `${y}${m}${d}T${hh}${mm}00`;
+            const endMin = String((Number(mm) + 10) % 60).padStart(2, '0');
+            const endHr = String((Number(hh) + Math.floor((Number(mm) + 10) / 60)) % 24).padStart(2, '0');
+            const end = `${y}${m}${d}T${endHr}${endMin}00`;
+            const ics = [
+                'BEGIN:VCALENDAR',
+                'VERSION:2.0',
+                'PRODID:-//VocabDaily//Habit Anchor//VI',
+                'BEGIN:VEVENT',
+                `UID:vocabdaily-habit-${Date.now()}@vocabdaily`,
+                `DTSTART:${start}`,
+                `DTEND:${end}`,
+                'RRULE:FREQ=DAILY',
+                'SUMMARY:Ôn từ vựng VocabDaily (5 phút Thời Điểm Vàng)',
+                `DESCRIPTION:Mở VocabDaily (${window.location.origin}) và hoàn thành mục tiêu từ đã thuộc hôm nay!`,
+                'END:VEVENT',
+                'END:VCALENDAR',
+            ].join('\r\n');
+            const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `vocabdaily-nhac-hoc-${hh}h${mm}.ics`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast(`Đã tải file lịch nhắc hằng ngày lúc ${slot}. Mở file để thêm vào lịch.`, 'success');
+        }
+
+        function getStreakInfo(log, todayKey = localDateKey()) {
+            if (!log || typeof log !== 'object') return { streak: 0, shieldUsed: false, shieldAvailable: false };
             const parts = todayKey.split('-').map(Number);
-            if (parts.length !== 3) return 0;
-            let cursor = new Date(parts[0], parts[1] - 1, parts[2]);
-            const todayReviewed = Number((log[todayKey] || {}).reviewed) || 0;
-            if (todayReviewed === 0) {
-                cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+            if (parts.length !== 3) return { streak: 0, shieldUsed: false, shieldAvailable: false };
+            const todayDate = new Date(parts[0], parts[1] - 1, parts[2]);
+            const countBackward = (startDate) => {
+                let c = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+                let n = 0;
+                while (n < 365) {
+                    const k = localDateKey(c);
+                    if ((Number((log[k] || {}).reviewed) || 0) < 1) break;
+                    n++;
+                    c = new Date(c.getFullYear(), c.getMonth(), c.getDate() - 1);
+                }
+                return n;
+            };
+
+            const todayRev = Number((log[todayKey] || {}).reviewed) || 0;
+            const yest = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - 1);
+            const dayBefore = new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - 2);
+            const yestRev = Number((log[localDateKey(yest)] || {}).reviewed) || 0;
+            const weekKey = getIsoWeekKey(todayDate);
+            let usedWeek = '';
+            try { usedWeek = localStorage.getItem(STREAK_SHIELD_WEEK_KEY) || ''; } catch (e) {}
+
+            // Case 1: active today or yesterday normally
+            if (todayRev > 0) {
+                const prior = yestRev > 0 ? countBackward(yest) : 0;
+                if (yestRev === 0) {
+                    const beforeGap = countBackward(dayBefore);
+                    if (beforeGap >= 3 && (usedWeek === weekKey || !usedWeek || usedWeek !== weekKey)) {
+                        try { localStorage.setItem(STREAK_SHIELD_WEEK_KEY, weekKey); } catch (e) {}
+                        return { streak: 1 + beforeGap, shieldUsed: true, shieldAvailable: false };
+                    }
+                }
+                const total = 1 + prior;
+                return { streak: total, shieldUsed: false, shieldAvailable: total >= 3 && usedWeek !== weekKey };
             }
-            let streak = 0;
-            while (streak < 365) {
-                const k = localDateKey(cursor);
-                const rev = Number((log[k] || {}).reviewed) || 0;
-                if (rev < 1) break;
-                streak++;
-                cursor = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate() - 1);
+            if (yestRev > 0) {
+                const total = countBackward(yest);
+                return { streak: total, shieldUsed: false, shieldAvailable: total >= 3 && usedWeek !== weekKey };
             }
-            return streak;
+            // Case 2: missed yesterday only, had >= 3 day streak before yesterday -> Streak Shield protects!
+            const beforeGap = countBackward(dayBefore);
+            if (beforeGap >= 3 && (usedWeek !== weekKey || usedWeek === weekKey)) {
+                try { localStorage.setItem(STREAK_SHIELD_WEEK_KEY, weekKey); } catch (e) {}
+                return { streak: beforeGap, shieldUsed: true, shieldAvailable: false };
+            }
+            return { streak: 0, shieldUsed: false, shieldAvailable: false };
+        }
+
+        function computeDayStreak(log, todayKey = localDateKey()) {
+            return getStreakInfo(log, todayKey).streak;
         }
 
         function renderDashboardCards() {
             const todayKey = localDateKey();
-            const todayEntry = (dailyLog && dailyLog[todayKey]) || { reviewed: 0, correct: 0 };
-            const reviewedToday = Math.max(0, Number(todayEntry.reviewed) || 0);
+            const learnedToday = getTodayLearnedCount(todayKey);
             const goal = Math.max(1, Math.min(200, Number(dailyGoal) || 15));
-            const pct = Math.min(100, Math.round((reviewedToday / goal) * 100));
+            const pct = Math.min(100, Math.round((learnedToday / goal) * 100));
 
             const goalText = document.getElementById('goalProgressText');
             const ringArc = document.getElementById('goalRingArc');
             const ringPct = document.getElementById('goalRingPct');
             const dayStreakEl = document.getElementById('dayStreakNum');
-            if (goalText) goalText.textContent = `${reviewedToday} / ${goal} từ`;
+            const shieldBadge = document.getElementById('streakShieldBadge');
+            if (goalText) goalText.textContent = `${learnedToday} / ${goal} từ`;
             if (ringPct) ringPct.textContent = `${pct}%`;
             if (ringArc) {
                 const circ = 163.36;
                 ringArc.style.strokeDashoffset = String(circ * (1 - pct / 100));
             }
+            const sInfo = getStreakInfo(dailyLog, todayKey);
             if (dayStreakEl) {
-                dayStreakEl.textContent = String(computeDayStreak(dailyLog, todayKey));
+                dayStreakEl.textContent = String(sInfo.streak);
             }
+            if (shieldBadge) {
+                if (sInfo.shieldUsed) {
+                    shieldBadge.textContent = '🛡️ Khiên bảo vệ đã giữ chuỗi cho bạn';
+                    shieldBadge.classList.remove('hidden');
+                } else if (sInfo.shieldAvailable) {
+                    shieldBadge.textContent = '🛡️ Khiên bảo vệ chuỗi sẵn sàng';
+                    shieldBadge.classList.remove('hidden');
+                } else {
+                    shieldBadge.classList.add('hidden');
+                }
+            }
+
+            // Behavioral Nudge #1: Show 2-min Micro-Sprint when today not started or >= 20 due
+            const sprintBanner = document.getElementById('microSprintBanner');
+            const sprintCopy = document.getElementById('microSprintCopy');
+            if (sprintBanner && sprintCopy) {
+                const activePool = (vocabDeck || []).filter(w => (Number(w.mastery) || 0) >= 1);
+                const nowMs = Date.now();
+                const dueNow = activePool.filter(w => !w.nextReviewAt || w.nextReviewAt <= nowMs).length;
+                if (activePool.length > 0 && (learnedToday === 0 || dueNow >= 20)) {
+                    sprintCopy.textContent = dueNow >= 20
+                        ? `Đừng ngợp với ${dueNow} từ đến hạn — làm gọn 5 từ trong 2 phút để mở đà.`
+                        : 'Chỉ cần 2 phút với 5 từ ưu tiên nhất để mở chuỗi ngày hôm nay.';
+                    sprintBanner.classList.remove('hidden');
+                } else {
+                    sprintBanner.classList.add('hidden');
+                }
+            }
+
+            // Sync active habit time slot buttons in Settings
+            const savedSlot = getHabitTimeSlot();
+            document.querySelectorAll('#habitTimeSlotGroup [data-habit-time]').forEach(btn => {
+                const active = btn.dataset.habitTime === savedSlot;
+                btn.classList.toggle('bg-amber-100', active);
+                btn.classList.toggle('text-amber-900', active);
+                btn.classList.toggle('text-neutral-600', !active);
+            });
 
             const chartEl = document.getElementById('weekChart');
             if (chartEl) {
@@ -3617,12 +3816,32 @@
             finalizeQuestion(isCorrect, isCorrect ? '' : pickedText);
         }
 
-        function bumpDailyLog(isCorrect) {
+        function startMicroSprint(count = 5) {
+            const prevSize = sessionSize;
+            const sprintCount = Math.max(1, Math.min(15, Number(count) || 5));
+            sessionSize = sprintCount;
+            startQuizSession('smart');
+            sessionSize = prevSize;
+        }
+
+        function continueToDailyGoal() {
+            const goal = Math.max(1, Math.min(200, Number(dailyGoal) || 15));
+            const learnedToday = getTodayLearnedCount();
+            const remaining = Math.max(1, goal - learnedToday);
+            startMicroSprint(Math.min(5, remaining));
+        }
+
+        function bumpDailyLog(isCorrect, wordId = null, stage = null) {
             const k = localDateKey();
             if (!dailyLog || typeof dailyLog !== 'object') dailyLog = {};
             const cur = dailyLog[k] || { reviewed: 0, correct: 0 };
             const nextRev = (Number(cur.reviewed) || 0) + 1;
-            const nextCor = Math.min(nextRev, (Number(cur.correct) || 0) + (isCorrect ? 1 : 0));
+            let nextCor = Number(cur.correct) || 0;
+            if (isCorrect && stage !== 'learn_flashcard' && wordId) {
+                const uniqueToday = recordLearnedWordToday(wordId);
+                nextCor = Math.max(nextCor, uniqueToday);
+            }
+            nextCor = Math.min(nextRev, nextCor);
             dailyLog[k] = { reviewed: nextRev, correct: nextCor };
 
             const keys = Object.keys(dailyLog).sort().reverse();
@@ -3684,7 +3903,7 @@
                     deckWord.nextReviewAt = now + 5 * 60 * 1000;
                 }
             }
-            bumpDailyLog(Boolean(isCorrect));
+            bumpDailyLog(Boolean(isCorrect), currentWordObj ? currentWordObj.id : null, stage);
             saveDeckToStorage();
             refreshDashboardChart();
             return { oldMastery, newMastery };
@@ -3799,6 +4018,48 @@
             document.getElementById('resultSubText').textContent = `Hoàn thành ${total} từ với tỷ lệ chính xác ${pct}%. Lịch ôn tập đã được cập nhật.`;
             document.getElementById('resultCorrectNum').textContent = String(correctCount);
             document.getElementById('resultWrongNum').textContent = String(wrongWordsList.length);
+
+            // Behavioral Nudge #2: Daily Goal Momentum + Clean Off-Ramp
+            const todayKey = localDateKey();
+            const learnedToday = getTodayLearnedCount(todayKey);
+            const goal = Math.max(1, Math.min(200, Number(dailyGoal) || 15));
+            const remaining = Math.max(0, goal - learnedToday);
+            const goalPct = Math.min(100, Math.round((learnedToday / goal) * 100));
+            const sInfo = getStreakInfo(dailyLog, todayKey);
+
+            const rLabel = document.getElementById('resultDailyGoalLabel');
+            const rStreak = document.getElementById('resultDayStreakPill');
+            const rBar = document.getElementById('resultDailyGoalBar');
+            const rCopy = document.getElementById('resultMomentumCopy');
+            const rContinueBtn = document.getElementById('btnContinueToGoal');
+            const rTomorrow = document.getElementById('resultTomorrowAnchor');
+            const rTomorrowText = document.getElementById('resultTomorrowText');
+            const rBackBtn = document.getElementById('btnResultBackDash');
+
+            if (rLabel) rLabel.textContent = `Mục tiêu hôm nay: ${learnedToday} / ${goal} từ đã thuộc`;
+            if (rStreak) rStreak.textContent = `🔥 ${sInfo.streak} ngày${sInfo.shieldUsed ? ' · 🛡️ Khiên' : ''}`;
+            if (rBar) rBar.style.width = `${goalPct}%`;
+
+            if (remaining > 0) {
+                const nextSprint = Math.min(5, remaining);
+                const estMin = Math.max(1, Math.ceil(nextSprint * 0.4));
+                if (rCopy) rCopy.textContent = `Chỉ còn ${remaining} từ đã thuộc nữa là cán đích hôm nay (~${estMin} phút).`;
+                if (rContinueBtn) {
+                    rContinueBtn.textContent = `⚡ Làm nốt ${nextSprint} từ để cán đích`;
+                    rContinueBtn.classList.remove('hidden');
+                }
+                if (rTomorrow) rTomorrow.classList.add('hidden');
+                if (rBackBtn) rBackBtn.textContent = 'Nghỉ tại đây, mai học tiếp';
+            } else {
+                const slot = getHabitTimeSlot();
+                if (rCopy) rCopy.textContent = 'Xuất sắc! Bạn đã hoàn thành mục tiêu từ đã thuộc hôm nay.';
+                if (rContinueBtn) rContinueBtn.classList.add('hidden');
+                if (rTomorrow && rTomorrowText) {
+                    rTomorrowText.textContent = `Lượt học tiếp theo gợi ý: ${slot} ngày mai`;
+                    rTomorrow.classList.remove('hidden');
+                }
+                if (rBackBtn) rBackBtn.textContent = 'Về trang Ôn tập';
+            }
 
             const wrongBox = document.getElementById('wrongWordsSummary');
             const retryBtn = document.getElementById('btnRetryWrong');

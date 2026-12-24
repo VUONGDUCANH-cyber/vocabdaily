@@ -292,6 +292,17 @@
                     <div class="bento-card p-5 sm:p-6 flex flex-col justify-between gap-5">
                         <!-- Smart SRS Recommendation -->
                         <div id="smartRecommendBox" class="bento-recommend-box rounded-2xl p-5 text-center space-y-3">
+                            <!-- Behavioral Nudge #1: 2-Minute Micro-Sprint (reduces overwhelm) -->
+                            <div id="microSprintBanner" class="hidden rounded-2xl bg-white/95 border border-amber-300 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-left shadow-2xs">
+                                <div class="min-w-0">
+                                    <div class="text-[11px] font-extrabold text-[#ff9600] uppercase tracking-wide">Khởi động nhẹ 2 phút</div>
+                                    <p id="microSprintCopy" class="text-xs font-bold text-neutral-700 leading-snug">Làm gọn 5 từ ưu tiên nhất để mở đà học hôm nay.</p>
+                                </div>
+                                <button type="button" id="btnMicroSprint" onclick="startMicroSprint(5)" class="shrink-0 px-4 py-2 rounded-full bg-[#ff9600] hover:bg-[#e58500] text-white text-xs font-extrabold shadow-xs transition-colors">
+                                    ⚡ Học nhanh 5 từ
+                                </button>
+                            </div>
+
                             <div class="flex flex-wrap items-center justify-center gap-2">
                                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ff9600] text-white text-[11px] font-extrabold uppercase tracking-wide">
                                     <svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg> Thời Điểm Vàng
@@ -600,17 +611,43 @@
                         </div>
                     </div>
 
+                    <!-- Behavioral Nudge #2: Daily Goal Progress + Momentum / Clean Off-Ramp -->
+                    <div id="resultDailyGoalCard" class="w-full rounded-3xl bg-amber-50/70 border-2 border-amber-200 p-4 mb-5 text-left space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span id="resultDailyGoalLabel" class="text-xs sm:text-sm font-extrabold text-neutral-800">Mục tiêu hôm nay: 0 / 15 từ đã thuộc</span>
+                            <span id="resultDayStreakPill" class="px-2.5 py-0.5 rounded-full bg-white border border-amber-200 text-xs font-extrabold text-amber-700">🔥 0 ngày</span>
+                        </div>
+                        <div class="w-full h-2.5 rounded-full bg-amber-200/60 overflow-hidden">
+                            <div id="resultDailyGoalBar" class="h-full rounded-full bg-gradient-to-r from-[#ff9600] to-[#ffcb08] transition-all duration-500" style="width: 0%;"></div>
+                        </div>
+                        <p id="resultMomentumCopy" class="text-xs font-bold text-neutral-600"></p>
+                        <div id="resultTomorrowAnchor" class="hidden pt-2 border-t border-amber-200/80 flex flex-wrap items-center justify-between gap-2">
+                            <span id="resultTomorrowText" class="text-xs font-bold text-emerald-800"></span>
+                            <div class="flex items-center gap-1.5">
+                                <button type="button" onclick="requestHabitNotification()" class="px-3 py-1.5 rounded-full bg-white border border-amber-300 hover:border-[#ff9600] text-[11px] font-extrabold text-neutral-800">
+                                    Bật nhắc giờ học
+                                </button>
+                                <button type="button" onclick="downloadHabitCalendarIcs()" class="px-3 py-1.5 rounded-full bg-white border border-neutral-200 hover:border-[#ff9600] text-[11px] font-bold text-neutral-700">
+                                    Thêm vào lịch
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
                     <div id="wrongWordsSummary" class="hidden w-full text-left bg-rose-50/70 border-2 border-rose-200 rounded-3xl p-4 mb-6">
                         <div class="text-xs font-extrabold text-rose-700 uppercase mb-2">Các từ vừa làm sai (sẽ quay lại sau 5 phút):</div>
                         <div id="wrongWordsChips" class="flex flex-wrap gap-2"></div>
                     </div>
 
                     <div class="flex flex-wrap items-center justify-center gap-3">
+                        <button type="button" id="btnContinueToGoal" onclick="continueToDailyGoal()" class="hidden btn-primary px-6 py-3 rounded-full text-sm font-extrabold">
+                            ⚡ Học nốt để đạt mục tiêu
+                        </button>
                         <button type="button" id="btnRetryWrong" onclick="retryWrongWords()" class="hidden mochi-btn-yellow px-6 py-3 rounded-full text-sm font-extrabold">
                             <svg class="ic" aria-hidden="true"><use href="#i-repeat"/></svg> Ôn lại các từ sai
                         </button>
-                        <button type="button" onclick="backToDashboard()" class="mochi-btn-green px-8 py-3 rounded-full text-sm font-extrabold">
-                            Về trang Ôn tập
+                        <button type="button" id="btnResultBackDash" onclick="backToDashboard()" class="mochi-btn-white px-7 py-3 rounded-full text-sm font-extrabold">
+                            Nghỉ tại đây, mai học tiếp
                         </button>
                     </div>
                 </div>
@@ -934,7 +971,7 @@
             <!-- Daily Goal Ring Card -->
             <div class="bento-card p-4 flex items-center justify-between gap-2">
                 <div class="space-y-1 min-w-0">
-                    <div class="text-[11px] font-bold text-neutral-500">Mục tiêu hôm nay</div>
+                    <div class="text-[11px] font-bold text-neutral-500">Mục tiêu từ đã thuộc</div>
                     <div id="goalProgressText" class="text-lg font-extrabold text-primary-token truncate">0 / 15 từ</div>
                     <div class="flex items-center gap-1.5 pt-0.5 flex-wrap">
                         <button type="button" onclick="openGoalModal()" class="text-[11px] font-extrabold text-primary-token hover:underline">
@@ -946,6 +983,7 @@
                             <span id="dayStreakNum">0</span> ngày
                         </span>
                     </div>
+                    <div id="streakShieldBadge" class="hidden text-[10px] font-extrabold text-emerald-700">🛡️ Khiên bảo vệ chuỗi sẵn sàng</div>
                 </div>
                 <div id="goalRing" class="relative w-14 h-14 shrink-0 flex items-center justify-center" aria-label="Tiến độ mục tiêu hằng ngày">
                     <svg class="w-14 h-14 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
@@ -1317,6 +1355,34 @@
                             <div class="flex items-center gap-2 w-36 sm:w-44">
                                 <input id="settingSfxVolume" type="range" min="0" max="100" value="80" oninput="setSfxVolume(this.value)" aria-label="Âm lượng hiệu ứng âm thanh" class="w-full accent-[#2563eb] cursor-pointer">
                                 <span id="settingSfxVolumeVal" class="text-[11px] font-extrabold text-neutral-500 w-8 text-right">80%</span>
+                            </div>
+                        </div>
+
+                        <!-- Row 2B: Habit Time Anchor & Daily Reminder -->
+                        <div id="habitReminderRow" class="account-setting-row px-4 py-3 rounded-2xl space-y-2.5">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-3">
+                                    <span class="w-9 h-9 rounded-xl bg-amber-100 text-[#ff9600] flex items-center justify-center shrink-0">
+                                        <svg class="ic ic-lg" aria-hidden="true"><use href="#i-clock"/></svg>
+                                    </span>
+                                    <div>
+                                        <div class="text-sm font-bold text-neutral-800">Khung giờ học quen thuộc</div>
+                                        <div class="text-[11px] font-semibold text-neutral-500">Chọn giờ rảnh để giữ thói quen học mỗi ngày</div>
+                                    </div>
+                                </div>
+                                <div id="habitTimeSlotGroup" class="inline-flex items-center gap-1 bg-white border border-neutral-200 p-1 rounded-xl">
+                                    <button type="button" data-habit-time="08:00" onclick="setHabitTimeSlot('08:00')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-neutral-600">Sáng 8h</button>
+                                    <button type="button" data-habit-time="12:30" onclick="setHabitTimeSlot('12:30')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold text-neutral-600">Trưa 12h30</button>
+                                    <button type="button" data-habit-time="21:00" onclick="setHabitTimeSlot('21:00')" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-amber-100 text-amber-900">Tối 21h</button>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-end gap-2">
+                                <button type="button" onclick="requestHabitNotification()" class="px-3 py-1.5 rounded-xl bg-white border border-neutral-200 hover:border-[#ff9600] text-[11px] font-extrabold text-neutral-700">
+                                    Bật thông báo trình duyệt
+                                </button>
+                                <button type="button" onclick="downloadHabitCalendarIcs()" class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 hover:border-[#ff9600] text-[11px] font-extrabold text-amber-900">
+                                    Thêm lịch nhắc hằng ngày (.ics)
+                                </button>
                             </div>
                         </div>
 
