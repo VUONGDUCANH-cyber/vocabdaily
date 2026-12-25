@@ -5861,6 +5861,15 @@
         // =========================================================================
         // 13. KHỞI CHẠY ỨNG DỤNG
         // =========================================================================
+        window.toggleLeftStatsDrawer = function (forceOpen) {
+            const drawer = document.getElementById('leftStatsDrawer');
+            const btn = document.getElementById('btnToggleLeftStats');
+            if (!drawer) return;
+            const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : drawer.classList.contains('hidden');
+            drawer.classList.toggle('hidden', !shouldOpen);
+            if (btn) btn.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+        };
+
         window.enrollCourseWords = function (items, topicTag) {
             if (!Array.isArray(items) || !items.length) return 0;
             const existing = new Set(vocabDeck.map(w => String(w.word || '').toLowerCase()));
