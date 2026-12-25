@@ -5070,6 +5070,15 @@
             );
         }
 
+        function getShortWritingMeaning(meaning) {
+            let text = String(meaning || '').trim();
+            if (!text) return '';
+            text = text.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim();
+            if (text.includes(';')) text = text.split(';')[0].trim();
+            if (text.length > 38) text = text.slice(0, 36).trimEnd() + '…';
+            return text;
+        }
+
         function renderWritingTargetChips() {
             const chipsEl = document.getElementById('writingTargetChips');
             const countEl = document.getElementById('writingSelectedCount');
@@ -5079,12 +5088,18 @@
                 chipsEl.innerHTML = `<span class="text-xs font-semibold text-neutral-500">Chưa chọn từ nào — bấm "Chọn từ" hoặc "Đổi nhóm từ".</span>`;
                 return;
             }
-            chipsEl.innerHTML = writingSelectedWords.map((w, idx) => `
-                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-amber-300 text-xs font-extrabold text-neutral-800">
-                    <span>${escapeHtml(w.word)} <span class="font-bold text-amber-700">(${escapeHtml(w.meaning)})</span></span>
-                    <button type="button" data-remove-writing-idx="${idx}" aria-label="Bỏ từ ${escapeHtml(w.word)}" class="text-neutral-400 hover:text-rose-600 font-black leading-none px-0.5">×</button>
-                </span>
-            `).join('');
+            chipsEl.innerHTML = writingSelectedWords.map((w, idx) => {
+                const shortMeaning = getShortWritingMeaning(w.meaning);
+                return `
+                    <span title="${escapeHtml(w.meaning || '')}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white border border-amber-300 text-neutral-800">
+                        <span class="flex flex-col leading-tight text-left">
+                            <span class="text-xs font-extrabold text-neutral-900">${escapeHtml(w.word)}</span>
+                            <span class="text-[10px] font-semibold text-amber-700 truncate max-w-[150px]">${escapeHtml(shortMeaning)}</span>
+                        </span>
+                        <button type="button" data-remove-writing-idx="${idx}" aria-label="Bỏ từ ${escapeHtml(w.word)}" class="text-neutral-400 hover:text-rose-600 font-black leading-none px-0.5 text-sm">×</button>
+                    </span>
+                `;
+            }).join('');
         }
 
         function renderWritingWordPicker() {
@@ -5105,7 +5120,7 @@
 
             if (headingEl) {
                 const topicTitle = topicVal === 'ALL' ? 'Tất cả chủ đề' : topicVal;
-                headingEl.textContent = `${topicTitle} · ${pool.length} từ (chọn tối đa ${WRITING_MAX_MANUAL_WORDS})`;
+                headingEl.textContent = `${topicTitle} · ${pool.length} từ`;
             }
 
             if (filtered.length === 0) {
@@ -5115,12 +5130,14 @@
 
             listEl.innerHTML = filtered.slice(0, 120).map(w => {
                 const selected = isWritingWordSelected(w);
+                const shortMeaning = getShortWritingMeaning(w.meaning);
                 const cls = selected
                     ? 'bg-[#FACC15] border-[#111111] text-[#111111]'
-                    : 'bg-white border-neutral-300 text-neutral-700 hover:border-[#111111]';
+                    : 'bg-white border-neutral-300 text-neutral-800 hover:border-[#111111]';
                 return `
-                    <button type="button" data-pick-writing-id="${escapeHtml(String(w.id))}" class="px-2.5 py-1.5 rounded-xl border text-xs font-bold transition ${cls}">
-                        ${selected ? '✓ ' : ''}${escapeHtml(w.word)} <span class="opacity-75 font-semibold">· ${escapeHtml(w.meaning)}</span>
+                    <button type="button" title="${escapeHtml(w.meaning || '')}" data-pick-writing-id="${escapeHtml(String(w.id))}" class="flex flex-col items-start text-left px-3 py-1.5 rounded-xl border transition leading-tight ${cls}">
+                        <span class="text-xs font-extrabold">${selected ? '✓ ' : ''}${escapeHtml(w.word)}</span>
+                        <span class="text-[10px] font-semibold opacity-75 truncate max-w-[150px]">${escapeHtml(shortMeaning)}</span>
                     </button>
                 `;
             }).join('');
