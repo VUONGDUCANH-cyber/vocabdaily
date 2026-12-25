@@ -10,23 +10,27 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #f8fafc; color: #0f172a; }
-        .tab-btn { border-bottom: 2.5px solid transparent; color: #64748b; transition: all 150ms ease; }
-        .tab-btn.is-active { border-bottom-color: #ff9600; color: #ff9600; }
+        body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #F4FBF9; color: #0F2926; }
+        .tab-btn { border-bottom: 2.5px solid transparent; color: #52736F; transition: all 150ms ease; }
+        .tab-btn:hover { color: #0F2926; }
+        .tab-btn.is-active { border-bottom-color: #0D9488; color: #0F766E; }
     </style>
 </head>
-<body class="min-h-screen flex flex-col">
-    <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+<body class="min-h-screen flex flex-col selection:bg-teal-200 selection:text-[#0F2926]">
+    <header class="bg-white/95 backdrop-blur border-b border-[#CBE5DF] sticky top-0 z-20">
         <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <a href="/" class="flex items-center gap-2.5">
-                <img src="/static/mascot/mascot_logo.png" alt="VocabDaily" class="w-9 h-9 rounded-xl bg-white p-0.5 object-contain border border-amber-100">
+                <img src="/static/mascot/mascot_logo.png" alt="VocabDaily" class="w-9 h-9 rounded-xl bg-white p-0.5 object-contain border border-[#CBE5DF]">
                 <div class="leading-tight">
-                    <div class="text-base font-extrabold tracking-tight text-slate-900">VOCAB<span class="text-[#ff9600]">DAILY</span> <span class="text-xs font-bold text-slate-400">ADMIN</span></div>
-                    <div class="text-[11px] font-semibold text-slate-400">Trang quản lý khiếu nại &amp; hỗ trợ</div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-base font-extrabold tracking-tight text-[#0F2926]">VOCAB<span class="text-[#0D9488]">DAILY</span></span>
+                        <span class="px-1.5 py-0.5 rounded-md bg-[#CCFBF1] text-[#0F766E] text-[10px] font-extrabold tracking-wide">ADMIN</span>
+                    </div>
+                    <div class="text-[11px] font-semibold text-slate-500">Trang quản lý khiếu nại &amp; hỗ trợ</div>
                 </div>
             </a>
             <div class="flex items-center gap-2">
-                <a href="/" class="px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50">Về ứng dụng</a>
+                <a href="/" class="px-3.5 py-1.5 rounded-xl border border-[#CBE5DF] bg-white text-xs font-bold text-[#0F2926] hover:bg-[#F4FBF9] hover:border-[#0D9488] transition-colors">Về ứng dụng</a>
                 <button type="button" id="adminLogoutBtn" onclick="adminLogout()" class="hidden px-3.5 py-1.5 rounded-xl border border-rose-200 bg-rose-50 text-xs font-bold text-rose-700 hover:bg-rose-100">Đăng xuất</button>
             </div>
         </div>
@@ -34,21 +38,21 @@
 
     <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 py-8 flex-1">
         <!-- Admin Login Gate -->
-        <section id="adminAuthCard" class="max-w-md mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-4">
+        <section id="adminAuthCard" class="max-w-md mx-auto bg-white rounded-3xl border border-[#CBE5DF] shadow-sm p-6 sm:p-8 space-y-4">
             <div class="flex items-center gap-3">
-                <img src="/static/mascot/mascot_logo.png" alt="" class="w-12 h-12 rounded-2xl bg-amber-50 p-1 object-contain border border-amber-100">
+                <img src="/static/mascot/mascot_logo.png" alt="" class="w-12 h-12 rounded-2xl bg-[#CCFBF1] p-1 object-contain border border-[#CBE5DF]">
                 <div>
-                    <h1 class="text-lg font-extrabold text-slate-900">Xác thực quản trị viên</h1>
+                    <h1 class="text-lg font-extrabold text-[#0F2926]">Xác thực quản trị viên</h1>
                     <p class="text-xs font-semibold text-slate-500">Nhập mã truy cập để xem và xử lý khiếu nại từ người dùng.</p>
                 </div>
             </div>
             <div class="space-y-2">
-                <label for="adminKeyInput" class="block text-xs font-bold text-slate-600">Mã quản trị viên (ADMIN_SUPPORT_KEY)</label>
+                <label for="adminKeyInput" class="block text-xs font-bold text-[#0F2926]">Mã quản trị viên (ADMIN_SUPPORT_KEY)</label>
                 <input type="password" id="adminKeyInput" placeholder="Nhập mã quản trị..." onkeydown="if(event.key==='Enter') adminLogin()"
-                    class="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold focus:outline-none focus:border-[#ff9600] focus:bg-white">
+                    class="w-full px-4 py-2.5 rounded-xl border border-[#CBE5DF] bg-[#F4FBF9] text-sm font-semibold text-[#0F2926] focus:outline-none focus:border-[#0D9488] focus:bg-white focus:ring-2 focus:ring-teal-100">
             </div>
             <p id="adminAuthError" class="hidden text-xs font-bold text-rose-600"></p>
-            <button type="button" onclick="adminLogin()" class="w-full py-2.5 px-4 rounded-xl bg-[#ff9600] hover:bg-[#e58500] text-white text-sm font-extrabold transition-colors">
+            <button type="button" onclick="adminLogin()" class="w-full py-2.5 px-4 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-extrabold transition-colors">
                 Truy cập trang khiếu nại
             </button>
         </section>
@@ -57,16 +61,16 @@
         <section id="adminDashboard" class="hidden space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                    <h1 class="text-2xl font-extrabold text-slate-900">Danh sách khiếu nại &amp; yêu cầu hỗ trợ</h1>
+                    <h1 class="text-2xl font-extrabold text-[#0F2926]">Danh sách khiếu nại &amp; yêu cầu hỗ trợ</h1>
                     <p class="text-xs sm:text-sm font-semibold text-slate-500 mt-0.5">Phản hồi tại đây sẽ hiển thị trực tiếp trong Trung tâm hỗ trợ của người dùng.</p>
                 </div>
-                <button type="button" onclick="loadAdminTickets()" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-white border border-slate-200 hover:border-[#ff9600] text-xs font-extrabold text-slate-700">
+                <button type="button" onclick="loadAdminTickets()" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-white border border-[#CBE5DF] hover:border-[#0D9488] hover:text-[#0F766E] text-xs font-extrabold text-[#0F2926] transition-colors">
                     Làm mới danh sách
                 </button>
             </div>
 
             <!-- Status Filter Tabs -->
-            <div class="border-b border-slate-200 flex items-center gap-6 overflow-x-auto">
+            <div class="border-b border-[#CBE5DF] flex items-center gap-6 overflow-x-auto">
                 <button type="button" data-status="all" onclick="setAdminFilter('all')" class="tab-btn is-active pb-3 text-sm font-bold whitespace-nowrap">
                     Tất cả (<span id="cntAll">0</span>)
                 </button>
@@ -85,7 +89,7 @@
         </section>
     </main>
 
-    <div id="adminToast" class="hidden fixed bottom-5 right-5 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg z-50"></div>
+    <div id="adminToast" class="hidden fixed bottom-5 right-5 px-4 py-2.5 rounded-xl bg-[#0F2926] text-white text-xs font-bold shadow-lg z-50 border border-[#0D9488]/40"></div>
 
     <script>
         const ADMIN_KEY_STORAGE = 'vocabdaily_admin_support_key_v1';
@@ -194,9 +198,9 @@
             const box = document.getElementById('adminTicketsList');
             if (!tickets.length) {
                 box.innerHTML = `
-                    <div class="bg-white rounded-3xl border border-slate-200 p-10 text-center space-y-2">
+                    <div class="bg-white rounded-3xl border border-[#CBE5DF] p-10 text-center space-y-2">
                         <img src="/static/mascot/mascot_logo.png" alt="" class="w-16 h-16 mx-auto object-contain">
-                        <div class="text-sm font-extrabold text-slate-800">Chưa có yêu cầu hỗ trợ nào trong mục này</div>
+                        <div class="text-sm font-extrabold text-[#0F2926]">Chưa có yêu cầu hỗ trợ nào trong mục này</div>
                         <p class="text-xs font-semibold text-slate-500">Khi người dùng gửi khiếu nại hoặc góp ý, nội dung sẽ xuất hiện ngay tại đây.</p>
                     </div>`;
                 return;
@@ -205,36 +209,36 @@
                 const badge = STATUS_BADGE[t.status] || STATUS_BADGE.open;
                 const cat = CATEGORY_LABELS[t.category] || CATEGORY_LABELS.general;
                 return `
-                    <article class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3 shadow-2xs">
+                    <article class="bg-white rounded-2xl border border-[#CBE5DF] p-5 space-y-3 shadow-2xs">
                         <div class="flex flex-wrap items-start justify-between gap-2">
                             <div class="space-y-1 min-w-0">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <span class="text-xs font-extrabold text-slate-400">#${t.id}</span>
                                     <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${badge.cls}">${badge.label}</span>
-                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600">${esc(cat)}</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F4FBF9] border border-[#CBE5DF] text-[#0F766E]">${esc(cat)}</span>
                                 </div>
-                                <h3 class="text-base font-extrabold text-slate-900">${esc(t.subject)}</h3>
+                                <h3 class="text-base font-extrabold text-[#0F2926]">${esc(t.subject)}</h3>
                                 <div class="text-xs font-semibold text-slate-500">
-                                    Người gửi: <b class="text-slate-700">${esc(t.userName || 'Khách')}</b>
-                                    ${t.contactEmail ? ` · Email: <b class="text-slate-700">${esc(t.contactEmail)}</b>` : ''}
+                                    Người gửi: <b class="text-[#0F2926]">${esc(t.userName || 'Khách')}</b>
+                                    ${t.contactEmail ? ` · Email: <b class="text-[#0F2926]">${esc(t.contactEmail)}</b>` : ''}
                                     · ${esc(formatTime(t.createdAt))}
                                 </div>
                             </div>
                         </div>
 
-                        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-sm font-medium text-slate-700 whitespace-pre-wrap">${esc(t.message)}</div>
+                        <div class="p-3.5 rounded-xl bg-[#F4FBF9] border border-[#CBE5DF]/80 text-sm font-medium text-[#0F2926] whitespace-pre-wrap">${esc(t.message)}</div>
 
-                        <div class="pt-2 border-t border-slate-100 space-y-2.5">
+                        <div class="pt-2 border-t border-[#CBE5DF]/60 space-y-2.5">
                             <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2.5 items-start">
                                 <textarea id="reply_${t.id}" rows="2" placeholder="Nhập phản hồi gửi lại người dùng..."
-                                    class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm font-medium focus:outline-none focus:border-[#ff9600]">${esc(t.adminReply || '')}</textarea>
+                                    class="w-full px-3.5 py-2 rounded-xl border border-[#CBE5DF] bg-white text-xs sm:text-sm font-medium text-[#0F2926] focus:outline-none focus:border-[#0D9488] focus:ring-2 focus:ring-teal-100">${esc(t.adminReply || '')}</textarea>
                                 <div class="flex sm:flex-col gap-2">
-                                    <select id="status_${t.id}" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 focus:outline-none focus:border-[#ff9600]">
+                                    <select id="status_${t.id}" class="px-3 py-2 rounded-xl border border-[#CBE5DF] bg-white text-xs font-bold text-[#0F2926] focus:outline-none focus:border-[#0D9488]">
                                         <option value="open" ${t.status === 'open' ? 'selected' : ''}>Đang hỗ trợ</option>
                                         <option value="resolved" ${t.status === 'resolved' ? 'selected' : ''}>Đã xử lý</option>
                                         <option value="closed" ${t.status === 'closed' ? 'selected' : ''}>Đã đóng</option>
                                     </select>
-                                    <button type="button" onclick="saveTicket(${t.id})" class="px-4 py-2 rounded-xl bg-[#ff9600] hover:bg-[#e58500] text-white text-xs font-extrabold transition-colors">
+                                    <button type="button" onclick="saveTicket(${t.id})" class="px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold transition-colors">
                                         Lưu phản hồi
                                     </button>
                                 </div>

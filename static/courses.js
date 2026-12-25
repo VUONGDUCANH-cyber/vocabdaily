@@ -16,6 +16,10 @@
         plans: {}, // { [courseId]: { mode, topics, totalDays, currentDay, completedDays: [] } }
         roadmapPage: 0,
         loadingBatch: false,
+        topicQuery: '',
+        previews: {}, // { [courseId]: Array<{w, p, m}> }
+        previewOpen: {}, // { [courseId]: boolean }
+        previewLoading: {}, // { [courseId]: boolean }
     };
 
     function esc(str) {
@@ -112,8 +116,30 @@
                 const freePill = c.id === 'b45'
                     ? '<span class="px-2 py-0.5 rounded-md bg-[#16A34A] border border-[#CBE5DF] text-white text-[10px] font-extrabold">MIỄN PHÍ TRỌN BỘ</span>'
                     : '<span class="px-2 py-0.5 rounded-md bg-[#CCFBF1] border border-[#CBE5DF] text-[#111111] text-[10px] font-extrabold">MIỄN PHÍ BETA</span>';
+                const isPreviewOpen = Boolean(state.previewOpen[c.id]);
+                const isPreviewLoading = Boolean(state.previewLoading[c.id]);
+                const previewWords = Array.isArray(state.previews[c.id]) ? state.previews[c.id] : [];
+                const previewBox = isPreviewOpen
+                    ? `
+                        <div class="rounded-xl bg-[#F4FBF9] border border-[#CBE5DF] p-2.5 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2 text-[11px] font-extrabold text-[#0F766E]">
+                                <span>10 từ mẫu · Ngày 1</span>
+                                <button type="button" onclick="window.VocabCourses.togglePreview('${esc(c.id)}')" class="text-neutral-500 hover:text-neutral-900">Ẩn ✕</button>
+                            </div>
+                            ${isPreviewLoading
+                                ? '<div class="py-3 text-center text-[11px] font-bold text-neutral-500">Đang tải từ mẫu...</div>'
+                                : previewWords.length
+                                    ? `<ul class="divide-y divide-[#CBE5DF]/70 max-h-48 overflow-y-auto pr-1">${previewWords.map((item) => `
+                                        <li class="py-1 flex items-baseline justify-between gap-2 text-[11px]">
+                                            <span class="font-extrabold text-[#0F2926] shrink-0">${esc(item.w)}${item.p ? ` <span class="font-semibold text-neutral-500">(${esc(item.p)})</span>` : ''}</span>
+                                            <span class="font-semibold text-neutral-600 text-right truncate">${esc(item.m)}</span>
+                                        </li>`).join('')}</ul>`
+                                    : '<div class="py-2 text-center text-[11px] font-bold text-rose-600">Không có dữ liệu từ mẫu.</div>'}
+                        </div>
+                    `
+                    : '';
                 return `
-                    <article class="bento-card p-5 flex flex-col justify-between gap-4 ${isSelected ? 'ring-2 ring-[#C84310]' : ''}">
+                    <article class="bento-card p-5 flex flex-col justify-between gap-4 ${isSelected ? 'ring-2 ring-[#0D9488]' : ''}">
                         <div class="space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="px-2.5 py-0.5 rounded-md border-2 border-[#CBE5DF] text-[11px] font-extrabold text-white" style="background:${esc(c.accentColor)}">${esc(c.band)}</span>
@@ -154,9 +180,16 @@
                                 </div>
                             ` : `<div class="text-[11px] font-bold text-neutral-600 text-center">Tốc độ gợi ý: ~${recWpd} từ/ngày</div>`}
 
-                            <button type="button" onclick="window.VocabCourses.openCourse('${esc(c.id)}')" class="w-full py-2.5 px-4 rounded-xl ${isSelected ? 'bg-[#111111] text-[#FACC15]' : 'btn-primary'} text-xs sm:text-sm font-extrabold">
-                                ${doneCount > 0 ? `Tiếp tục lộ trình (Ngày ${plan.currentDay})` : 'Tùy chỉnh số ngày & Vào học'}
-                            </button>
+                            ${previewBox}
+
+                            <div class="flex items-center gap-2">
+                                <button type="button" onclick="window.VocabCourses.togglePreview('${esc(c.id)}')" class="shrink-0 py-2.5 px-3 rounded-xl bg-white hover:bg-[#CCFBF1] border-2 border-[#CBE5DF] text-[#0F2926] text-xs font-extrabold transition-colors">
+                                    ${isPreviewOpen ? 'Ẩn từ mẫu' : 'Xem trước từ mẫu'}
+                                </button>
+                                <button type="button" onclick="window.VocabCourses.openCourse('${esc(c.id)}')" class="flex-1 py-2.5 px-3 rounded-xl ${isSelected ? 'bg-[#0F2926] text-[#FACC15]' : 'btn-primary'} text-xs sm:text-sm font-extrabold">
+                                    ${doneCount > 0 ? `Tiếp tục (Ngày ${plan.currentDay})` : 'Tùy chỉnh & Vào học'}
+                                </button>
+                            </div>
                         </div>
                     </article>
                 `;
@@ -188,10 +221,50 @@
         }
     }
 
+    async function togglePreview(courseId) {
+        const course = getCourse(courseId);
+        if (!course) return;
+        if (state.previewOpen[courseId]) {
+            state.previewOpen[courseId] = false;
+            renderStorefront();
+            return;
+        }
+        state.previewOpen[courseId] = true;
+        if (Array.isArray(state.previews[courseId]) && state.previews[courseId].length) {
+            renderStorefront();
+            return;
+        }
+        state.previewLoading[courseId] = true;
+        renderStorefront();
+        try {
+            const res = await fetch(`/api/courses/${encodeURIComponent(course.id)}/batch`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    mode: 'full',
+                    totalDays: course.recommendedDays,
+                    day: 1,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok || !Array.isArray(data.words)) {
+                throw new Error(data.error || 'Không thể tải từ mẫu.');
+            }
+            state.previews[courseId] = data.words.slice(0, 10);
+        } catch (err) {
+            state.previewOpen[courseId] = false;
+            if (typeof window.showToast === 'function') window.showToast(err.message || 'Lỗi tải từ mẫu.', 'error');
+        } finally {
+            state.previewLoading[courseId] = false;
+            renderStorefront();
+        }
+    }
+
     function openCourse(courseId) {
         const course = getCourse(courseId);
         if (!course) return;
         state.activeCourseId = courseId;
+        state.topicQuery = '';
         const plan = getPlan(course);
         state.roadmapPage = Math.floor((Math.max(1, plan.currentDay) - 1) / 14);
         renderStorefront();
@@ -244,24 +317,36 @@
             dayButtons.push(`<button type="button" onclick="window.VocabCourses.selectDay(${d})" class="py-2 px-2 rounded-xl border-2 text-xs font-extrabold transition-colors ${cls}">Ngày ${d}${isDone ? ' ✓' : ''}</button>`);
         }
 
+        const renderTopicChipsHtml = () => {
+            const q = (state.topicQuery || '').trim().toLowerCase();
+            const filtered = q
+                ? course.topics.filter((t) => String(t.name || '').toLowerCase().includes(q))
+                : course.topics;
+            if (!filtered.length) {
+                return '<div class="w-full py-3 text-center text-[11px] font-bold text-neutral-500">Không tìm thấy chủ đề phù hợp.</div>';
+            }
+            return filtered.map((t) => {
+                const on = plan.topics.includes(t.name);
+                const cls = on
+                    ? 'bg-[#CCFBF1] text-[#0F2926] border-[#0D9488]'
+                    : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#CBE5DF]';
+                return `<button type="button" onclick="window.VocabCourses.toggleTopic('${esc(t.name)}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition-colors ${cls}">${esc(t.name)} <span class="opacity-70">(${t.count})</span></button>`;
+            }).join('');
+        };
+
         const topicSection = plan.mode === 'topics'
             ? `
                 <div class="space-y-2 pt-2">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-xs font-extrabold text-neutral-800">Chọn chủ đề muốn luyện (${plan.topics.length}/${course.topicCount} chủ đề · ${totalWords.toLocaleString('vi-VN')} từ):</span>
-                        <div class="flex items-center gap-2">
-                            <button type="button" onclick="window.VocabCourses.selectAllTopics()" class="text-[11px] font-extrabold text-[#0F766E] hover:underline">Chọn tất cả</button>
-                            <button type="button" onclick="window.VocabCourses.clearTopics()" class="text-[11px] font-bold text-neutral-600 hover:underline">Bỏ chọn</button>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="window.VocabCourses.selectAllTopics()" class="px-2.5 py-1 rounded-lg bg-[#CCFBF1] hover:bg-[#99F6E4] border border-[#CBE5DF] text-[11px] font-extrabold text-[#0F766E] transition-colors">Chọn tất cả</button>
+                            <button type="button" onclick="window.VocabCourses.clearTopics()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 border border-neutral-300 text-[11px] font-bold text-neutral-700 transition-colors">Bỏ chọn hết</button>
                         </div>
                     </div>
-                    <div class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl bg-[#F8F7F2] border border-neutral-300">
-                        ${course.topics.map((t) => {
-                            const on = plan.topics.includes(t.name);
-                            const cls = on
-                                ? 'bg-[#CCFBF1] text-[#111111] border-[#CBE5DF]'
-                                : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#CBE5DF]';
-                            return `<button type="button" onclick="window.VocabCourses.toggleTopic('${esc(t.name)}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition-colors ${cls}">${esc(t.name)} <span class="opacity-70">(${t.count})</span></button>`;
-                        }).join('')}
+                    <input type="search" id="courseTopicSearch" value="${esc(state.topicQuery)}" oninput="window.VocabCourses.setTopicQuery(this.value)" placeholder="Tìm nhanh chủ đề (vd: Environment, Health, Work...)" class="bento-input w-full px-3 py-1.5 rounded-xl text-xs font-semibold">
+                    <div id="courseTopicsList" class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl bg-[#F8F7F2] border border-neutral-300">
+                        ${renderTopicChipsHtml()}
                     </div>
                 </div>
             `
@@ -462,10 +547,31 @@
         onEnterTab: loadCatalog,
         openCourse,
         closeCourseDetail,
+        togglePreview,
         pickOnboardingBand,
         dismissOnboarding,
         openActiveOrFirst,
         updateDailyCourseNudge,
+        setTopicQuery(q) {
+            state.topicQuery = String(q || '');
+            const c = getCourse(state.activeCourseId);
+            const listEl = document.getElementById('courseTopicsList');
+            if (!c || !listEl) return;
+            const p = getPlan(c);
+            const needle = state.topicQuery.trim().toLowerCase();
+            const filtered = needle
+                ? c.topics.filter((t) => String(t.name || '').toLowerCase().includes(needle))
+                : c.topics;
+            listEl.innerHTML = filtered.length
+                ? filtered.map((t) => {
+                    const on = p.topics.includes(t.name);
+                    const cls = on
+                        ? 'bg-[#CCFBF1] text-[#0F2926] border-[#0D9488]'
+                        : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#CBE5DF]';
+                    return `<button type="button" onclick="window.VocabCourses.toggleTopic('${esc(t.name)}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition-colors ${cls}">${esc(t.name)} <span class="opacity-70">(${t.count})</span></button>`;
+                }).join('')
+                : '<div class="w-full py-3 text-center text-[11px] font-bold text-neutral-500">Không tìm thấy chủ đề phù hợp.</div>';
+        },
         setMode(mode) {
             const c = getCourse(state.activeCourseId);
             if (!c) return;

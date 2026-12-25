@@ -161,18 +161,19 @@ input, textarea {
     display: none;
 }
 
-/* Dedicated Black-and-Acid-Yellow Arena Portal Button & Card */
+/* Dedicated Deep Emerald-Teal + Warm Amber Arena Portal Button (A1) */
 .brutal-arena-nav-btn {
-    background: #111111;
-    color: #FACC15;
-    border: 2px solid #111111;
+    background: linear-gradient(135deg, #0F766E 0%, #0D9488 100%);
+    color: #FFFFFF;
+    border: 2px solid #F59E0B;
     border-radius: 10px;
-    box-shadow: 3px 3px 0 #FACC15;
-    transition: transform 0.14s ease, box-shadow 0.14s ease;
+    box-shadow: 0 2px 8px rgba(15, 118, 110, 0.22);
+    transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
 }
 .brutal-arena-nav-btn:hover {
-    transform: translate(-1px, -1px);
-    box-shadow: 4px 4px 0 #FACC15;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(15, 118, 110, 0.32);
+    filter: brightness(1.05);
 }
 .brutal-arena-banner {
     background: #111111;
@@ -523,26 +524,26 @@ body.is-focus-mode #topKpiStrip { display: none !important; }
 }
 .quiz-opt-btn:hover:not(:disabled),
 .audio-choice-btn:hover:not(:disabled) {
-    border-color: #ffcb08;
-    background: #fffdf5;
-    box-shadow: 0 3px 0 #ffcb08;
+    border-color: var(--color-primary);
+    background: var(--color-info-bg);
+    box-shadow: 0 3px 0 var(--color-primary);
     transform: translateY(-1px);
 }
 .quiz-opt-btn:active:not(:disabled),
 .audio-choice-btn:active:not(:disabled) {
     transform: translateY(1px);
-    box-shadow: 0 1px 0 #ffcb08;
+    box-shadow: 0 1px 0 var(--color-primary);
 }
 .audio-choice-btn.is-selected {
-    border-color: #ffcb08 !important;
-    background: #fffdf5 !important;
-    box-shadow: 0 3px 0 #ffcb08 !important;
+    border-color: var(--color-primary) !important;
+    background: var(--color-info-bg) !important;
+    box-shadow: 0 3px 0 var(--color-primary) !important;
 }
 :root[data-theme="dark"] .audio-choice-btn.is-selected {
     background: var(--color-info-bg) !important;
 }
 .audio-choice-btn.is-selected .audio-choice-icon {
-    color: #ff9600;
+    color: var(--color-primary);
 }
 .quiz-opt-btn.is-correct,
 .audio-choice-btn.is-correct {
@@ -709,12 +710,12 @@ body.is-focus-mode #topKpiStrip { display: none !important; }
 }
 .ghost-slot.is-space.is-active {
     border-bottom: 3px dashed var(--color-primary);
-    background-color: rgba(255, 150, 0, 0.12);
+    background-color: rgba(13, 148, 136, 0.12);
 }
 
 .ghost-slot.is-active {
     border-bottom-color: var(--color-primary);
-    background-color: rgba(255, 150, 0, 0.12);
+    background-color: rgba(13, 148, 136, 0.12);
 }
 .ghost-slot.is-active::after {
     content: '▲';
@@ -974,7 +975,7 @@ body.is-focus-mode #topKpiStrip { display: none !important; }
 }
 
 .account-hub-header {
-    background: linear-gradient(90deg, #ffcb08 0%, #ffd426 100%);
+    background: linear-gradient(90deg, #CCFBF1 0%, #99F6E4 100%);
 }
 
 .account-setting-row {
@@ -1006,12 +1007,12 @@ body.is-focus-mode #topKpiStrip { display: none !important; }
 
 .achievement-card {
     background: var(--color-card);
-    border: 1.5px solid #fcd34d;
+    border: 1.5px solid var(--color-border);
     border-radius: 20px;
-    box-shadow: 0 2px 8px rgba(255, 150, 0, 0.06);
+    box-shadow: 0 2px 8px rgba(13, 148, 136, 0.08);
 }
 :root[data-theme="dark"] .achievement-card {
-    border-color: #b45309;
+    border-color: var(--color-border);
 }
 
 .toggle-switch {
@@ -1110,9 +1111,9 @@ body.is-focus-mode.is-arena-focus #appThreeColShell > main {
 .arena-hl-green { background-color: #bbf7d0; }
 .arena-hl-blue { background-color: #bfdbfe; }
 .arena-hl-pink { background-color: #fbcfe8; }
-.arena-hl:hover { box-shadow: 0 0 0 2px rgba(255, 150, 0, 0.55); }
+.arena-hl:hover { box-shadow: 0 0 0 2px rgba(13, 148, 136, 0.45); }
 .arena-flash-ring {
-    box-shadow: 0 0 0 3px #ff9600 !important;
+    box-shadow: 0 0 0 3px #0D9488 !important;
     border-radius: 10px;
 }
 body.is-focus-mode #quizScreen {

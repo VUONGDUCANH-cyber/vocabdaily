@@ -181,6 +181,11 @@ html, body {
     box-shadow: 0 4px 16px rgba(13, 148, 136, 0.06);
 }
 
+#arenaPassageBody p {
+    font-size: var(--arena-passage-size, 15px);
+    line-height: 1.75;
+}
+
 .arena-questions-pane {
     background: #FFFFFF;
     color: var(--arena-ink);
@@ -249,4 +254,139 @@ body.arena-is-full #arenaResReviewPane {
 /* Standalone Toast */
 #arenaToast {
     transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+/* Dark Mode Tokens & High-Contrast Surface Overrides (synced with vocabdaily_theme) */
+:root[data-theme="dark"] {
+    --arena-bg: #0B1517;
+    --arena-bg-soft: #0F1D20;
+    --arena-surface: #132326;
+    --arena-surface-2: #182C30;
+    --arena-surface-3: #1F373B;
+    --arena-border: #28474C;
+    --arena-border-strong: #366168;
+    --arena-ink: #ECFDF8;
+    --arena-ink-2: #B3D4CE;
+    --arena-ink-muted: #8BB1AA;
+    --arena-primary: #14B8A6;
+    --arena-primary-hover: #0D9488;
+    --arena-gold: #F59E0B;
+    --arena-gold-soft: rgba(245, 158, 11, 0.16);
+}
+
+:root[data-theme="dark"] .arena-backdrop {
+    background-color: var(--arena-bg);
+    background-image:
+        radial-gradient(ellipse 68% 48% at 14% 8%, rgba(20, 184, 166, 0.14), transparent 65%),
+        radial-gradient(ellipse 55% 42% at 88% 12%, rgba(245, 158, 11, 0.1), transparent 62%),
+        linear-gradient(rgba(20, 184, 166, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(20, 184, 166, 0.045) 1px, transparent 1px);
+}
+
+:root[data-theme="dark"] .arena-hud-bar {
+    background: rgba(15, 29, 32, 0.92);
+    box-shadow: 0 2px 14px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme="dark"] .arena-panel,
+:root[data-theme="dark"] .arena-passage-pane,
+:root[data-theme="dark"] .arena-questions-pane {
+    background: var(--arena-surface);
+    color: var(--arena-ink);
+    border-color: var(--arena-border);
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.32);
+}
+
+:root[data-theme="dark"] .arena-hero-stage {
+    background: linear-gradient(155deg, #132326 0%, #162B2F 68%, #1E2924 100%);
+    border-color: var(--arena-border-strong);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
+}
+
+:root[data-theme="dark"] .rank-pedestal {
+    background: radial-gradient(circle at 50% 45%, rgba(245, 158, 11, 0.22), rgba(20, 184, 166, 0.14) 72%);
+    box-shadow: inset 0 2px 10px rgba(255, 255, 255, 0.05), 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-theme="dark"] .tier-card.is-current {
+    background: var(--arena-surface-3);
+}
+
+/* Harmonize hardcoded light utility classes inside Dark Mode */
+:root[data-theme="dark"] .text-\[\#0F2926\],
+:root[data-theme="dark"] .text-\[\#1E3A38\],
+:root[data-theme="dark"] .text-neutral-900,
+:root[data-theme="dark"] .text-neutral-800 {
+    color: var(--arena-ink) !important;
+}
+
+:root[data-theme="dark"] .text-\[\#335450\],
+:root[data-theme="dark"] .text-\[\#557470\],
+:root[data-theme="dark"] .text-\[\#64827E\],
+:root[data-theme="dark"] .text-neutral-700,
+:root[data-theme="dark"] .text-neutral-600,
+:root[data-theme="dark"] .text-neutral-500,
+:root[data-theme="dark"] .text-stone-600,
+:root[data-theme="dark"] .text-stone-800 {
+    color: var(--arena-ink-2) !important;
+}
+
+:root[data-theme="dark"] .text-\[\#0F766E\],
+:root[data-theme="dark"] .text-\[\#0F5C56\] {
+    color: #5EEAD4 !important;
+}
+
+:root[data-theme="dark"] .text-amber-800,
+:root[data-theme="dark"] .text-amber-900,
+:root[data-theme="dark"] .text-amber-950,
+:root[data-theme="dark"] .text-\[\#D97706\] {
+    color: #FBBF24 !important;
+}
+
+:root[data-theme="dark"] .bg-white,
+:root[data-theme="dark"] .bg-white\/95,
+:root[data-theme="dark"] .bg-\[\#FAF8F3\]\/95 {
+    background-color: var(--arena-surface) !important;
+}
+
+:root[data-theme="dark"] .bg-\[\#F2FAF8\],
+:root[data-theme="dark"] .bg-neutral-50 {
+    background-color: var(--arena-surface-2) !important;
+}
+
+:root[data-theme="dark"] .bg-\[\#E6F4F0\],
+:root[data-theme="dark"] .bg-neutral-100,
+:root[data-theme="dark"] .bg-stone-200 {
+    background-color: var(--arena-surface-3) !important;
+}
+
+:root[data-theme="dark"] .bg-amber-50,
+:root[data-theme="dark"] .bg-amber-100 {
+    background-color: rgba(245, 158, 11, 0.14) !important;
+}
+
+:root[data-theme="dark"] .bg-teal-50 {
+    background-color: rgba(20, 184, 166, 0.14) !important;
+}
+
+:root[data-theme="dark"] .bg-emerald-50,
+:root[data-theme="dark"] .bg-emerald-50\/70 {
+    background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+:root[data-theme="dark"] .bg-rose-50,
+:root[data-theme="dark"] .bg-rose-50\/70 {
+    background-color: rgba(244, 63, 94, 0.14) !important;
+}
+
+:root[data-theme="dark"] .border-\[\#CBE5DF\],
+:root[data-theme="dark"] .border-\[\#B6DCD3\],
+:root[data-theme="dark"] .border-neutral-200,
+:root[data-theme="dark"] .border-stone-200,
+:root[data-theme="dark"] .border-stone-300 {
+    border-color: var(--arena-border) !important;
+}
+
+:root[data-theme="dark"] .arena-hl {
+    color: #0F2926 !important;
 }

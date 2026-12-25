@@ -430,8 +430,8 @@
             const btn = document.getElementById('quizFocusToggleBtn');
             if (btn) {
                 btn.setAttribute('aria-pressed', String(on));
-                btn.classList.toggle('text-[#ff9600]', on);
-                btn.classList.toggle('bg-amber-50', on);
+                btn.classList.toggle('text-[#0D9488]', on);
+                btn.classList.toggle('bg-teal-50', on);
             }
         }
 
@@ -474,7 +474,7 @@
         }
 
         function launchConfetti(count = 28) {
-            const palette = ['#ff9600', '#ffcb08', '#58cc02', '#38bdf8', '#fb7185', '#46a302'];
+            const palette = ['#0D9488', '#14B8A6', '#D97706', '#16A34A', '#38BDF8', '#FB7185'];
             for (let i = 0; i < count; i++) {
                 const p = document.createElement('div');
                 p.className = 'confetti-piece';
@@ -627,7 +627,7 @@
         }
 
         function isAnyModalOpen() {
-            return ['authModal', 'accountHubModal', 'accountSideDrawer', 'editWordModal', 'goalModal', 'exitQuizConfirmModal'].some(id => {
+            return ['authModal', 'accountHubModal', 'accountSideDrawer', 'editWordModal', 'goalModal', 'exitQuizConfirmModal', 'renameTopicModal', 'deleteTopicModal'].some(id => {
                 const el = document.getElementById(id);
                 return el && !el.classList.contains('hidden');
             });
@@ -639,7 +639,7 @@
         }
 
         function closeAllModals() {
-            ['authModal', 'accountHubModal', 'editWordModal', 'goalModal', 'exitQuizConfirmModal'].forEach(closeModal);
+            ['authModal', 'accountHubModal', 'editWordModal', 'goalModal', 'exitQuizConfirmModal', 'renameTopicModal', 'deleteTopicModal'].forEach(closeModal);
             closeAccountMenu();
         }
 
@@ -1205,7 +1205,7 @@
                     target: notebook.target,
                     unit: 'từ',
                     icon: 'i-notebook',
-                    badgeBg: 'from-[#ffd426] to-[#ff9600]'
+                    badgeBg: 'from-[#0D9488] to-[#14B8A6]'
                 },
                 {
                     key: 'memory',
@@ -1403,7 +1403,7 @@
                 };
 
                 const badges = [
-                    buildBadge('Kho từ vựng', totalWords, [20, 50, 100, 300], n => `Tích lũy ${n} từ vựng`, 'i-notebook', 'bg-amber-100 text-[#ff9600]'),
+                    buildBadge('Kho từ vựng', totalWords, [20, 50, 100, 300], n => `Tích lũy ${n} từ vựng`, 'i-notebook', 'bg-teal-100 text-[#0D9488]'),
                     buildBadge('Ghi nhớ sâu', masteredWords, [10, 30, 100, 250], n => `Thuộc sâu ${n} từ (Cấp 4–5)`, 'i-trophy', 'bg-rose-100 text-rose-600'),
                     buildBadge('Chuỗi ngày', longestDayStreak, [3, 7, 14, 30], n => `Chuỗi ${n} ngày liên tiếp`, 'i-flame', 'bg-orange-100 text-orange-600'),
                     buildBadge('Nhà khám phá', uniqueTopicsCount, [2, 4, 6, 10], n => `Học ${n} chủ đề khác nhau`, 'i-layers', 'bg-sky-100 text-sky-600'),
@@ -1490,8 +1490,8 @@
             currentSupportTab = tab || 'all';
             document.querySelectorAll('.support-tab-btn').forEach(btn => {
                 const active = btn.dataset.supportTab === currentSupportTab;
-                btn.classList.toggle('border-[#ff9600]', active);
-                btn.classList.toggle('text-[#ff9600]', active);
+                btn.classList.toggle('border-[#0D9488]', active);
+                btn.classList.toggle('text-[#0D9488]', active);
                 btn.classList.toggle('border-transparent', !active);
                 btn.classList.toggle('text-neutral-500', !active);
             });
@@ -1804,8 +1804,11 @@
             });
         }
 
-        function switchTab(tabName) {
-            playSfx('click');
+        const VALID_HASH_TABS = new Set(['review', 'learn', 'courses', 'notebook', 'writing', 'scanner']);
+
+        function switchTab(tabName, opts = {}) {
+            if (!opts.silent) playSfx('click');
+            if (tabName === 'topics') tabName = 'learn';
             activeTab = tabName;
             // Đóng hẳn drawer phản hồi nếu đang mở
             document.getElementById('feedbackDrawer').classList.remove('is-open');
@@ -1819,7 +1822,13 @@
                 document.getElementById('reviewDashboard').classList.remove('hidden');
             }
 
-            if (tabName === 'topics') tabName = 'learn';
+            if (!opts.skipHash && VALID_HASH_TABS.has(tabName)) {
+                const targetHash = `#${tabName}`;
+                if (window.location.hash !== targetHash) {
+                    window.location.hash = targetHash;
+                }
+            }
+
             document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
             const target = document.getElementById(`tab-${tabName}`);
             if (target) target.classList.remove('hidden');
@@ -1839,12 +1848,20 @@
             if (tabName === 'writing') {
                 restoreWritingConfig();
                 if (writingSelectedWords.length === 0) pickWritingWords();
+                updateWritingLiveFeedback();
                 renderWritingHistory();
             }
             if (tabName === 'arena' && window.IeltsArena) {
                 window.IeltsArena.onEnterTab();
             }
         }
+
+        window.addEventListener('hashchange', () => {
+            const hashTab = window.location.hash.replace(/^#/, '').trim().toLowerCase();
+            if (VALID_HASH_TABS.has(hashTab) && hashTab !== activeTab) {
+                switchTab(hashTab, { skipHash: true, silent: true });
+            }
+        });
 
         function refreshAllViews() {
             refreshTopicSelects();
@@ -3060,6 +3077,12 @@
             document.getElementById('imeWarningHint').classList.add('hidden');
             document.getElementById('typoHintBanner')?.classList.add('hidden');
 
+            const quizMasterBtn = document.getElementById('btnQuizMasterNow');
+            if (quizMasterBtn) {
+                const alreadyMax = (Number(currentWordObj?.mastery) || 0) >= 5;
+                quizMasterBtn.classList.toggle('hidden', alreadyMax);
+            }
+
             updateQuizProgressUI();
 
             const leechBadge = document.getElementById('quizLeechBadge');
@@ -4011,10 +4034,48 @@
                 diffEl.classList.add('hidden');
             }
 
+            const fbMasterBtn = document.getElementById('btnFeedbackMasterNow');
+            if (fbMasterBtn) {
+                fbMasterBtn.classList.toggle('hidden', newMastery >= 5);
+            }
+
             drawer.classList.add('is-open');
             if (!muteAudioExercisesForSession) {
                 speakCurrentWord(1.0);
             }
+        }
+
+        function masterCurrentWordNow() {
+            if (!currentWordObj) return;
+            const deckWord = vocabDeck.find(w => w.id === currentWordObj.id);
+            const now = Date.now();
+            if (deckWord) {
+                deckWord.mastery = 5;
+                deckWord.masteryStreak = Math.max(1, Number(deckWord.masteryStreak) || 0);
+                deckWord.lastReviewedAt = now;
+                deckWord.reviewCount = (Number(deckWord.reviewCount) || 0) + 1;
+                deckWord.nextReviewAt = now + LEVEL5_SRS_STEPS_MS[0];
+            }
+            currentWordObj.mastery = 5;
+            if (!isAnswered) {
+                correctCount++;
+                streakCount++;
+                bumpDailyLog(true, currentWordObj.id, null);
+            }
+            // Loại bỏ mọi lượt lặp lại sau này của từ này trong phiên hiện tại
+            for (let i = sessionQueue.length - 1; i > currentIndex; i--) {
+                const qItem = sessionQueue[i];
+                const qWord = (qItem && qItem.wordObj) ? qItem.wordObj : qItem;
+                if (qWord && qWord.id === currentWordObj.id) {
+                    sessionQueue.splice(i, 1);
+                }
+            }
+            wrongWordsList = wrongWordsList.filter(w => w.id !== currentWordObj.id);
+            saveDeckToStorage();
+            refreshDashboardChart();
+            playSfx('correct');
+            showToast(`Đã đánh dấu "${currentWordObj.word}" thuộc hẳn (→ Cấp 5)!`, 'success');
+            nextQuestion();
         }
 
         function nextQuestion() {
@@ -4089,9 +4150,11 @@
 
             const wrongBox = document.getElementById('wrongWordsSummary');
             const retryBtn = document.getElementById('btnRetryWrong');
+            const retryLabel = document.getElementById('btnRetryWrongLabel');
             if (wrongWordsList.length > 0) {
                 wrongBox.classList.remove('hidden');
                 retryBtn.classList.remove('hidden');
+                if (retryLabel) retryLabel.textContent = `Ôn lại các từ vừa sai (${wrongWordsList.length})`;
                 document.getElementById('wrongWordsChips').innerHTML = wrongWordsList.map(w => `
                     <span class="px-3 py-1 rounded-full bg-white border border-rose-200 text-xs font-extrabold text-rose-700">
                         ${escapeHtml(w.word)} <span class="font-bold text-neutral-500">— ${escapeHtml(w.meaning)}</span>
@@ -4597,7 +4660,7 @@
                             <div>
                                 <div class="flex items-center gap-1.5">
                                     <div class="text-base sm:text-lg font-extrabold text-neutral-900">${escapeHtml(topic)}</div>
-                                    <button type="button" data-topic="${escapeHtml(topic)}" onclick="event.stopPropagation(); renameTopicPrompt(this.dataset.topic)" title="Đổi tên chủ đề" aria-label="Đổi tên chủ đề ${escapeHtml(topic)}" class="w-7 h-7 rounded-full hover:bg-amber-100 text-neutral-400 hover:text-[#ff9600] flex items-center justify-center transition-colors shrink-0">
+                                    <button type="button" data-topic="${escapeHtml(topic)}" onclick="event.stopPropagation(); renameTopicPrompt(this.dataset.topic)" title="Đổi tên chủ đề" aria-label="Đổi tên chủ đề ${escapeHtml(topic)}" class="w-7 h-7 rounded-full hover:bg-teal-100 text-neutral-400 hover:text-[#0D9488] flex items-center justify-center transition-colors shrink-0">
                                         <svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>
                                     </button>
                                 </div>
@@ -4621,13 +4684,34 @@
             }).join('');
         }
 
+        let pendingRenameOldTopic = '';
+
         function renameTopicPrompt(oldTopic) {
             const cleanOld = String(oldTopic || '').trim();
             if (!cleanOld) return;
-            const entered = window.prompt('Nhập tên mới cho chủ đề:', cleanOld);
-            if (entered === null) return;
-            const newTopic = entered.trim().slice(0, 120);
-            if (!newTopic || newTopic === cleanOld) return;
+            pendingRenameOldTopic = cleanOld;
+            const modal = document.getElementById('renameTopicModal');
+            const input = document.getElementById('renameTopicInput');
+            if (!modal || !input) return;
+            input.value = cleanOld;
+            modal.classList.remove('hidden');
+            playSfx('click');
+            setTimeout(() => {
+                input.focus();
+                input.select();
+            }, 30);
+        }
+
+        function submitRenameTopicModal(event) {
+            if (event) event.preventDefault();
+            const cleanOld = pendingRenameOldTopic;
+            const input = document.getElementById('renameTopicInput');
+            if (!cleanOld || !input) return;
+            const newTopic = input.value.trim().slice(0, 120);
+            if (!newTopic || newTopic === cleanOld) {
+                closeModal('renameTopicModal');
+                return;
+            }
 
             let updatedCount = 0;
             vocabDeck.forEach(w => {
@@ -4641,6 +4725,8 @@
                     if ((h.topic || '').trim() === cleanOld) h.topic = newTopic;
                 });
             }
+            closeModal('renameTopicModal');
+            pendingRenameOldTopic = '';
             if (updatedCount > 0) {
                 saveDeckToStorage();
                 refreshAllViews();
@@ -5076,10 +5162,52 @@
             return text;
         }
 
-        function renderWritingTargetChips() {
+        let writingPickerLimit = 120;
+        let lastWritingSearchQuery = '';
+
+        function isTargetWordUsedInText(word, text) {
+            const cleanWord = String(word || '').trim().toLowerCase();
+            const cleanText = String(text || '').toLowerCase();
+            if (!cleanWord || !cleanText) return false;
+            const escaped = cleanWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            if (cleanWord.includes(' ')) {
+                return new RegExp(`(^|[^a-z])${escaped}([^a-z]|$)`, 'i').test(cleanText);
+            }
+            if (cleanWord.length >= 4) {
+                return new RegExp(`\\b${escaped}(s|es|ed|d|ing)?\\b`, 'i').test(cleanText);
+            }
+            return new RegExp(`\\b${escaped}\\b`, 'i').test(cleanText);
+        }
+
+        function updateWritingLiveFeedback() {
+            const answerText = document.getElementById('writingUserAnswer')?.value || '';
+            const trimmed = answerText.trim();
+            const wordCount = trimmed ? trimmed.split(/\s+/).length : 0;
+            const counterEl = document.getElementById('writingWordCounter');
+            if (counterEl) counterEl.textContent = `${wordCount} từ`;
+
+            let usedCount = 0;
+            writingSelectedWords.forEach(w => {
+                if (isTargetWordUsedInText(w.word, answerText)) usedCount++;
+            });
+            const usedEl = document.getElementById('writingUsedWordsCount');
+            if (usedEl) {
+                const total = writingSelectedWords.length;
+                usedEl.textContent = `Đã dùng: ${usedCount}/${total} từ mục tiêu`;
+                usedEl.className = (total > 0 && usedCount === total)
+                    ? 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300'
+                    : 'px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200';
+            }
+            renderWritingTargetChips(answerText);
+        }
+
+        function renderWritingTargetChips(answerTextOverride = null) {
             const chipsEl = document.getElementById('writingTargetChips');
             const countEl = document.getElementById('writingSelectedCount');
             if (countEl) countEl.textContent = String(writingSelectedWords.length);
+            const answerText = answerTextOverride !== null
+                ? answerTextOverride
+                : (document.getElementById('writingUserAnswer')?.value || '');
             if (!chipsEl) return;
             if (writingSelectedWords.length === 0) {
                 chipsEl.innerHTML = `<span class="text-xs font-semibold text-neutral-500">Chưa chọn từ nào — bấm "Chọn từ" hoặc "Đổi nhóm từ".</span>`;
@@ -5087,16 +5215,27 @@
             }
             chipsEl.innerHTML = writingSelectedWords.map((w, idx) => {
                 const shortMeaning = getShortWritingMeaning(w.meaning);
+                const used = isTargetWordUsedInText(w.word, answerText);
+                const chipCls = used
+                    ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                    : 'bg-white border-teal-200 text-neutral-800';
+                const meaningCls = used ? 'text-emerald-700' : 'text-teal-700';
                 return `
-                    <span title="${escapeHtml(w.meaning || '')}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-white border border-amber-300 text-neutral-800">
+                    <span title="${escapeHtml(w.meaning || '')}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl border transition-colors ${chipCls}">
                         <span class="flex flex-col leading-tight text-left">
-                            <span class="text-xs font-extrabold text-neutral-900">${escapeHtml(w.word)}</span>
-                            <span class="text-[10px] font-semibold text-amber-700 truncate max-w-[150px]">${escapeHtml(shortMeaning)}</span>
+                            <span class="text-xs font-extrabold">${used ? '✓ ' : ''}${escapeHtml(w.word)}</span>
+                            <span class="text-[10px] font-semibold ${meaningCls} truncate max-w-[150px]">${escapeHtml(shortMeaning)}</span>
                         </span>
                         <button type="button" data-remove-writing-idx="${idx}" aria-label="Bỏ từ ${escapeHtml(w.word)}" class="text-neutral-400 hover:text-rose-600 font-black leading-none px-0.5 text-sm">×</button>
                     </span>
                 `;
             }).join('');
+        }
+
+        function loadMoreWritingPickerWords() {
+            writingPickerLimit += 120;
+            playSfx('click');
+            renderWritingWordPicker();
         }
 
         function renderWritingWordPicker() {
@@ -5108,6 +5247,10 @@
             const topicVal = document.getElementById('writingTopicSelect')?.value || 'ALL';
             const pool = getWritingTopicPool();
             const q = String(document.getElementById('writingWordSearch')?.value || '').trim().toLowerCase();
+            if (q !== lastWritingSearchQuery) {
+                writingPickerLimit = 120;
+                lastWritingSearchQuery = q;
+            }
             const filtered = q
                 ? pool.filter(w =>
                     String(w.word || '').toLowerCase().includes(q) ||
@@ -5125,12 +5268,14 @@
                 return;
             }
 
-            listEl.innerHTML = filtered.slice(0, 120).map(w => {
+            const visibleItems = filtered.slice(0, writingPickerLimit);
+            const remaining = filtered.length - visibleItems.length;
+            const cardsHtml = visibleItems.map(w => {
                 const selected = isWritingWordSelected(w);
                 const shortMeaning = getShortWritingMeaning(w.meaning);
                 const cls = selected
-                    ? 'bg-[#FACC15] border-[#111111] text-[#111111]'
-                    : 'bg-white border-neutral-300 text-neutral-800 hover:border-[#111111]';
+                    ? 'bg-[#CCFBF1] border-[#0D9488] text-[#0F2926]'
+                    : 'bg-white border-neutral-300 text-neutral-800 hover:border-[#0D9488]';
                 return `
                     <button type="button" title="${escapeHtml(w.meaning || '')}" data-pick-writing-id="${escapeHtml(String(w.id))}" class="flex flex-col items-start text-left px-3 py-1.5 rounded-xl border transition leading-tight ${cls}">
                         <span class="text-xs font-extrabold">${selected ? '✓ ' : ''}${escapeHtml(w.word)}</span>
@@ -5138,6 +5283,12 @@
                     </button>
                 `;
             }).join('');
+
+            const moreBtnHtml = remaining > 0
+                ? `<div class="w-full pt-1.5 flex justify-center"><button type="button" onclick="loadMoreWritingPickerWords()" class="px-4 py-1.5 rounded-full bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 text-xs font-extrabold transition-colors">Xem thêm (${remaining} từ còn lại)</button></div>`
+                : '';
+
+            listEl.innerHTML = cardsHtml + moreBtnHtml;
         }
 
         function toggleWritingWordPicker(forceOpen = null) {
@@ -5168,22 +5319,27 @@
                 writingSelectedWords.push(wordObj);
             }
             playSfx('click');
-            renderWritingTargetChips();
+            updateWritingLiveFeedback();
             renderWritingWordPicker();
         }
 
         function clearWritingSelectedWords() {
             writingSelectedWords = [];
             playSfx('click');
-            renderWritingTargetChips();
+            updateWritingLiveFeedback();
             renderWritingWordPicker();
         }
 
         function onWritingTopicChange() {
             const searchEl = document.getElementById('writingWordSearch');
             if (searchEl) searchEl.value = '';
-            pickWritingWords();
-            renderWritingWordPicker();
+            writingPickerLimit = 120;
+            lastWritingSearchQuery = '';
+            if (writingSelectedWords.length === 0) {
+                pickWritingWords();
+            } else {
+                renderWritingWordPicker();
+            }
         }
 
         function pickWritingWords() {
@@ -5193,7 +5349,7 @@
 
             if (targetCount <= 0) {
                 writingSelectedWords = [];
-                renderWritingTargetChips();
+                updateWritingLiveFeedback();
                 renderWritingWordPicker();
                 return;
             }
@@ -5209,7 +5365,7 @@
                 }
             }
             writingSelectedWords = picked.slice(0, targetCount);
-            renderWritingTargetChips();
+            updateWritingLiveFeedback();
             renderWritingWordPicker();
         }
 
@@ -5220,7 +5376,7 @@
                 if (!Number.isNaN(idx) && idx >= 0 && idx < writingSelectedWords.length) {
                     writingSelectedWords.splice(idx, 1);
                     playSfx('click');
-                    renderWritingTargetChips();
+                    updateWritingLiveFeedback();
                     renderWritingWordPicker();
                 }
                 return;
@@ -5740,15 +5896,78 @@
             }
         }
 
+        const NOTEBOOK_PAGE_SIZE = 50;
+        let notebookCurrentPage = 1;
+        let pendingDeleteTopicName = '';
+
+        function onNotebookFilterChange() {
+            notebookCurrentPage = 1;
+            renderDeckList();
+        }
+
+        function setNotebookPage(page) {
+            notebookCurrentPage = Math.max(1, Number(page) || 1);
+            playSfx('click');
+            renderDeckList();
+            const tabEl = document.getElementById('tab-notebook');
+            if (tabEl) tabEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        function openDeleteTopicModal() {
+            const topicFilter = document.getElementById('notebookTopicFilter')?.value || 'ALL';
+            if (topicFilter === 'ALL') return;
+            const count = vocabDeck.filter(w => (w.topic || 'Chưa phân loại') === topicFilter).length;
+            if (count <= 0) return;
+            pendingDeleteTopicName = topicFilter;
+            const desc = document.getElementById('deleteTopicModalDesc');
+            if (desc) {
+                desc.textContent = `Bạn có chắc muốn xóa toàn bộ ${count} từ thuộc chủ đề "${topicFilter}" khỏi sổ tay không? Hành động này không thể hoàn tác.`;
+            }
+            document.getElementById('deleteTopicModal')?.classList.remove('hidden');
+            playSfx('click');
+        }
+
+        function confirmDeleteSelectedTopic() {
+            const topicName = pendingDeleteTopicName;
+            if (!topicName) return;
+            const before = vocabDeck.length;
+            vocabDeck = vocabDeck.filter(w => (w.topic || 'Chưa phân loại') !== topicName);
+            const removed = before - vocabDeck.length;
+            pendingDeleteTopicName = '';
+            closeModal('deleteTopicModal');
+            if (removed > 0) {
+                const topicSel = document.getElementById('notebookTopicFilter');
+                if (topicSel) topicSel.value = 'ALL';
+                notebookCurrentPage = 1;
+                saveDeckToStorage();
+                refreshAllViews();
+                playSfx('correct');
+                showToast(`Đã xóa chủ đề "${topicName}" (${removed} từ).`, 'success');
+            }
+        }
+
         function renderDeckList() {
             const container = document.getElementById('deckListContainer');
+            const paginationEl = document.getElementById('notebookPagination');
+            const deleteTopicBtn = document.getElementById('btnDeleteSelectedTopic');
             if (!container) return;
 
             const q = (document.getElementById('notebookSearchInput')?.value || '').trim().toLowerCase();
             const topicFilter = document.getElementById('notebookTopicFilter')?.value || 'ALL';
+            const masteryFilter = document.getElementById('notebookMasteryFilter')?.value || 'ALL';
+
+            if (deleteTopicBtn) {
+                const showBulkDelete = topicFilter !== 'ALL' && vocabDeck.some(w => (w.topic || 'Chưa phân loại') === topicFilter);
+                deleteTopicBtn.classList.toggle('hidden', !showBulkDelete);
+            }
 
             const filtered = vocabDeck.filter(w => {
                 if (topicFilter !== 'ALL' && (w.topic || 'Chưa phân loại') !== topicFilter) return false;
+                const lvl = Math.min(5, Math.max(0, Number(w.mastery) || 0));
+                if (masteryFilter === '0' && lvl !== 0) return false;
+                if (masteryFilter === '1-5' && (lvl < 1 || lvl > 5)) return false;
+                if (['1', '2', '3', '4', '5'].includes(masteryFilter) && lvl !== Number(masteryFilter)) return false;
+                if (masteryFilter === 'leech' && (Number(w.wrongCount) || 0) < 2) return false;
                 if (!q) return true;
                 return (
                     w.word.toLowerCase().includes(q) ||
@@ -5759,8 +5978,14 @@
 
             if (filtered.length === 0) {
                 container.innerHTML = `<div class="text-center py-8 text-sm font-bold text-neutral-400">Không tìm thấy từ vựng nào phù hợp.</div>`;
+                if (paginationEl) paginationEl.innerHTML = '';
                 return;
             }
+
+            const totalPages = Math.max(1, Math.ceil(filtered.length / NOTEBOOK_PAGE_SIZE));
+            notebookCurrentPage = Math.min(Math.max(1, notebookCurrentPage), totalPages);
+            const startIdx = (notebookCurrentPage - 1) * NOTEBOOK_PAGE_SIZE;
+            const pageItems = filtered.slice(startIdx, startIdx + NOTEBOOK_PAGE_SIZE);
 
             const lvlBadgeColors = {
                 0: 'bg-neutral-200 text-neutral-700',
@@ -5771,15 +5996,15 @@
                 5: 'bg-indigo-100 text-indigo-800'
             };
 
-            container.innerHTML = filtered.map(w => {
+            container.innerHTML = pageItems.map(w => {
                 const safeId = Math.trunc(Number(w.id)) || 0;
                 const lvl = Math.min(5, Math.max(0, Number(w.mastery) || 0));
                 const srs = getWordSrsStatus(w);
                 return `
-                    <div class="rounded-2xl bg-white border-2 border-neutral-100 hover:border-amber-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors">
+                    <div class="rounded-2xl bg-white border-2 border-neutral-100 hover:border-teal-200 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-colors">
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
-                                <button type="button" data-word="${escapeHtml(w.word)}" onclick="speakText(this.dataset.word)" aria-label="Nghe phát âm ${escapeHtml(w.word)}" class="w-8 h-8 rounded-full bg-amber-50 hover:bg-amber-100 flex items-center justify-center text-sm"><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg></button>
+                                <button type="button" data-word="${escapeHtml(w.word)}" onclick="speakText(this.dataset.word)" aria-label="Nghe phát âm ${escapeHtml(w.word)}" class="w-8 h-8 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-800 flex items-center justify-center text-sm"><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg></button>
                                 <span class="text-sm sm:text-base font-extrabold text-neutral-900">${escapeHtml(w.word)}</span>
                                 <span class="text-xs font-bold text-neutral-400">(${escapeHtml(w.pos)})</span>
                                 ${w.phonetic ? `<span class="text-xs font-semibold text-neutral-400">${escapeHtml(w.phonetic)}</span>` : ''}
@@ -5789,11 +6014,11 @@
                             ${w.example ? `<div class="text-[11px] font-semibold text-neutral-400 italic mt-0.5 ml-9">${escapeHtml(w.example)}</div>` : ''}
                         </div>
                         <div class="flex items-center gap-1.5 self-end sm:self-center shrink-0">
-                            <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[10px] font-extrabold">${srs.reason}</span>
+                            <span class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 text-[10px] font-extrabold">${srs.reason}</span>
                             <button type="button" onclick="cycleWordMastery(${safeId})" title="Bấm để đổi nhanh cấp độ" class="px-2.5 py-1 rounded-full text-[11px] font-extrabold ${lvlBadgeColors[lvl]} hover:opacity-80">
                                 Cấp ${lvl} 
                             </button>
-                            <button type="button" onclick="openEditWordModal(${safeId})" title="Sửa thông tin từ" aria-label="Sửa từ ${escapeHtml(w.word)}" class="w-9 h-9 rounded-full hover:bg-amber-50 text-neutral-500 hover:text-amber-700 flex items-center justify-center text-sm">
+                            <button type="button" onclick="openEditWordModal(${safeId})" title="Sửa thông tin từ" aria-label="Sửa từ ${escapeHtml(w.word)}" class="w-9 h-9 rounded-full hover:bg-teal-50 text-neutral-500 hover:text-teal-700 flex items-center justify-center text-sm">
                                 <svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>
                             </button>
                             <button type="button" onclick="deleteWordById(${safeId})" title="Xóa từ" aria-label="Xóa từ ${escapeHtml(w.word)}" class="w-9 h-9 rounded-full hover:bg-rose-50 text-neutral-400 hover:text-rose-600 flex items-center justify-center text-sm">
@@ -5803,6 +6028,22 @@
                     </div>
                 `;
             }).join('');
+
+            if (paginationEl) {
+                const endIdx = Math.min(filtered.length, startIdx + pageItems.length);
+                const infoHtml = `<span class="text-xs font-bold text-neutral-500">Hiển thị ${startIdx + 1}–${endIdx} / ${filtered.length} từ (Trang ${notebookCurrentPage}/${totalPages})</span>`;
+                if (totalPages > 1) {
+                    paginationEl.innerHTML = `
+                        ${infoHtml}
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="setNotebookPage(${notebookCurrentPage - 1})" ${notebookCurrentPage <= 1 ? 'disabled' : ''} class="btn-ghost px-3.5 py-1.5 rounded-full text-xs font-extrabold">← Trước</button>
+                            <button type="button" onclick="setNotebookPage(${notebookCurrentPage + 1})" ${notebookCurrentPage >= totalPages ? 'disabled' : ''} class="btn-ghost px-3.5 py-1.5 rounded-full text-xs font-extrabold">Sau →</button>
+                        </div>
+                    `;
+                } else {
+                    paginationEl.innerHTML = infoHtml;
+                }
+            }
         }
 
         function openEditWordModal(id) {
@@ -6077,6 +6318,11 @@
             refreshAllViews();
             restoreWritingConfig();
             pickWritingWords();
+            updateWritingLiveFeedback();
+            const initialHashTab = window.location.hash.replace(/^#/, '').trim().toLowerCase();
+            if (VALID_HASH_TABS.has(initialHashTab) && initialHashTab !== 'review') {
+                switchTab(initialHashTab, { skipHash: true, silent: true });
+            }
             await initAppConfigAndSession();
             try {
                 const params = new URLSearchParams(window.location.search);

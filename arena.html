@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -49,6 +49,10 @@
                 <button type="button" id="btnAdminExamManager" onclick="window.IeltsArena.openAdminExamsModal()" class="hidden px-3 py-1.5 rounded-xl bg-amber-400/15 border border-amber-400/60 text-amber-800 hover:bg-amber-400/25 text-xs font-extrabold">
                     Admin · Kho đề
                 </button>
+                <button type="button" id="btnArenaThemeToggle" onclick="window.IeltsArena.toggleArenaTheme()" aria-label="Chuyển giao diện Sáng / Tối" aria-pressed="false" class="arena-back-btn px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1">
+                    <span id="arenaThemeIcon">🌙</span>
+                    <span id="arenaThemeLabel" class="hidden sm:inline">Tối</span>
+                </button>
                 <button type="button" onclick="window.IeltsArena.openRulesModal()" class="arena-back-btn px-3 py-1.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1" aria-label="Xem luật chơi Đấu trường">
                     <span>?</span>
                     <span class="hidden sm:inline">Luật chơi</span>
@@ -88,7 +92,7 @@
             </aside>
 
             <!-- CENTER COLUMN (6 cols): RANK CREST & TÌM TRẬN -->
-            <div class="lg:col-span-6 space-y-5">
+            <div class="lg:col-span-6 order-first lg:order-none space-y-5">
                 <div class="arena-hero-stage p-5 sm:p-7 text-center space-y-5">
                     <!-- Giant Rank Emblem Pedestal -->
                     <div class="flex flex-col items-center gap-2">
@@ -113,7 +117,7 @@
                     <!-- RP Progress Bar -->
                     <div class="max-w-md mx-auto space-y-1.5">
                         <div class="w-full h-3 rounded-full bg-[#E6F4F0] border border-[#CBE5DF] overflow-hidden">
-                            <div id="arenaRpBar" class="h-full rounded-full bg-gradient-to-r from-[#D91B42] via-[#F97316] to-[#FACC15] transition-all duration-500" style="width: 0%;"></div>
+                            <div id="arenaRpBar" class="h-full rounded-full bg-gradient-to-r from-[#0D9488] via-[#14B8A6] to-[#D97706] transition-all duration-500" style="width: 0%;"></div>
                         </div>
                         <div id="arenaNextTierText" class="text-xs font-bold text-[#557470] font-mono">Còn 66 RP để lên ĐỒNG II</div>
                     </div>
@@ -167,6 +171,7 @@
                         <span class="text-[11px] font-bold text-[#557470] font-mono">Top 100 &amp; ≥2000 RP → IMMORTAL</span>
                     </div>
                     <div id="arenaTierLadder" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+                    <div id="arenaTierInfoCard" class="hidden rounded-xl bg-[#F2FAF8] border border-[#94CFC1] p-3.5 flex items-start justify-between gap-3 text-left"></div>
                 </div>
 
                 <!-- Match History Panel -->
@@ -251,9 +256,16 @@
                                 Ghi chú
                             </button>
                         </div>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-2.5 py-1.5 rounded-lg bg-amber-100 border border-amber-400 hover:bg-amber-200 text-[11px] font-extrabold text-amber-950">
-                            + Lưu từ
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <div class="inline-flex items-center rounded-lg border border-[#B6DCD3] bg-[#F2FAF8] overflow-hidden" role="group" aria-label="Cỡ chữ bài đọc">
+                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.adjustPassageFont(-1)" title="Giảm cỡ chữ" aria-label="Giảm cỡ chữ" class="px-2 py-1 text-[11px] font-extrabold text-[#0F2926] hover:bg-[#E6F4F0]">A−</button>
+                                <span id="arenaFontSizeLabel" class="px-1.5 text-[10px] font-extrabold text-[#0F766E] font-mono">15px</span>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.adjustPassageFont(1)" title="Tăng cỡ chữ" aria-label="Tăng cỡ chữ" class="px-2 py-1 text-[11px] font-extrabold text-[#0F2926] hover:bg-[#E6F4F0]">A+</button>
+                            </div>
+                            <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-2.5 py-1.5 rounded-lg bg-amber-100 border border-amber-400 hover:bg-amber-200 text-[11px] font-extrabold text-amber-950">
+                                + Lưu từ
+                            </button>
+                        </div>
                     </div>
 
                     <!-- Floating Selection Popover -->
@@ -477,6 +489,24 @@
             </ul>
             <div class="pt-2 text-right">
                 <button type="button" onclick="window.IeltsArena.closeRulesModal()" class="px-5 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-extrabold">Đã hiểu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- IN-APP JADE-WHITE DIALOG MODAL (replaces native confirm/prompt) -->
+    <div id="arenaDialogModal" class="hidden fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="arenaDialogTitle">
+        <div class="arena-panel w-full max-w-md p-5 sm:p-6 space-y-4 border-2 border-[#0D9488] shadow-2xl">
+            <div class="flex items-start justify-between gap-2">
+                <h2 id="arenaDialogTitle" class="text-base font-extrabold text-[#0F2926]">Xác nhận</h2>
+                <button type="button" id="arenaDialogCloseBtn" aria-label="Đóng hộp thoại" class="w-7 h-7 rounded-lg bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-[#335450] text-xs font-extrabold shrink-0">✕</button>
+            </div>
+            <p id="arenaDialogMessage" class="text-xs sm:text-sm font-semibold text-[#335450] leading-relaxed whitespace-pre-line"></p>
+            <div id="arenaDialogInputWrap" class="hidden">
+                <input id="arenaDialogInput" type="text" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F2FAF8] border-2 border-[#B6DCD3] focus:border-[#0D9488] text-xs sm:text-sm font-bold text-[#0F2926] placeholder:text-[#64827E] focus:outline-none">
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" id="arenaDialogCancelBtn" class="arena-back-btn px-4 py-2 rounded-xl text-xs font-extrabold">Hủy</button>
+                <button type="button" id="arenaDialogConfirmBtn" class="px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold transition-colors">Xác nhận</button>
             </div>
         </div>
     </div>

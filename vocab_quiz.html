@@ -294,6 +294,50 @@
     <!-- Main Container (Full Focus Workspace — Zero Top KPI Clutter) -->
     <div id="appThreeColShell" class="relative z-10 max-w-6xl mx-auto px-3 sm:px-6 py-4 pb-28 md:pb-10 space-y-4">
 
+        <!-- Non-Blocking Inline Band Onboarding Banner (A3) -->
+        <div id="bandOnboardingModal" class="hidden rounded-2xl bg-gradient-to-r from-[#F0FDF9] via-white to-[#FEFCE8] border-2 border-[#0D9488]/40 shadow-sm p-4 sm:p-5 space-y-3" role="region" aria-labelledby="bandOnboardingTitle">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img src="/static/mascot/mascot_logo.png" alt="VocabDaily" class="w-10 h-10 rounded-xl border border-[#CBE5DF] bg-white p-1 object-contain shrink-0">
+                    <div class="min-w-0">
+                        <h2 id="bandOnboardingTitle" class="text-sm sm:text-base font-extrabold text-neutral-900">Mục tiêu IELTS của bạn là gì?</h2>
+                        <p id="bandOnboardingTrustNote" class="text-[11px] font-bold text-teal-800 mt-0.5">✓ Chọn 1 mức để mở lộ trình phù hợp · Miễn phí trọn bộ Band 4.5–5.0, học ngay không cần đăng ký</p>
+                    </div>
+                </div>
+                <button type="button" onclick="window.VocabCourses && window.VocabCourses.dismissOnboarding()" aria-label="Đóng gợi ý chọn Band" class="w-8 h-8 rounded-lg border border-[#CBE5DF] bg-white hover:bg-neutral-100 text-neutral-600 font-extrabold text-xs shrink-0 flex items-center justify-center">✕</button>
+            </div>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                <button type="button" onclick="window.VocabCourses.pickOnboardingBand('b45')" class="text-left p-3 rounded-xl border border-[#CBE5DF] bg-white hover:border-[#0D9488] hover:bg-[#F0FDF9] transition-colors space-y-0.5">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-xs sm:text-sm font-extrabold text-neutral-900">Band 4.5–5.0</span>
+                        <span class="px-1.5 py-0.5 rounded bg-[#16A34A] text-white text-[9px] font-extrabold">FREE</span>
+                    </div>
+                    <div class="text-[11px] font-semibold text-neutral-600">3,267 từ nền tảng</div>
+                </button>
+                <button type="button" onclick="window.VocabCourses.pickOnboardingBand('b6')" class="text-left p-3 rounded-xl border border-[#CBE5DF] bg-white hover:border-[#0D9488] hover:bg-[#F0FDF9] transition-colors space-y-0.5">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-xs sm:text-sm font-extrabold text-neutral-900">Band 6.0</span>
+                        <span class="px-1.5 py-0.5 rounded bg-[#CCFBF1] text-[#0F766E] text-[9px] font-extrabold">BETA</span>
+                    </div>
+                    <div class="text-[11px] font-semibold text-neutral-600">6,666 từ · 26 chủ đề</div>
+                </button>
+                <button type="button" onclick="window.VocabCourses.pickOnboardingBand('b7')" class="text-left p-3 rounded-xl border border-[#CBE5DF] bg-white hover:border-[#0D9488] hover:bg-[#F0FDF9] transition-colors space-y-0.5">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-xs sm:text-sm font-extrabold text-neutral-900">Band 7.0</span>
+                        <span class="px-1.5 py-0.5 rounded bg-[#CCFBF1] text-[#0F766E] text-[9px] font-extrabold">BETA</span>
+                    </div>
+                    <div class="text-[11px] font-semibold text-neutral-600">12,971 từ học thuật</div>
+                </button>
+                <button type="button" onclick="window.VocabCourses.pickOnboardingBand('b8')" class="text-left p-3 rounded-xl border border-[#CBE5DF] bg-white hover:border-[#0D9488] hover:bg-[#F0FDF9] transition-colors space-y-0.5">
+                    <div class="flex items-center justify-between gap-1">
+                        <span class="text-xs sm:text-sm font-extrabold text-neutral-900">Band 8.0+</span>
+                        <span class="px-1.5 py-0.5 rounded bg-[#0F766E] text-white text-[9px] font-extrabold">BETA</span>
+                    </div>
+                    <div class="text-[11px] font-semibold text-neutral-600">13,144 idiom &amp; sắc thái</div>
+                </button>
+            </div>
+        </div>
+
         <!-- Center Main Column (Full Width, Compact Padding) -->
         <main class="w-full bg-white rounded-2xl border-2 border-[#CBE5DF] p-4 sm:p-5 space-y-4">
             <h1 class="sr-only">VocabDaily — Luyện từ vựng tiếng Anh và IELTS</h1>
@@ -494,7 +538,7 @@
                                         <span class="text-xs sm:text-sm font-extrabold">7 ngày gần nhất</span>
                                     </div>
                                     <div class="flex items-center gap-3 text-[10px] font-bold text-neutral-500">
-                                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-[#ffcb08]/70 inline-block"></span>Lượt ôn</span>
+                                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-[#0D9488]/70 inline-block"></span>Lượt ôn</span>
                                         <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-[#16A34A] inline-block"></span>Đúng</span>
                                     </div>
                                 </div>
@@ -629,9 +673,14 @@
                                     Kiểm tra
                                 </button>
                             </div>
-                            <button type="button" id="btnGiveUp" onclick="giveUpCurrentQuestion()" aria-label="Mình không nhớ từ này (Esc)" title="Phím tắt: Esc" class="text-xs font-bold text-neutral-500 hover:text-neutral-800 underline underline-offset-4 py-1">
-                                Mình không nhớ từ này
-                            </button>
+                            <div class="flex flex-wrap items-center justify-center gap-4">
+                                <button type="button" id="btnGiveUp" onclick="giveUpCurrentQuestion()" aria-label="Mình không nhớ từ này (Esc)" title="Phím tắt: Esc" class="text-xs font-bold text-neutral-500 hover:text-neutral-800 underline underline-offset-4 py-1">
+                                    Mình không nhớ từ này
+                                </button>
+                                <button type="button" id="btnQuizMasterNow" onclick="masterCurrentWordNow()" title="Đánh dấu từ này đã thuộc hẳn và đẩy lên Cấp 5" class="text-xs font-bold text-[#0F766E] hover:text-[#0D9488] underline underline-offset-4 py-1">
+                                    ✓ Đã thuộc hẳn (→ Cấp 5)
+                                </button>
+                            </div>
                             <button type="button" id="btnMuteAudioSession" onclick="muteAudioForCurrentSession()" class="hidden text-xs font-bold text-neutral-500 hover:text-neutral-800 underline underline-offset-4 py-1">
                                 Tạm thời không nghe được
                             </button>
@@ -731,7 +780,7 @@
                             ⚡ Học nốt để đạt mục tiêu
                         </button>
                         <button type="button" id="btnRetryWrong" onclick="retryWrongWords()" class="hidden mochi-btn-yellow px-6 py-3 rounded-full text-sm font-extrabold">
-                            <svg class="ic" aria-hidden="true"><use href="#i-repeat"/></svg> Ôn lại các từ sai
+                            <svg class="ic" aria-hidden="true"><use href="#i-repeat"/></svg> <span id="btnRetryWrongLabel">Ôn lại các từ vừa sai</span>
                         </button>
                         <button type="button" id="btnResultBackDash" onclick="backToDashboard()" class="mochi-btn-white px-7 py-3 rounded-full text-sm font-extrabold">
                             Nghỉ tại đây, mai học tiếp
@@ -1001,9 +1050,13 @@
 
                 <!-- User English Translation Box -->
                 <div class="space-y-3">
-                    <textarea id="writingUserAnswer" rows="5" placeholder="Nhập bản dịch tiếng Anh của bạn tại đây..."
+                    <textarea id="writingUserAnswer" rows="5" oninput="updateWritingLiveFeedback()" placeholder="Nhập bản dịch tiếng Anh của bạn tại đây..."
                         class="w-full p-4 rounded-3xl bg-white border-2 border-neutral-200 text-sm sm:text-base font-semibold text-neutral-800 focus:outline-none focus:border-[#16A34A] leading-relaxed"></textarea>
-                    <div class="flex justify-end">
+                    <div id="writingLiveStats" class="flex flex-wrap items-center justify-between gap-2 px-1 text-xs font-bold text-neutral-600">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="writingWordCounter" class="px-2.5 py-1 rounded-full bg-neutral-100 text-neutral-700">0 từ</span>
+                            <span id="writingUsedWordsCount" class="px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">Đã dùng: 0/0 từ mục tiêu</span>
+                        </div>
                         <button type="button" id="btnGradeWriting" onclick="gradeUserWriting()" class="btn-primary px-7 py-3 rounded-full text-sm font-extrabold">
                             <svg class="ic" aria-hidden="true"><use href="#i-bot"/></svg> Chấm bài & Sửa lỗi
                         </button>
@@ -1032,16 +1085,31 @@
                     <h2 class="text-xl sm:text-2xl font-extrabold text-neutral-900"><svg class="ic" aria-hidden="true"><use href="#i-notebook"/></svg> Sổ tay từ vựng</h2>
                 </div>
 
-                <!-- Search Bar -->
-                <div class="flex items-center gap-2 max-w-xl mx-auto">
-                    <div class="relative flex-1">
-                        <input id="notebookSearchInput" type="text" oninput="renderDeckList()" placeholder="Tìm kiếm từ tiếng Anh, nghĩa tiếng Việt hoặc chủ đề..."
+                <!-- Search Bar & Filters -->
+                <div class="flex flex-wrap items-center gap-2 max-w-3xl mx-auto">
+                    <div class="relative flex-1 min-w-[200px]">
+                        <input id="notebookSearchInput" type="text" oninput="onNotebookFilterChange()" placeholder="Tìm kiếm từ tiếng Anh, nghĩa tiếng Việt hoặc chủ đề..."
                             class="w-full pl-4 pr-10 py-3 rounded-full bg-neutral-100 border-2 border-transparent focus:bg-white focus:border-[#16A34A] text-sm font-bold text-neutral-800 focus:outline-none">
                         <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-neutral-400"><svg class="ic" aria-hidden="true"><use href="#i-search"/></svg></span>
                     </div>
-                    <select id="notebookTopicFilter" onchange="renderDeckList()" class="px-3.5 py-3 rounded-full bg-neutral-100 border-2 border-transparent focus:border-[#0D9488] text-xs font-extrabold text-neutral-700 focus:outline-none max-w-[160px]">
+                    <select id="notebookTopicFilter" onchange="onNotebookFilterChange()" aria-label="Lọc theo chủ đề" class="px-3.5 py-3 rounded-full bg-neutral-100 border-2 border-transparent focus:border-[#0D9488] text-xs font-extrabold text-neutral-700 focus:outline-none max-w-[170px]">
                         <option value="ALL">Tất cả chủ đề</option>
                     </select>
+                    <select id="notebookMasteryFilter" onchange="onNotebookFilterChange()" aria-label="Lọc theo cấp độ" class="px-3.5 py-3 rounded-full bg-neutral-100 border-2 border-transparent focus:border-[#0D9488] text-xs font-extrabold text-neutral-700 focus:outline-none">
+                        <option value="ALL">Tất cả cấp độ</option>
+                        <option value="0">Cấp 0 (Từ mới)</option>
+                        <option value="1-5">Cấp 1–5 (Đã học)</option>
+                        <option value="1">Cấp 1</option>
+                        <option value="2">Cấp 2</option>
+                        <option value="3">Cấp 3</option>
+                        <option value="4">Cấp 4</option>
+                        <option value="5">Cấp 5</option>
+                        <option value="leech">🔥 Hay sai</option>
+                    </select>
+                    <button type="button" id="btnDeleteSelectedTopic" onclick="openDeleteTopicModal()" class="hidden px-3.5 py-2.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors">
+                        <svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>
+                        <span>Xóa chủ đề này</span>
+                    </button>
                     <button type="button" id="btnToggleAddWordForm" onclick="toggleAddWordForm()" title="Thêm từ mới vào sổ tay" aria-label="Thêm từ mới vào sổ tay" aria-expanded="false" aria-controls="addWordFormPanel"
                         class="btn-primary w-11 h-11 rounded-full flex items-center justify-center text-lg shrink-0">
                         <svg class="ic ic-lg" aria-hidden="true"><use href="#i-plus"/></svg>
@@ -1094,6 +1162,7 @@
 
                 <!-- Word List -->
                 <div id="deckListContainer" class="space-y-2.5"></div>
+                <div id="notebookPagination" class="flex flex-wrap items-center justify-between gap-2 pt-2"></div>
             </section>
         </main>
     </div>
@@ -1116,7 +1185,7 @@
             <svg class="ic ic-lg" aria-hidden="true"><use href="#i-notebook"/></svg>
             <span>Sổ tay</span>
         </button>
-        <a href="/arena" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold bg-[#111111] text-[#FACC15]">
+        <a href="/arena" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold bg-[#0F766E] text-white border-t-2 border-[#F59E0B]">
             <svg class="ic ic-lg" aria-hidden="true"><use href="#i-trophy"/></svg>
             <span>Đấu trường</span>
         </a>
@@ -1140,9 +1209,14 @@
                     <div id="fbUserDiff" class="hidden text-xs font-extrabold bg-black/15 rounded-xl px-2.5 py-1 mt-1.5"></div>
                 </div>
             </div>
-            <button type="button" id="btnFeedbackNext" onclick="nextQuestion()" class="w-full sm:w-auto px-8 py-3 rounded-full bg-white text-neutral-900 font-extrabold text-sm shadow-md hover:bg-neutral-100 active:scale-95 transition-all shrink-0">
-                Tiếp tục (Enter)
-            </button>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto shrink-0">
+                <button type="button" id="btnFeedbackMasterNow" onclick="masterCurrentWordNow()" class="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/35 text-white font-extrabold text-xs transition-all shrink-0">
+                    ✓ Đã thuộc hẳn (→ Cấp 5)
+                </button>
+                <button type="button" id="btnFeedbackNext" onclick="nextQuestion()" class="w-full sm:w-auto px-8 py-3 rounded-full bg-white text-neutral-900 font-extrabold text-sm shadow-md hover:bg-neutral-100 active:scale-95 transition-all shrink-0">
+                    Tiếp tục (Enter)
+                </button>
+            </div>
         </div>
     </div>
 
@@ -1165,7 +1239,7 @@
             <!-- Yellow Mochi Drawer Header -->
             <div class="account-hub-header relative flex items-center justify-between px-5 py-4 shrink-0">
                 <h3 class="text-base font-extrabold text-neutral-900">Tài khoản & Tiện ích</h3>
-                <button type="button" onclick="closeAccountMenu()" aria-label="Đóng thanh bên tài khoản" class="w-9 h-9 rounded-full bg-white text-[#ffcb08] hover:scale-105 flex items-center justify-center shadow-xs font-extrabold transition-transform">
+                <button type="button" onclick="closeAccountMenu()" aria-label="Đóng thanh bên tài khoản" class="w-9 h-9 rounded-full bg-white text-[#0D9488] hover:scale-105 flex items-center justify-center shadow-xs font-extrabold transition-transform">
                     <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
                 </button>
             </div>
@@ -1260,7 +1334,7 @@
         <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden border border-neutral-200">
             <!-- Yellow Mochi Header -->
             <div class="account-hub-header relative flex items-center justify-center px-5 py-4">
-                <button type="button" onclick="closeModal('authModal')" aria-label="Đóng hộp đăng nhập" class="absolute left-4 w-9 h-9 rounded-full bg-white text-[#ffcb08] hover:scale-105 flex items-center justify-center shadow-xs font-extrabold transition-transform">
+                <button type="button" onclick="closeModal('authModal')" aria-label="Đóng hộp đăng nhập" class="absolute left-4 w-9 h-9 rounded-full bg-white text-[#0D9488] hover:scale-105 flex items-center justify-center shadow-xs font-extrabold transition-transform">
                     <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
                 </button>
                 <h3 id="authModalTitle" class="text-base sm:text-lg font-extrabold text-neutral-900">Đăng nhập / Đăng ký</h3>
@@ -1351,7 +1425,7 @@
         <div class="w-full max-w-3xl bg-white rounded-3xl shadow-2xl overflow-hidden border border-neutral-200 max-h-[92vh] flex flex-col">
             <!-- Yellow Mochi Top Bar -->
             <div class="account-hub-header relative flex items-center justify-center px-5 py-4 shrink-0">
-                <button type="button" onclick="closeModal('accountHubModal')" aria-label="Đóng trung tâm tài khoản" class="absolute left-4 w-9 h-9 rounded-full bg-white text-[#ffcb08] hover:scale-105 flex items-center justify-center shadow-xs font-extrabold transition-transform">
+                <button type="button" onclick="closeModal('accountHubModal')" aria-label="Đóng trung tâm tài khoản" class="absolute left-4 w-9 h-9 rounded-full bg-white text-[#0D9488] hover:scale-105 flex items-center justify-center shadow-xs font-extrabold transition-transform">
                     <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
                 </button>
                 <h3 id="accountHubTitle" class="text-base sm:text-lg font-extrabold text-neutral-900">Cài đặt</h3>
@@ -1801,7 +1875,7 @@
                     </div>
                     <div class="flex items-center justify-end gap-2">
                         <button type="button" onclick="toggleSupportForm(false)" class="px-4 py-2 rounded-xl border border-neutral-200 bg-white text-xs font-bold text-neutral-600 hover:bg-neutral-50">Hủy</button>
-                        <button type="submit" id="supportSubmitBtn" class="px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#e58500] text-white text-xs font-extrabold transition-colors">
+                        <button type="submit" id="supportSubmitBtn" class="px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold transition-colors">
                             Gửi yêu cầu
                         </button>
                     </div>
@@ -1863,53 +1937,40 @@
         </div>
     </div>
 
-    <!-- ================= MODAL 6: ONBOARDING 10 GIÂY CHỌN MỤC TIÊU BAND ================= -->
-    <div id="bandOnboardingModal" onclick="if(event.target===this)window.VocabCourses && window.VocabCourses.dismissOnboarding()" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="bandOnboardingTitle">
-        <div class="w-full max-w-xl bg-white rounded-2xl border-2 border-[#CBE5DF] shadow-xl p-6 space-y-5">
-            <div class="flex items-start justify-between gap-3">
-                <div class="flex items-center gap-3">
-                    <img src="/static/mascot/mascot_logo.png" alt="VocabDaily" class="w-12 h-12 rounded-xl border-2 border-[#CBE5DF] bg-[#FEFCE8] p-1 object-contain shrink-0">
-                    <div>
-                        <h2 id="bandOnboardingTitle" class="text-lg sm:text-xl font-extrabold text-neutral-900">Mục tiêu IELTS của bạn là gì?</h2>
-                        <p class="text-xs font-semibold text-neutral-600 mt-0.5">Chọn 1 mức để mở sẵn lộ trình từ vựng phù hợp (có thể đổi bất cứ lúc nào).</p>
-                        <p id="bandOnboardingTrustNote" class="text-[11px] font-extrabold text-emerald-700 mt-1">✓ Miễn phí trọn bộ Band 4.5–5.0 · Học thử ngay không cần thẻ hay đăng ký</p>
-                    </div>
-                </div>
-                <button type="button" onclick="window.VocabCourses && window.VocabCourses.dismissOnboarding()" aria-label="Bỏ qua" class="w-8 h-8 rounded-lg border-2 border-[#CBE5DF] bg-white hover:bg-neutral-100 font-extrabold text-xs">✕</button>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <button type="button" onclick="window.VocabCourses.pickOnboardingBand('b45')" class="text-left p-4 rounded-xl border-2 border-[#CBE5DF] bg-[#F0FDF4] hover:bg-emerald-100 shadow-xs space-y-1 transition-colors">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="text-sm font-extrabold text-neutral-900">Band 4.5–5.0</span>
-                        <span class="px-2 py-0.5 rounded bg-[#16A34A] text-white text-[10px] font-extrabold">MIỄN PHÍ TRỌN BỘ</span>
-                    </div>
-                    <div class="text-xs font-semibold text-neutral-700">3,267 từ nền tảng · Gợi ý 120 ngày</div>
-                </button>
-                <button type="button" onclick="window.VocabCourses.pickOnboardingBand('b6')" class="text-left p-4 rounded-xl border-2 border-[#CBE5DF] bg-white hover:bg-[#FEFCE8] shadow-xs space-y-1 transition-colors">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="text-sm font-extrabold text-neutral-900">Band 6.0</span>
-                        <span class="px-2 py-0.5 rounded bg-[#CCFBF1] border border-[#CBE5DF] text-[#111111] text-[10px] font-extrabold">MIỄN PHÍ BETA</span>
-                    </div>
-                    <div class="text-xs font-semibold text-neutral-700">6,666 từ theo 26 chủ đề · Gợi ý 180 ngày</div>
-                </button>
-                <button type="button" onclick="window.VocabCourses.pickOnboardingBand('b7')" class="text-left p-4 rounded-xl border-2 border-[#CBE5DF] bg-white hover:bg-[#FEFCE8] shadow-xs space-y-1 transition-colors">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="text-sm font-extrabold text-neutral-900">Band 7.0</span>
-                        <span class="px-2 py-0.5 rounded bg-[#CCFBF1] border border-[#CBE5DF] text-[#111111] text-[10px] font-extrabold">MIỄN PHÍ BETA</span>
-                    </div>
-                    <div class="text-xs font-semibold text-neutral-700">12,971 từ học thuật &amp; collocation · 240 ngày</div>
-                </button>
-                <button type="button" onclick="window.VocabCourses.pickOnboardingBand('b8')" class="text-left p-4 rounded-xl border-2 border-[#CBE5DF] bg-white hover:bg-[#FEFCE8] shadow-xs space-y-1 transition-colors">
-                    <div class="flex items-center justify-between gap-1">
-                        <span class="text-sm font-extrabold text-neutral-900">Band 8.0+</span>
-                        <span class="px-2 py-0.5 rounded bg-[#111111] text-[#FACC15] text-[10px] font-extrabold">MIỄN PHÍ BETA</span>
-                    </div>
-                    <div class="text-xs font-semibold text-neutral-700">13,144 idiom &amp; sắc thái · 270 ngày</div>
+    <!-- ================= MODAL 6: ĐỔI TÊN CHỦ ĐỀ (IN-APP) ================= -->
+    <div id="renameTopicModal" onclick="if(event.target===this)closeModal('renameTopicModal')" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="renameTopicModalTitle">
+        <form onsubmit="submitRenameTopicModal(event)" class="w-full max-w-md bg-white rounded-3xl border-2 border-[#CBE5DF] shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <h3 id="renameTopicModalTitle" class="text-base sm:text-lg font-extrabold text-neutral-900">Đổi tên chủ đề</h3>
+                <button type="button" onclick="closeModal('renameTopicModal')" aria-label="Đóng hộp đổi tên chủ đề" class="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-500 flex items-center justify-center">
+                    <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
                 </button>
             </div>
-            <div class="flex items-center justify-between gap-2 pt-1">
-                <span class="text-[11px] font-semibold text-neutral-500">Tất cả 4 khóa đang mở miễn phí trong giai đoạn trải nghiệm.</span>
-                <button type="button" onclick="window.VocabCourses && window.VocabCourses.dismissOnboarding()" class="text-xs font-extrabold text-neutral-600 hover:text-neutral-900 underline">Bỏ qua, tự khám phá</button>
+            <div>
+                <label for="renameTopicInput" class="block text-xs font-bold text-neutral-600 mb-1.5">Tên chủ đề mới</label>
+                <input id="renameTopicInput" type="text" required maxlength="120" placeholder="Nhập tên mới cho chủ đề..."
+                    class="bento-input w-full px-4 py-2.5 rounded-2xl text-sm font-bold">
+            </div>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" onclick="closeModal('renameTopicModal')" class="btn-ghost px-4 py-2 rounded-full text-xs font-extrabold">Hủy</button>
+                <button type="submit" class="btn-primary px-5 py-2 rounded-full text-xs font-extrabold">Lưu tên mới</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ================= MODAL 7: XÁC NHẬN XÓA CHỦ ĐỀ ================= -->
+    <div id="deleteTopicModal" onclick="if(event.target===this)closeModal('deleteTopicModal')" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="deleteTopicModalTitle">
+        <div class="w-full max-w-md bg-white rounded-3xl border-2 border-rose-200 shadow-2xl p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+                <h3 id="deleteTopicModalTitle" class="text-base sm:text-lg font-extrabold text-rose-700">Xóa toàn bộ chủ đề?</h3>
+                <button type="button" onclick="closeModal('deleteTopicModal')" aria-label="Đóng hộp xác nhận xóa chủ đề" class="w-8 h-8 rounded-full hover:bg-neutral-100 text-neutral-500 flex items-center justify-center">
+                    <svg class="ic" aria-hidden="true"><use href="#i-x"/></svg>
+                </button>
+            </div>
+            <p id="deleteTopicModalDesc" class="text-sm font-semibold text-neutral-700 leading-relaxed"></p>
+            <div class="flex items-center justify-end gap-2 pt-1">
+                <button type="button" onclick="closeModal('deleteTopicModal')" class="btn-ghost px-4 py-2 rounded-full text-xs font-extrabold">Hủy</button>
+                <button type="button" onclick="confirmDeleteSelectedTopic()" class="px-5 py-2 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition-colors">Xóa chủ đề này</button>
             </div>
         </div>
     </div>
