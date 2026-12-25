@@ -168,6 +168,133 @@ class TestMatchmaking(unittest.TestCase):
             httpd.server_close()
             tmp.cleanup()
 
+    def test_pvp_disconnect_and_match_timeout_auto_forfeit(self):
+        clk = FakeClock(20000.0)
+        mm = MatchmakingManager(bot_fallback_sec=60.0, ready_timeout_sec=15.0, clock=clk)
+        mm.join_queue(actor_key="user:1", user_id=1, guest_key="g1", display_name="P1", tier=2, rp=250)
+        mm.join_queue(actor_key="user:2", user_id=2, guest_key="g2", display_name="P2", tier=2, rp=250)
+
+        fake_exam = {"id": "de-05", "rankTier": 2, "totalQuestions": 13}
+        st = mm.poll_status("user:1", exam_picker=lambda t, u: fake_exam)
+        room_id = st["roomId"]
+        launch_cb = lambda rm: {
+            "user:1": {"matchId": 101, "exam": fake_exam},
+            "user:2": {"matchId": 102, "exam": fake_exam},
+        }
+        mm.respond_ready("user:1", room_id=room_id, accept=True, launch_callback=launch_cb)
+        mm.respond_ready("user:2", room_id=room_id, accept=True, launch_callback=launch_cb)
+
+        # Neither submitted yet -> False even after 200s
+        clk.advance(200.0)
+        self.assertFalse(mm.should_forfeit_opponent(101, "user:1"))
+
+        # P2 polls (refreshes lastSeen), P1 submits
+        mm.update_progress(102, "user:2", 5)
+        mm.record_pvp_submission(
+            101, "user:1", correct_count=10, duration_sec=200,
+            answers={}, tab_switches=0, graded={"correctCount": 10, "scorePct": 76.9}, match_band=6.5,
+        )
+        clk.advance(100.0)
+        self.assertFalse(mm.should_forfeit_opponent(101, "user:1"))
+
+        # After 180s without P2 polling -> True for waiting P1, False for unsubmitted P2
+        clk.advance(85.0)
+        self.assertTrue(mm.should_forfeit_opponent(101, "user:1"))
+        self.assertFalse(mm.should_forfeit_opponent(102, "user:2"))
+
+        # If P2 polls again, disconnect timer resets -> False until total match >= 1200s
+        mm.update_progress(102, "user:2", 7)
+        self.assertFalse(mm.should_forfeit_opponent(101, "user:1"))
+        clk.advance(900.0)  # total elapsed >= 1200s
+        mm.update_progress(102, "user:2", 8)
+        self.assertTrue(mm.should_forfeit_opponent(101, "user:1"))
+
+    def test_http_pvp_progress_auto_forfeits_disconnected_opponent(self):
+        tmp = tempfile.TemporaryDirectory()
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        cfg = AppConfig(host="127.0.0.1", port=0, data_dir=tmp.name, static_root=root, quiet_logs=True)
+        httpd = create_http_server(cfg)
+        port = httpd.server_address[1]
+        t = threading.Thread(target=httpd.serve_forever, daemon=True)
+        t.start()
+
+        def req(method, path, body=None, cookie=None):
+            data = json.dumps(body).encode("utf-8") if body is not None else None
+            headers = {"Content-Type": "application/json"}
+            if cookie:
+                headers["Cookie"] = cookie
+            r = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=headers, method=method)
+            try:
+                with urllib.request.urlopen(r, timeout=8) as resp:
+                    return resp.status, resp.headers, json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as e:
+                return e.code, e.headers, json.loads(e.read().decode("utf-8"))
+
+        try:
+            _, h1, _ = req("POST", "/api/auth/register", {"email": "forf1@test.com", "password": "password123", "displayName": "Waiter"})
+            _, h2, _ = req("POST", "/api/auth/register", {"email": "forf2@test.com", "password": "password123", "displayName": "Leaver"})
+            c1 = h1.get("Set-Cookie").split(";")[0]
+            c2 = h2.get("Set-Cookie").split(";")[0]
+
+            req("POST", "/api/arena/queue/join", {"mode": "ranked"}, cookie=c1)
+            req("POST", "/api/arena/queue/join", {"mode": "ranked"}, cookie=c2)
+            _, _, q1 = req("GET", "/api/arena/queue/status", cookie=c1)
+            room_id = q1["roomId"]
+            req("POST", "/api/arena/ready", {"roomId": room_id, "accept": True}, cookie=c1)
+            req("POST", "/api/arena/ready", {"roomId": room_id, "accept": True}, cookie=c2)
+            _, _, q1_m = req("GET", "/api/arena/queue/status", cookie=c1)
+            m1 = q1_m["matchPayload"]
+
+            # P1 submits -> waiting for P2
+            _, _, sub1 = req("POST", "/api/arena/submit", {"matchId": m1["matchId"], "answers": {"1": "wrong"}}, cookie=c1)
+            self.assertTrue(sub1["pendingOpponent"])
+
+            # Simulate P2 disconnecting > 180s ago
+            lroom = httpd.matchmaker.get_live_room_for_match(m1["matchId"])
+            for k, p in lroom.players.items():
+                if not p["submitted"]:
+                    p["lastSeen"] -= 200.0
+
+            # P1 polls progress -> auto-forfeit finalizes cleanly!
+            _, _, prog = req("POST", "/api/arena/match/progress", {"matchId": m1["matchId"], "answeredCount": 13}, cookie=c1)
+            self.assertTrue(prog["finalized"])
+            self.assertIsNotNone(prog["finalResult"])
+            self.assertTrue(prog["finalResult"]["opponent"]["forfeited"])
+            self.assertEqual(prog["finalResult"]["opponent"]["durationSec"], 1200)
+            self.assertEqual(prog["finalResult"]["opponent"]["correctCount"], 0)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+            tmp.cleanup()
+
+    def test_course_progress_state_sync_and_merge(self):
+        from backend.db import merge_vocab_states, sanitize_vocab_state
+
+        # Backward compatibility when absent
+        s0 = sanitize_vocab_state({"deck": []})
+        self.assertEqual(s0["courseProgress"], {})
+
+        # Merge keeps higher currentDay, or newer updatedAt on tie, and unions completedDays
+        cloud = {
+            "deck": [],
+            "courseProgress": {
+                "b45": {"mode": "full", "topics": [], "totalDays": 120, "currentDay": 5, "completedDays": [1, 2, 3, 4], "updatedAt": 1000},
+                "b6": {"mode": "topics", "topics": ["Health"], "totalDays": 40, "currentDay": 3, "completedDays": [1, 2], "updatedAt": 2000},
+            },
+        }
+        local = {
+            "deck": [],
+            "courseProgress": {
+                "b45": {"mode": "full", "topics": [], "totalDays": 120, "currentDay": 8, "completedDays": [5, 6, 7], "updatedAt": 900},
+                "b6": {"mode": "topics", "topics": ["Health", "Work"], "totalDays": 40, "currentDay": 3, "completedDays": [2], "updatedAt": 3000},
+            },
+        }
+        merged = merge_vocab_states(cloud, local)
+        self.assertEqual(merged["courseProgress"]["b45"]["currentDay"], 8)
+        self.assertEqual(merged["courseProgress"]["b45"]["completedDays"], [1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(merged["courseProgress"]["b6"]["topics"], ["Health", "Work"])
+        self.assertEqual(merged["courseProgress"]["b6"]["updatedAt"], 3000)
+
 
 if __name__ == "__main__":
     unittest.main()

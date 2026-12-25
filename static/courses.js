@@ -6,6 +6,7 @@
     'use strict';
 
     const STORAGE_KEY = 'vocabDaily_courses_v1';
+    const PROGRESS_STORAGE_KEY = 'vocabDaily_courseProgress_v1';
     const ONBOARD_KEY = 'vocabDaily_onboarded_v1';
     const ACTIVE_COURSE_KEY = 'vocabDaily_active_course_v1';
 
@@ -31,9 +32,26 @@
             .replace(/'/g, '&#39;');
     }
 
+    function normalizePlanEntry(raw) {
+        if (!raw || typeof raw !== 'object') return null;
+        const totalDays = Math.max(1, Math.min(365, parseInt(raw.totalDays, 10) || 30));
+        const currentDay = Math.max(1, Math.min(totalDays, parseInt(raw.currentDay, 10) || 1));
+        const completedDays = Array.isArray(raw.completedDays)
+            ? Array.from(new Set(raw.completedDays.map((d) => parseInt(d, 10)).filter((d) => d >= 1 && d <= totalDays))).sort((a, b) => a - b)
+            : [];
+        return {
+            mode: raw.mode === 'topics' ? 'topics' : 'full',
+            topics: Array.isArray(raw.topics) ? raw.topics.map((t) => String(t || '').trim()).filter(Boolean) : [],
+            totalDays,
+            currentDay,
+            completedDays,
+            updatedAt: Math.max(0, parseInt(raw.updatedAt, 10) || 0),
+        };
+    }
+
     function loadPlans() {
         try {
-            const raw = localStorage.getItem(STORAGE_KEY);
+            const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(PROGRESS_STORAGE_KEY);
             const parsed = raw ? JSON.parse(raw) : {};
             if (parsed && typeof parsed === 'object') state.plans = parsed;
         } catch (e) {
@@ -41,9 +59,99 @@
         }
     }
 
+    function getProgressState() {
+        loadPlans();
+        const out = {};
+        Object.keys(state.plans || {}).forEach((cid) => {
+            const norm = normalizePlanEntry(state.plans[cid]);
+            if (norm) out[cid] = norm;
+        });
+        return out;
+    }
+
     function savePlans() {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(state.plans));
+            const out = {};
+            Object.keys(state.plans || {}).forEach((cid) => {
+                const norm = normalizePlanEntry(state.plans[cid]);
+                if (norm) out[cid] = norm;
+            });
+            localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify(out));
+        } catch (e) {}
+    }
+
+    function applyProgressState(remoteProgress) {
+        if (!remoteProgress || typeof remoteProgress !== 'object') return false;
+        loadPlans();
+        let changed = false;
+        Object.keys(remoteProgress).forEach((cid) => {
+            const r = normalizePlanEntry(remoteProgress[cid]);
+            if (!r) return;
+            const l = normalizePlanEntry(state.plans[cid]);
+            if (!l) {
+                state.plans[cid] = r;
+                changed = true;
+                return;
+            }
+            const remoteWins = r.currentDay > l.currentDay || (r.currentDay === l.currentDay && r.updatedAt > l.updatedAt);
+            const winner = remoteWins ? r : l;
+            const mergedDone = Array.from(new Set([...(l.completedDays || []), ...(r.completedDays || [])]))
+                .filter((d) => d >= 1 && d <= winner.totalDays)
+                .sort((a, b) => a - b);
+            const next = {
+                mode: winner.mode,
+                topics: winner.topics.slice(),
+                totalDays: winner.totalDays,
+                currentDay: winner.currentDay,
+                completedDays: mergedDone,
+                updatedAt: Math.max(l.updatedAt, r.updatedAt),
+            };
+            if (JSON.stringify(next) !== JSON.stringify(l)) {
+                state.plans[cid] = next;
+                changed = true;
+            }
+        });
+        if (changed) {
+            savePlans();
+            updateDailyCourseNudge();
+            if (state.loaded) renderStorefront();
+        }
+        return changed;
+    }
+
+    async function syncProgressWithServer(pushLocal = false) {
+        try {
+            const getRes = await fetch('/api/vocab/state', {
+                method: 'GET',
+                cache: 'no-store',
+                credentials: 'same-origin',
+            });
+            if (getRes.status === 401 || !getRes.ok) return;
+            const payload = await getRes.json();
+            const remoteState = payload && payload.state ? payload.state : null;
+            if (!remoteState || !Array.isArray(remoteState.deck)) return;
+            const remoteProgress = remoteState.courseProgress && typeof remoteState.courseProgress === 'object'
+                ? remoteState.courseProgress
+                : {};
+            applyProgressState(remoteProgress);
+            const localProgress = getProgressState();
+            const hasDiff = JSON.stringify(localProgress) !== JSON.stringify(remoteProgress);
+            if (!pushLocal && !hasDiff) return;
+            if (!Object.keys(localProgress).length) return;
+            await fetch('/api/vocab/state', {
+                method: 'PUT',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    deck: remoteState.deck,
+                    streakCount: remoteState.streakCount || 0,
+                    writingHistory: Array.isArray(remoteState.writingHistory) ? remoteState.writingHistory : [],
+                    dailyGoal: remoteState.dailyGoal || 15,
+                    dailyLog: remoteState.dailyLog || {},
+                    courseProgress: localProgress,
+                }),
+            });
         } catch (e) {}
     }
 
@@ -457,9 +565,11 @@
             if (!Array.isArray(plan.completedDays)) plan.completedDays = [];
             if (!plan.completedDays.includes(plan.currentDay)) plan.completedDays.push(plan.currentDay);
             if (plan.currentDay < plan.totalDays) plan.currentDay += 1;
+            plan.updatedAt = Date.now();
             try { localStorage.setItem(ACTIVE_COURSE_KEY, course.id); } catch (e) {}
             savePlans();
             updateDailyCourseNudge();
+            syncProgressWithServer(true);
 
             if (typeof window.showToast === 'function') {
                 window.showToast(`Đã nạp ${added} từ mới (${courseTopicTag}) vào Flashcard!`, 'success');
@@ -533,6 +643,7 @@
 
     document.addEventListener('DOMContentLoaded', () => {
         updateDailyCourseNudge();
+        syncProgressWithServer(false);
         try {
             const params = new URLSearchParams(window.location.search);
             const already = localStorage.getItem(ONBOARD_KEY);
@@ -545,6 +656,9 @@
 
     window.VocabCourses = {
         onEnterTab: loadCatalog,
+        getProgressState,
+        applyProgressState,
+        syncProgressWithServer,
         openCourse,
         closeCourseDetail,
         togglePreview,
@@ -583,6 +697,7 @@
             const tw = computeSelectedTotalWords(c, p);
             p.totalDays = p.mode === 'topics' ? Math.max(7, Math.min(365, Math.ceil(tw / 22))) : c.recommendedDays;
             p.currentDay = 1;
+            p.updatedAt = Date.now();
             state.roadmapPage = 0;
             savePlans();
             renderStorefront();
@@ -594,6 +709,7 @@
             const idx = p.topics.indexOf(name);
             if (idx >= 0) p.topics.splice(idx, 1);
             else p.topics.push(name);
+            p.updatedAt = Date.now();
             savePlans();
             renderDetailPanel();
         },
@@ -602,6 +718,7 @@
             if (!c) return;
             const p = getPlan(c);
             p.topics = c.topics.map((t) => t.name);
+            p.updatedAt = Date.now();
             savePlans();
             renderDetailPanel();
         },
@@ -610,6 +727,7 @@
             if (!c) return;
             const p = getPlan(c);
             p.topics = [];
+            p.updatedAt = Date.now();
             savePlans();
             renderDetailPanel();
         },
@@ -619,6 +737,7 @@
             const p = getPlan(c);
             p.totalDays = Math.max(7, Math.min(365, parseInt(val, 10) || c.recommendedDays));
             if (p.currentDay > p.totalDays) p.currentDay = p.totalDays;
+            p.updatedAt = Date.now();
             savePlans();
             renderStorefront();
         },
@@ -627,6 +746,7 @@
             if (!c) return;
             const p = getPlan(c);
             p.currentDay = Math.max(1, Math.min(p.totalDays, Number(d) || 1));
+            p.updatedAt = Date.now();
             savePlans();
             renderDetailPanel();
         },

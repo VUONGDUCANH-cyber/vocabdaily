@@ -122,8 +122,13 @@
                 </a>
             </nav>
 
-            <!-- Right Control: Single Avatar / Menu Dropdown -->
-            <div id="accountMenuWrap" class="relative shrink-0">
+            <!-- Right Control: Guest Sync Pill + Single Avatar / Menu Dropdown -->
+            <div id="accountMenuWrap" class="relative shrink-0 flex items-center gap-1.5">
+                <button type="button" id="guestSyncPill" onclick="openAuthModal('login')" title="Dữ liệu đang lưu tạm trên trình duyệt — bấm để đăng nhập đồng bộ"
+                    class="guest-sync-pill inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-[10px] font-extrabold whitespace-nowrap transition-colors">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+                    <span>Chưa đồng bộ</span>
+                </button>
                 <button type="button" id="accountBtn" onclick="toggleAccountMenu()" aria-expanded="false" aria-controls="accountMenuDropdown" title="Tài khoản, giao diện và cài đặt" class="bento-pill flex items-center gap-2 px-2.5 sm:px-3 min-h-[40px] rounded-full text-xs font-extrabold">
                     <span id="headerAvatarBadge" class="w-7 h-7 rounded-full bg-gradient-to-br from-[#0D9488] to-[#14B8A6] text-white flex items-center justify-center text-xs font-extrabold overflow-hidden shrink-0">
                         <span id="syncDot" class="w-2 h-2 rounded-full bg-white"></span>
@@ -177,6 +182,15 @@
                         </span>
                         <span id="sfxStatusPill" class="px-2 py-0.5 rounded-full bg-amber-100 text-teal-800 text-[10px] font-extrabold">Bật</span>
                     </button>
+
+                    <!-- Accent Toggle Row (US / UK) -->
+                    <div class="w-full flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-xs font-bold">
+                        <span class="text-neutral-700">Giọng đọc:</span>
+                        <div id="accentToggleGroup" class="inline-flex items-center gap-1 p-0.5 rounded-lg bg-neutral-100 border border-neutral-200" role="group" aria-label="Chọn giọng đọc US hoặc UK">
+                            <button type="button" data-accent="en-US" onclick="setAccentPreference('en-US')" class="theme-pref-btn is-active px-2 py-0.5 rounded-md text-[11px] font-extrabold">US</button>
+                            <button type="button" data-accent="en-GB" onclick="setAccentPreference('en-GB')" class="theme-pref-btn px-2 py-0.5 rounded-md text-[11px] font-extrabold">UK</button>
+                        </div>
+                    </div>
 
                     <!-- Settings & Backup -->
                     <button type="button" onclick="closeAccountMenu(); openAccountHub('settings')" class="account-dropdown-item w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-left">
@@ -703,6 +717,11 @@
                                 <div class="text-xs font-extrabold uppercase tracking-wide text-[#0D9488]" id="fcBackWord"></div>
                                 <div id="fcMeaning" class="text-2xl sm:text-3xl font-extrabold"></div>
                                 <p id="fcExample" class="text-xs sm:text-sm font-semibold text-neutral-500 italic max-w-md mx-auto"></p>
+                                <div class="pt-1 flex items-center justify-center">
+                                    <button type="button" id="btnFcEditMeaning" onclick="event.stopPropagation(); editCurrentFlashcardWord()" class="px-3 py-1 rounded-full bg-neutral-100 hover:bg-teal-50 border border-neutral-200 hover:border-teal-300 text-[11px] font-extrabold text-neutral-700 hover:text-teal-800 inline-flex items-center gap-1 transition-colors">
+                                        <svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg> Sửa nghĩa
+                                    </button>
+                                </div>
                             </div>
                         </div>
 
@@ -941,6 +960,10 @@
 
                     <textarea id="scannerTextarea" rows="5" oninput="updateSampleButtonState()" placeholder="Dán đoạn văn bản tiếng Anh hoặc danh sách từ vựng của bạn vào đây..."
                         class="w-full p-4 rounded-2xl bg-white border-2 border-neutral-200 text-sm font-semibold text-neutral-800 focus:outline-none focus:border-[#0D9488] leading-relaxed"></textarea>
+                    <div id="scannerCounterBar" class="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] font-bold text-neutral-500">
+                        <span id="scannerWordCharCount">0 từ · 0 ký tự</span>
+                        <span id="scannerLengthWarn" class="hidden text-amber-700 font-extrabold">Văn bản dài (&gt;450 từ) — nên chia nhỏ để AI trích xuất chính xác hơn.</span>
+                    </div>
                 </div>
 
                 <!-- Interactive Highlighted Passage (shown ONLY after AI scan completes) -->
@@ -950,9 +973,14 @@
                             <svg class="ic text-[#0D9488]" aria-hidden="true"><use href="#i-mouse"/></svg>
                             <span>Bôi đen bằng <b>chuột trái</b> hoặc kéo <b>chuột phải</b> để chọn và lưu thêm cụm từ.</span>
                         </div>
-                        <button type="button" onclick="addAllScannedWords()" class="btn-primary px-4 py-1.5 rounded-full text-xs font-extrabold">
-                            Lưu tất cả từ đã lọc
-                        </button>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="btnSaveSelectedPhrase" onclick="saveCurrentSelectedPhrase()" class="mochi-btn-white px-3.5 py-1.5 rounded-full text-xs font-extrabold inline-flex items-center gap-1">
+                                <svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg> Lưu cụm từ đang bôi
+                            </button>
+                            <button type="button" onclick="addAllScannedWords()" class="btn-primary px-4 py-1.5 rounded-full text-xs font-extrabold">
+                                Lưu tất cả từ đã lọc
+                            </button>
+                        </div>
                     </div>
 
                     <div id="scannedPassageBox" class="p-5 rounded-3xl bg-white border-2 border-teal-200 text-sm sm:text-base font-semibold text-neutral-800 leading-8 select-text"></div>
@@ -1111,8 +1139,9 @@
                         <span>Xóa chủ đề này</span>
                     </button>
                     <button type="button" id="btnToggleAddWordForm" onclick="toggleAddWordForm()" title="Thêm từ mới vào sổ tay" aria-label="Thêm từ mới vào sổ tay" aria-expanded="false" aria-controls="addWordFormPanel"
-                        class="btn-primary w-11 h-11 rounded-full flex items-center justify-center text-lg shrink-0">
+                        class="btn-primary h-11 w-11 sm:w-auto sm:px-4 rounded-full inline-flex items-center justify-center gap-1.5 text-xs sm:text-sm font-extrabold shrink-0">
                         <svg class="ic ic-lg" aria-hidden="true"><use href="#i-plus"/></svg>
+                        <span class="hidden sm:inline">Thêm từ</span>
                     </button>
                 </div>
 
@@ -1160,8 +1189,27 @@
                     </div>
                 </div>
 
+                <!-- Notebook Bulk Action Bar -->
+                <div id="notebookBulkBar" class="hidden notebook-bulk-bar rounded-2xl bg-teal-50 border-2 border-teal-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <label class="inline-flex items-center gap-2 text-xs font-extrabold text-teal-900 cursor-pointer">
+                        <input type="checkbox" id="notebookSelectAllChk" onchange="toggleSelectAllNotebookPage(this.checked)" class="w-4 h-4 accent-[#0D9488] rounded">
+                        <span id="notebookBulkCount">Đã chọn 0 từ</span>
+                    </label>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" onclick="bulkHibernateSelectedWords()" class="mochi-btn-white px-3 py-1.5 rounded-full text-xs font-extrabold text-teal-800">
+                            Ngủ đông
+                        </button>
+                        <button type="button" onclick="bulkDeleteSelectedWords()" class="px-3 py-1.5 rounded-full bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-extrabold transition-colors">
+                            Xóa đã chọn
+                        </button>
+                        <button type="button" onclick="clearNotebookSelection()" class="text-xs font-bold text-neutral-500 hover:text-neutral-800 px-1.5">
+                            Bỏ chọn
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Word List -->
-                <div id="deckListContainer" class="space-y-2.5"></div>
+                <div id="deckListContainer" class="space-y-2"></div>
                 <div id="notebookPagination" class="flex flex-wrap items-center justify-between gap-2 pt-2"></div>
             </section>
         </main>
@@ -1303,6 +1351,7 @@
                     <p class="text-[11px] font-semibold text-teal-800/80 leading-snug">
                         Tải dữ liệu người dùng về máy để lưu giữ an toàn hoặc khôi phục lại sổ tay bất cứ lúc nào.
                     </p>
+                    <p id="lastBackupAtText" class="text-[11px] font-extrabold text-teal-900/85">Chưa sao lưu lần nào</p>
                     <div class="flex flex-col gap-1.5">
                         <button type="button" onclick="exportDeckJson()" class="w-full mochi-btn-white px-3 py-2 rounded-xl text-xs font-extrabold text-neutral-800 flex items-center justify-center gap-1.5">
                             <svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg> Tải dữ liệu người dùng

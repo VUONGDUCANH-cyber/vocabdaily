@@ -508,6 +508,86 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             }
         return launched
 
+    def _finalize_pvp_room(self, lroom: Any, exam: dict) -> dict[str, dict[str, Any]]:
+        """Finalize a 2-player Live PvP room head-to-head (including forfeit fallback)."""
+        exam_public = {
+            "id": exam["id"],
+            "number": exam.get("number"),
+            "title": exam.get("title"),
+            "topic": exam.get("topic"),
+            "rankLabel": exam.get("rankLabel"),
+            "bandTarget": exam.get("bandTarget"),
+            "totalQuestions": exam.get("totalQuestions"),
+            "paragraphs": exam.get("paragraphs") or [],
+        }
+        p_list = list(lroom.players.values())
+        for p in p_list:
+            if not p.get("submitted"):
+                graded_f = p.get("graded") or grade_exam_submission(exam, p.get("answers") or {})
+                p["graded"] = graded_f
+                p["correctCount"] = int(graded_f["correctCount"])
+                p["durationSec"] = MATCH_TIME_LIMIT_SEC
+                p["matchBand"] = estimate_match_band(p["correctCount"], lroom.total_questions, exam["rankTier"])
+                p["forfeited"] = True
+
+        results_by_actor: dict[str, dict[str, Any]] = {}
+        for idx_p, p_me in enumerate(p_list):
+            p_opp = p_list[1 - idx_p]
+            m_me = self.server.db.get_arena_match(p_me["matchId"])
+            if not m_me:
+                continue
+            if p_me["userId"]:
+                pb = self.server.db.get_arena_profile(p_me["userId"])
+                pt = compute_rank_tier(pb["rp"], pb.get("globalRank"))["tier"]
+                ws = pb["winStreak"]
+            else:
+                pt, ws = 1, 0
+            out_me = compute_match_outcome_and_rp(
+                correct_count=p_me["correctCount"],
+                total_questions=lroom.total_questions,
+                duration_sec=p_me["durationSec"],
+                ghost_correct=p_opp["correctCount"],
+                ghost_duration_sec=p_opp["durationSec"],
+                exam_tier=exam["rankTier"],
+                player_tier=pt,
+                current_win_streak=ws,
+                is_ranked=m_me["isRanked"],
+                tab_switches=p_me["tabSwitches"],
+            )
+            comp_me = self.server.db.complete_arena_match(
+                p_me["matchId"],
+                duration_sec=p_me["durationSec"],
+                correct_count=p_me["correctCount"],
+                score_pct=p_me["graded"]["scorePct"],
+                outcome=out_me["outcome"],
+                rp_delta=out_me["rpDelta"],
+                match_band=p_me["matchBand"],
+                tab_switches=p_me["tabSwitches"],
+                answers_obj=p_me["answers"],
+            )
+            pa = self.server.db.get_arena_profile(p_me["userId"]) if p_me["userId"] else None
+            ra = compute_rank_tier(pa["rp"], pa.get("globalRank")) if pa else compute_rank_tier(0, None)
+            results_by_actor[p_me["actorKey"]] = {
+                "ok": True,
+                "pendingOpponent": False,
+                "match": comp_me or m_me,
+                "exam": exam_public,
+                "grading": p_me["graded"],
+                "matchBand": p_me["matchBand"],
+                "outcome": out_me,
+                "opponent": {
+                    "name": p_opp["displayName"],
+                    "correctCount": p_opp["correctCount"],
+                    "durationSec": p_opp["durationSec"],
+                    "submitted": True,
+                    "forfeited": bool(p_opp.get("forfeited")),
+                },
+                "profile": pa,
+                "rank": ra,
+            }
+        self.server.matchmaker.mark_pvp_finalized(lroom.room_id, results_by_actor)
+        return results_by_actor
+
     def _resolve_actor_and_guest_cookie(self, user: Optional[dict]) -> tuple[str, Optional[str]]:
         if user:
             return f"user:{user['id']}", None
@@ -1378,6 +1458,15 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(400, {"error": "Dữ liệu tiến độ không hợp lệ."})
                 return
             res = self.server.matchmaker.update_progress(match_id, actor_key, answered)
+            if not res.get("finalized") and self.server.matchmaker.should_forfeit_opponent(match_id, actor_key):
+                lroom = self.server.matchmaker.get_live_room_for_match(match_id)
+                if lroom and not lroom.finalized:
+                    exam = get_exam_by_id(lroom.exam_id, base_dir=self.server.config.static_root)
+                    if exam:
+                        results_by_actor = self._finalize_pvp_room(lroom, exam)
+                        res["finalized"] = True
+                        res["opponentSubmitted"] = True
+                        res["finalResult"] = results_by_actor.get(actor_key)
             self._send_json(200, res, cookies=cookies_to_set)
             return
 
@@ -1554,63 +1643,7 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                     return
 
                 if both_done and lroom:
-                    # Finalize BOTH human players' matches head-to-head
-                    results_by_actor: dict[str, dict[str, Any]] = {}
-                    p_list = list(lroom.players.values())
-                    for idx_p, p_me in enumerate(p_list):
-                        p_opp = p_list[1 - idx_p]
-                        m_me = self.server.db.get_arena_match(p_me["matchId"])
-                        if not m_me:
-                            continue
-                        if p_me["userId"]:
-                            pb = self.server.db.get_arena_profile(p_me["userId"])
-                            pt = compute_rank_tier(pb["rp"], pb.get("globalRank"))["tier"]
-                            ws = pb["winStreak"]
-                        else:
-                            pt, ws = 1, 0
-                        out_me = compute_match_outcome_and_rp(
-                            correct_count=p_me["correctCount"],
-                            total_questions=lroom.total_questions,
-                            duration_sec=p_me["durationSec"],
-                            ghost_correct=p_opp["correctCount"],
-                            ghost_duration_sec=p_opp["durationSec"],
-                            exam_tier=exam["rankTier"],
-                            player_tier=pt,
-                            current_win_streak=ws,
-                            is_ranked=m_me["isRanked"],
-                            tab_switches=p_me["tabSwitches"],
-                        )
-                        comp_me = self.server.db.complete_arena_match(
-                            p_me["matchId"],
-                            duration_sec=p_me["durationSec"],
-                            correct_count=p_me["correctCount"],
-                            score_pct=p_me["graded"]["scorePct"],
-                            outcome=out_me["outcome"],
-                            rp_delta=out_me["rpDelta"],
-                            match_band=p_me["matchBand"],
-                            tab_switches=p_me["tabSwitches"],
-                            answers_obj=p_me["answers"],
-                        )
-                        pa = self.server.db.get_arena_profile(p_me["userId"]) if p_me["userId"] else None
-                        ra = compute_rank_tier(pa["rp"], pa.get("globalRank")) if pa else compute_rank_tier(0, None)
-                        results_by_actor[p_me["actorKey"]] = {
-                            "ok": True,
-                            "pendingOpponent": False,
-                            "match": comp_me or m_me,
-                            "exam": exam_public,
-                            "grading": p_me["graded"],
-                            "matchBand": p_me["matchBand"],
-                            "outcome": out_me,
-                            "opponent": {
-                                "name": p_opp["displayName"],
-                                "correctCount": p_opp["correctCount"],
-                                "durationSec": p_opp["durationSec"],
-                                "submitted": True,
-                            },
-                            "profile": pa,
-                            "rank": ra,
-                        }
-                    self.server.matchmaker.mark_pvp_finalized(lroom.room_id, results_by_actor)
+                    results_by_actor = self._finalize_pvp_room(lroom, exam)
                     self._send_json(200, results_by_actor[actor_key])
                     return
 

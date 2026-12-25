@@ -14,6 +14,7 @@ from backend.db import (
     DEFAULT_DAILY_GOAL,
     AccountConflictError,
     DuplicateEmailError,
+    _sanitize_course_progress,
     sanitize_vocab_state,
 )
 
@@ -96,9 +97,11 @@ class PostgresDatabase:
                 writing_history_json TEXT NOT NULL,
                 daily_goal INTEGER NOT NULL DEFAULT 15,
                 daily_log_json TEXT NOT NULL DEFAULT '{}',
+                course_progress_json TEXT NOT NULL DEFAULT '{}',
                 updated_at TEXT NOT NULL
             )
             """,
+            "ALTER TABLE user_states ADD COLUMN IF NOT EXISTS course_progress_json TEXT NOT NULL DEFAULT '{}'",
             """
             CREATE TABLE IF NOT EXISTS ai_usage (
                 actor_key TEXT NOT NULL,
@@ -465,6 +468,7 @@ class PostgresDatabase:
                 "writingHistory": [],
                 "dailyGoal": DEFAULT_DAILY_GOAL,
                 "dailyLog": {},
+                "courseProgress": {},
                 "updatedAt": None,
             }
         try:
@@ -479,33 +483,50 @@ class PostgresDatabase:
             daily_log = json.loads(row.get("daily_log_json") or "{}")
         except ValueError:
             daily_log = {}
+        try:
+            course_progress = json.loads(row.get("course_progress_json") or "{}")
+        except ValueError:
+            course_progress = {}
         return sanitize_vocab_state({
             "deck": deck,
             "streakCount": int(row.get("streak_count") or 0),
             "writingHistory": hist,
             "dailyGoal": row.get("daily_goal") if row.get("daily_goal") is not None else DEFAULT_DAILY_GOAL,
             "dailyLog": daily_log,
+            "courseProgress": course_progress,
             "updatedAt": row.get("updated_at"),
         })
 
     def save_vocab_state(self, user_id: int, state: Any) -> dict:
+        has_course_progress = isinstance(state, dict) and "courseProgress" in state and state.get("courseProgress") is not None
         clean = sanitize_vocab_state(state)
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         clean["updatedAt"] = now_iso
         with self._lock:
+            if not has_course_progress:
+                existing = self._exec(
+                    "SELECT course_progress_json FROM user_states WHERE user_id = %s",
+                    (int(user_id),),
+                ).fetchone()
+                if existing and existing.get("course_progress_json"):
+                    try:
+                        clean["courseProgress"] = _sanitize_course_progress(json.loads(existing["course_progress_json"]))
+                    except (TypeError, ValueError):
+                        pass
             self._exec(
                 """
                 INSERT INTO user_states (
                     user_id, deck_json, streak_count, writing_history_json,
-                    daily_goal, daily_log_json, updated_at
+                    daily_goal, daily_log_json, course_progress_json, updated_at
                 )
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (user_id) DO UPDATE SET
                     deck_json = EXCLUDED.deck_json,
                     streak_count = EXCLUDED.streak_count,
                     writing_history_json = EXCLUDED.writing_history_json,
                     daily_goal = EXCLUDED.daily_goal,
                     daily_log_json = EXCLUDED.daily_log_json,
+                    course_progress_json = EXCLUDED.course_progress_json,
                     updated_at = EXCLUDED.updated_at
                 """,
                 (
@@ -515,6 +536,7 @@ class PostgresDatabase:
                     json.dumps(clean["writingHistory"], ensure_ascii=False),
                     clean["dailyGoal"],
                     json.dumps(clean["dailyLog"], ensure_ascii=False),
+                    json.dumps(clean["courseProgress"], ensure_ascii=False),
                     now_iso,
                 ),
             )

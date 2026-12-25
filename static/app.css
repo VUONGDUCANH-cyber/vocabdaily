@@ -1279,6 +1279,17 @@ body.is-focus-mode #quizScreen {
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.32);
 }
 
+:root[data-theme="dark"] .guest-sync-pill {
+    background: var(--color-warning-bg);
+    color: var(--color-warning-fg);
+    border-color: #92400e;
+}
+
+:root[data-theme="dark"] .notebook-bulk-bar {
+    background: var(--color-info-bg);
+    border-color: var(--color-border);
+}
+
 /* Custom subtle scrollbar */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: var(--color-muted); }

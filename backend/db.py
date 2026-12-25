@@ -114,6 +114,54 @@ def _sanitize_daily_log(raw_log: Any) -> dict[str, dict[str, int]]:
     return cleaned
 
 
+def _sanitize_course_progress(raw: Any) -> dict[str, dict]:
+    if not isinstance(raw, dict):
+        return {}
+    cleaned: dict[str, dict] = {}
+    for cid, entry in raw.items():
+        cid_clean = str(cid or "").strip()[:40]
+        if not cid_clean or not isinstance(entry, dict):
+            continue
+        mode = "topics" if str(entry.get("mode") or "").strip().lower() == "topics" else "full"
+        raw_topics = entry.get("topics") if isinstance(entry.get("topics"), list) else []
+        topics: list[str] = []
+        seen_t: set[str] = set()
+        for t in raw_topics:
+            ts = str(t or "").strip()[:80]
+            if ts and ts not in seen_t:
+                seen_t.add(ts)
+                topics.append(ts)
+                if len(topics) >= 100:
+                    break
+        total_days = _clamp_int(entry.get("totalDays"), default=30, lo=1, hi=365)
+        current_day = _clamp_int(entry.get("currentDay"), default=1, lo=1, hi=total_days)
+        raw_completed = entry.get("completedDays") if isinstance(entry.get("completedDays"), list) else []
+        completed_days = sorted({
+            d for d in (_clamp_int(x, default=0, lo=0, hi=total_days) for x in raw_completed)
+            if 1 <= d <= total_days
+        })
+        raw_upd = entry.get("updatedAt")
+        if isinstance(raw_upd, str) and raw_upd.strip():
+            try:
+                dt = datetime.datetime.fromisoformat(raw_upd.strip().replace("Z", "+00:00"))
+                updated_at = max(0, int(dt.timestamp() * 1000))
+            except ValueError:
+                updated_at = _clamp_int(raw_upd, default=0, lo=0)
+        else:
+            updated_at = _clamp_int(raw_upd, default=0, lo=0)
+        cleaned[cid_clean] = {
+            "mode": mode,
+            "topics": topics,
+            "totalDays": total_days,
+            "currentDay": current_day,
+            "completedDays": completed_days,
+            "updatedAt": updated_at,
+        }
+        if len(cleaned) >= 20:
+            break
+    return cleaned
+
+
 def sanitize_vocab_state(state: Any) -> dict:
     if not isinstance(state, dict):
         state = {}
@@ -154,6 +202,7 @@ def sanitize_vocab_state(state: Any) -> dict:
         "writingHistory": history,
         "dailyGoal": _sanitize_daily_goal(state.get("dailyGoal")),
         "dailyLog": _sanitize_daily_log(state.get("dailyLog")),
+        "courseProgress": _sanitize_course_progress(state.get("courseProgress")),
         "updatedAt": state.get("updatedAt") if isinstance(state.get("updatedAt"), str) else None,
     }
 
@@ -238,6 +287,29 @@ def merge_vocab_states(cloud_state: dict, local_state: dict) -> dict:
             has_cloud_goal = 1 <= int(raw_g) <= 200
     merged_goal = cloud["dailyGoal"] if has_cloud_goal else local["dailyGoal"]
 
+    cloud_cp = cloud.get("courseProgress") or {}
+    local_cp = local.get("courseProgress") or {}
+    merged_cp: dict[str, dict] = {}
+    for cid in set(cloud_cp.keys()) | set(local_cp.keys()):
+        c_p = cloud_cp.get(cid)
+        l_p = local_cp.get(cid)
+        if c_p and not l_p:
+            merged_cp[cid] = dict(c_p)
+        elif l_p and not c_p:
+            merged_cp[cid] = dict(l_p)
+        elif c_p and l_p:
+            winner = l_p if (l_p["currentDay"], l_p["updatedAt"]) > (c_p["currentDay"], c_p["updatedAt"]) else c_p
+            merged_done = sorted(set(c_p.get("completedDays") or []) | set(l_p.get("completedDays") or []))
+            merged_done = [d for d in merged_done if 1 <= d <= winner["totalDays"]]
+            merged_cp[cid] = {
+                "mode": winner["mode"],
+                "topics": list(winner["topics"]),
+                "totalDays": winner["totalDays"],
+                "currentDay": winner["currentDay"],
+                "completedDays": merged_done,
+                "updatedAt": max(c_p["updatedAt"], l_p["updatedAt"]),
+            }
+
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
     return {
         "deck": merged_deck,
@@ -245,6 +317,7 @@ def merge_vocab_states(cloud_state: dict, local_state: dict) -> dict:
         "writingHistory": merged_hist,
         "dailyGoal": merged_goal,
         "dailyLog": merged_log,
+        "courseProgress": merged_cp,
         "updatedAt": now_iso,
     }
 
@@ -300,6 +373,7 @@ class Database:
                 writing_history_json TEXT NOT NULL,
                 daily_goal INTEGER NOT NULL DEFAULT 15,
                 daily_log_json TEXT NOT NULL DEFAULT '{}',
+                course_progress_json TEXT NOT NULL DEFAULT '{}',
                 updated_at TEXT NOT NULL
             );
 
@@ -381,6 +455,8 @@ class Database:
             self._conn.execute("ALTER TABLE user_states ADD COLUMN daily_goal INTEGER NOT NULL DEFAULT 15")
         if "daily_log_json" not in cols:
             self._conn.execute("ALTER TABLE user_states ADD COLUMN daily_log_json TEXT NOT NULL DEFAULT '{}'")
+        if "course_progress_json" not in cols:
+            self._conn.execute("ALTER TABLE user_states ADD COLUMN course_progress_json TEXT NOT NULL DEFAULT '{}'")
         user_cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(users)").fetchall()}
         if "avatar_url" not in user_cols:
             self._conn.execute("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''")
@@ -704,11 +780,11 @@ class Database:
     def get_vocab_state(self, user_id: int) -> dict:
         with self._lock:
             row = self._conn.execute(
-                "SELECT deck_json, streak_count, writing_history_json, daily_goal, daily_log_json, updated_at FROM user_states WHERE user_id = ?",
+                "SELECT deck_json, streak_count, writing_history_json, daily_goal, daily_log_json, course_progress_json, updated_at FROM user_states WHERE user_id = ?",
                 (user_id,),
             ).fetchone()
             if row is None:
-                return {"deck": [], "streakCount": 0, "writingHistory": [], "dailyGoal": DEFAULT_DAILY_GOAL, "dailyLog": {}, "updatedAt": None}
+                return {"deck": [], "streakCount": 0, "writingHistory": [], "dailyGoal": DEFAULT_DAILY_GOAL, "dailyLog": {}, "courseProgress": {}, "updatedAt": None}
             return sanitize_vocab_state(
                 {
                     "deck": json.loads(row["deck_json"]),
@@ -716,25 +792,38 @@ class Database:
                     "writingHistory": json.loads(row["writing_history_json"]),
                     "dailyGoal": int(row["daily_goal"]) if row["daily_goal"] is not None else DEFAULT_DAILY_GOAL,
                     "dailyLog": json.loads(row["daily_log_json"] or "{}"),
+                    "courseProgress": json.loads(row["course_progress_json"] or "{}"),
                     "updatedAt": row["updated_at"],
                 }
             )
 
     def save_vocab_state(self, user_id: int, state: dict) -> dict:
+        has_course_progress = isinstance(state, dict) and "courseProgress" in state and state.get("courseProgress") is not None
         clean = sanitize_vocab_state(state)
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         clean["updatedAt"] = now_iso
         with self._lock:
+            if not has_course_progress:
+                existing = self._conn.execute(
+                    "SELECT course_progress_json FROM user_states WHERE user_id = ?",
+                    (user_id,),
+                ).fetchone()
+                if existing and existing["course_progress_json"]:
+                    try:
+                        clean["courseProgress"] = _sanitize_course_progress(json.loads(existing["course_progress_json"]))
+                    except (TypeError, ValueError):
+                        pass
             self._conn.execute(
                 """
-                INSERT INTO user_states (user_id, deck_json, streak_count, writing_history_json, daily_goal, daily_log_json, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO user_states (user_id, deck_json, streak_count, writing_history_json, daily_goal, daily_log_json, course_progress_json, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(user_id) DO UPDATE SET
                     deck_json = excluded.deck_json,
                     streak_count = excluded.streak_count,
                     writing_history_json = excluded.writing_history_json,
                     daily_goal = excluded.daily_goal,
                     daily_log_json = excluded.daily_log_json,
+                    course_progress_json = excluded.course_progress_json,
                     updated_at = excluded.updated_at
                 """,
                 (
@@ -744,6 +833,7 @@ class Database:
                     json.dumps(clean["writingHistory"], ensure_ascii=False),
                     clean["dailyGoal"],
                     json.dumps(clean["dailyLog"], ensure_ascii=False),
+                    json.dumps(clean["courseProgress"], ensure_ascii=False),
                     now_iso,
                 ),
             )

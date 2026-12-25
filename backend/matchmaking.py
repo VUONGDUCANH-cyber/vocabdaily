@@ -457,6 +457,7 @@ class MatchmakingManager:
                     "graded": None,
                     "matchBand": 5.0,
                     "finalResult": None,
+                    "lastSeen": now,
                 }
                 self._match_to_room[mid] = room.room_id
             self._live_rooms[room.room_id] = lroom
@@ -529,6 +530,7 @@ class MatchmakingManager:
             me = lroom.players.get(actor_key)
             if me:
                 me["answeredCount"] = max(0, min(lroom.total_questions, int(answered_count or 0)))
+                me["lastSeen"] = now
 
             if lroom.is_bot and lroom.bot_profile:
                 elapsed = max(0.0, now - lroom.started_at)
@@ -581,6 +583,7 @@ class MatchmakingManager:
 
         Returns (both_ready_to_finalize, lroom).
         """
+        now = self._now()
         with self._lock:
             rid = self._match_to_room.get(int(match_id))
             if not rid or rid not in self._live_rooms:
@@ -599,9 +602,38 @@ class MatchmakingManager:
             me["tabSwitches"] = int(tab_switches)
             me["graded"] = graded
             me["matchBand"] = float(match_band)
+            me["lastSeen"] = now
 
             both_done = all(p["submitted"] for p in lroom.players.values())
             return both_done, lroom
+
+    def should_forfeit_opponent(
+        self,
+        match_id: int,
+        actor_key: str,
+        disconnect_sec: float = 180.0,
+    ) -> bool:
+        """Return True if waiting player submitted and opponent timed out or disconnected."""
+        now = self._now()
+        with self._lock:
+            rid = self._match_to_room.get(int(match_id))
+            if not rid or rid not in self._live_rooms:
+                return False
+            lroom = self._live_rooms[rid]
+            if lroom.is_bot or lroom.finalized:
+                return False
+            me = lroom.players.get(actor_key)
+            if not me or not me.get("submitted"):
+                return False
+            opp = next((p for k, p in lroom.players.items() if k != actor_key), None)
+            if not opp or opp.get("submitted"):
+                return False
+            opp_last_seen = float(opp.get("lastSeen") or lroom.started_at)
+            if (now - opp_last_seen) >= float(disconnect_sec):
+                return True
+            if (now - lroom.started_at) >= float(MATCH_LIMIT_SEC):
+                return True
+            return False
 
     def mark_pvp_finalized(self, room_id: str, results_by_actor: dict[str, dict[str, Any]]) -> None:
         with self._lock:

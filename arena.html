@@ -368,9 +368,13 @@
                             <button type="button" data-review-filter="correct" onclick="window.IeltsArena.setReviewFilter('correct')" class="px-2.5 py-1 rounded-lg bg-[#E6F4F0] text-[#335450] border border-[#B6DCD3] text-[11px] font-extrabold">Câu đúng</button>
                         </div>
                     </div>
+                    <div id="arenaResTypeBreakdown" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
                     <div id="arenaResReviewList" class="space-y-3"></div>
                 </div>
             </div>
+            <button type="button" id="btnArenaBackToQ" onclick="window.IeltsArena.jumpBackToReviewQ()" class="hidden fixed bottom-5 right-5 z-40 px-4 py-2.5 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold shadow-xl border border-white/25 transition">
+                ↩ Về câu 1
+            </button>
         </section>
     </main>
 

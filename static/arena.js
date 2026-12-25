@@ -370,6 +370,7 @@
         if (typeof window.setFocusMode === 'function') {
             window.setFocusMode(inMatch, false);
         }
+        if (viewName !== 'arenaResultView') hideBackToQBtn();
         const subBar = document.getElementById('practiceSubTabs');
         if (subBar) subBar.classList.toggle('hidden', inMatch);
     }
@@ -660,7 +661,7 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                        <span class="px-2 py-0.5 rounded bg-[#E6F4F0] border border-[#B6DCD3] text-[10px] font-bold text-[#557470]">Duo</span>
+                        <button type="button" onclick="window.IeltsArena.challengeFriend(${Number(u.userId)})" class="px-2 py-1 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-[10px] font-extrabold transition-colors">Thách đấu</button>
                         <button type="button" onclick="window.IeltsArena.removeFriend(${u.userId})" title="Hủy kết bạn" aria-label="Hủy kết bạn" class="px-1.5 py-0.5 rounded text-[#64827E] hover:text-rose-700 text-xs font-extrabold">✕</button>
                     </div>
                 </div>
@@ -744,6 +745,21 @@
             navigator.clipboard.writeText(txt).then(() => toast(`Đã sao chép mã ID #${txt}`, 'success')).catch(() => {});
         } else {
             toast(`Mã ID của bạn là #${txt}`, 'info');
+        }
+    }
+
+    function challengeFriend(friendId) {
+        const fid = Number(friendId);
+        if (!fid) return;
+        const friend = (state.friendsData.friends || []).find((f) => Number(f.userId) === fid);
+        const name = friend ? friend.displayName : `#${fid}`;
+        const url = `${window.location.origin}/arena?invite=${state.userId || ''}&duel=${fid}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url)
+                .then(() => toast(`Đã sao chép link thách đấu gửi ${name}!`, 'success'))
+                .catch(() => toast(url, 'info'));
+        } else {
+            toast(url, 'info');
         }
     }
 
@@ -1476,7 +1492,7 @@
                 ? `<button type="button" onclick="window.IeltsArena.jumpToEvidence(${Number(d.num)})" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-300 text-[#0F766E] text-[11px] font-extrabold transition">Xem dẫn chứng (${esc(d.evidenceParagraphLabel || ('Đoạn ' + (Number(d.evidenceParagraphIndex) + 1)))})</button>`
                 : '';
             return `
-                <div class="p-4 rounded-xl border ${d.isCorrect ? 'border-emerald-500/35 bg-emerald-50/70' : 'border-rose-500/40 bg-rose-50/70'} space-y-2 text-left">
+                <div id="arenaResQ_${Number(d.num)}" class="p-4 rounded-xl border ${d.isCorrect ? 'border-emerald-500/35 bg-emerald-50/70' : 'border-rose-500/40 bg-rose-50/70'} space-y-2 text-left">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-extrabold text-[#0F2926] font-mono">Câu ${d.num}</span>
@@ -1496,12 +1512,75 @@
         }).join('');
     }
 
+    function hideBackToQBtn() {
+        state.lastEvidenceQNum = null;
+        const btn = document.getElementById('btnArenaBackToQ');
+        if (btn) btn.classList.add('hidden');
+    }
+
+    function jumpBackToReviewQ() {
+        const qNum = state.lastEvidenceQNum;
+        hideBackToQBtn();
+        if (!qNum) return;
+        const card = document.getElementById(`arenaResQ_${qNum}`);
+        if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            flashElement(card);
+        }
+    }
+
     function jumpToEvidence(questionNum) {
-        const d = (state.lastReviewDetails || []).find((x) => Number(x.num) === Number(questionNum));
+        const qNum = Number(questionNum);
+        const d = (state.lastReviewDetails || []).find((x) => Number(x.num) === qNum);
         if (!d || d.evidenceParagraphIndex === null || d.evidenceParagraphIndex === undefined) return;
         renderReviewPassage(state.lastReviewExam, Number(d.evidenceParagraphIndex), d.evidenceQuote || '');
         const el = document.getElementById(`arenaResPara_${Number(d.evidenceParagraphIndex)}`);
         if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        state.lastEvidenceQNum = qNum;
+        const backBtn = document.getElementById('btnArenaBackToQ');
+        if (backBtn) {
+            backBtn.textContent = `↩ Về câu ${qNum}`;
+            backBtn.classList.remove('hidden');
+        }
+    }
+
+    function renderTypeBreakdown(details) {
+        const box = document.getElementById('arenaResTypeBreakdown');
+        if (!box) return;
+        const buckets = [
+            { key: 'tfng', label: 'TFNG / YNNG', match: (t) => t === 'tfng' || t === 'ynng', correct: 0, total: 0 },
+            { key: 'gap', label: 'Điền từ', match: (t) => t === 'gap', correct: 0, total: 0 },
+            { key: 'mcqm', label: 'Trắc nghiệm / Nối', match: (t) => t === 'mcq' || t === 'matching', correct: 0, total: 0 },
+        ];
+        (details || []).forEach((d) => {
+            const t = String(d.questionType || '').toLowerCase();
+            const b = buckets.find((x) => x.match(t));
+            if (b) {
+                b.total += 1;
+                if (d.isCorrect) b.correct += 1;
+            }
+        });
+        const active = buckets.filter((b) => b.total > 0);
+        if (!active.length) {
+            box.classList.add('hidden');
+            box.innerHTML = '';
+            return;
+        }
+        box.innerHTML = active.map((b) => {
+            const pct = Math.round((b.correct / b.total) * 100);
+            const tone = pct >= 80
+                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                : pct >= 50
+                    ? 'bg-amber-50 border-amber-300 text-amber-800'
+                    : 'bg-rose-50 border-rose-300 text-rose-700';
+            return `
+                <div class="px-3 py-2 rounded-xl border ${tone} flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold truncate">${esc(b.label)}</span>
+                    <span class="text-xs font-extrabold font-mono shrink-0">${b.correct}/${b.total} (${pct}%)</span>
+                </div>
+            `;
+        }).join('');
+        box.classList.remove('hidden');
     }
 
     function setReviewFilter(mode) {
@@ -1592,7 +1671,9 @@
             ? 'Tự cập nhật RP ngay khi đối thủ nộp bài'
             : `Thời gian: ${formatClock(opp.durationSec)}`;
 
+        hideBackToQBtn();
         renderReviewPassage(exam, null, '');
+        renderTypeBreakdown(g.details || []);
         renderReviewDetailsList();
     }
 
@@ -1835,68 +1916,89 @@
         pop.style.top = `${top}px`;
     });
 
-    function saveSelectedPassageWord() {
-        const sel = window.getSelection ? String(window.getSelection().toString() || '').trim() : '';
+    async function saveSelectedPassageWord() {
+        const selObj = window.getSelection ? window.getSelection() : null;
+        const sel = selObj ? String(selObj.toString() || '').trim() : '';
         const clean = sel.replace(/[^a-zA-Z\s'-]/g, '').trim();
         if (!clean || clean.length < 2 || clean.length > 50) {
             toast('Hãy bôi đen 1 từ hoặc cụm từ tiếng Anh trong bài đọc trước.', 'info');
             return;
         }
-        if (typeof window.vocabDeck !== 'undefined' && Array.isArray(window.vocabDeck)) {
-            const exists = window.vocabDeck.some((w) => String(w.word || '').toLowerCase() === clean.toLowerCase());
-            if (exists) {
-                toast(`"${clean}" đã có trong sổ tay của bạn.`, 'info');
+
+        // Capture sentence context before modal steals focus/selection
+        let sentenceCtx = '';
+        try {
+            const anchorText = selObj && selObj.anchorNode ? (selObj.anchorNode.textContent || '') : '';
+            const paraEl = selObj && selObj.anchorNode && selObj.anchorNode.parentElement
+                ? selObj.anchorNode.parentElement.closest('p')
+                : null;
+            const paraText = (paraEl ? paraEl.textContent : anchorText).replace(/\s+/g, ' ').trim();
+            if (paraText) {
+                const sentences = paraText.split(/(?<=[.!?])\s+/);
+                const hit = sentences.find((s) => s.toLowerCase().includes(clean.toLowerCase()));
+                sentenceCtx = (hit || paraText).slice(0, 220);
+            }
+        } catch (e) {}
+
+        const useWindowDeck = typeof window.vocabDeck !== 'undefined' && Array.isArray(window.vocabDeck);
+        let deckList = null;
+        if (useWindowDeck) {
+            deckList = window.vocabDeck;
+        } else {
+            try {
+                const raw = localStorage.getItem('vocabDaily_deck');
+                const parsed = raw ? JSON.parse(raw) : [];
+                deckList = Array.isArray(parsed) ? parsed : [];
+            } catch (e) {
+                toast('Không thể đọc bộ nhớ sổ tay trình duyệt.', 'error');
                 return;
             }
-            const nextId = window.vocabDeck.reduce((m, w) => Math.max(m, Number(w.id) || 0), 0) + 1;
-            window.vocabDeck.unshift({
-                id: nextId,
-                word: clean,
-                pos: 'n',
-                phonetic: '',
-                meaning: `Từ lưu từ Đấu trường IELTS (${state.exam ? state.exam.title : 'Reading'})`,
-                example: '',
-                topic: 'Đấu trường IELTS',
-                mastery: 0,
-                masteryStreak: 0,
-                lastReviewedAt: 0,
-                nextReviewAt: 0,
-                wrongCount: 0,
-                reviewCount: 0,
-                addedAt: Date.now(),
-            });
+        }
+
+        if (deckList.some((w) => String(w.word || '').toLowerCase() === clean.toLowerCase())) {
+            toast(`"${clean}" đã có trong sổ tay của bạn.`, 'info');
+            return;
+        }
+
+        hideSelectionPopover();
+        const meaningRaw = await openArenaDialog({
+            mode: 'prompt',
+            title: `Lưu từ "${clean}" vào Sổ tay`,
+            message: sentenceCtx
+                ? `Ngữ cảnh: "${sentenceCtx}"\nNhập nghĩa tiếng Việt ngắn gọn (hoặc nhấn Enter để lưu):`
+                : `Nhập nghĩa tiếng Việt ngắn gọn cho "${clean}" (hoặc nhấn Enter để lưu):`,
+            defaultValue: '',
+            placeholder: 'Ví dụ: bền vững, khai thác...',
+            confirmText: 'Lưu từ',
+        });
+        if (meaningRaw === null) return;
+
+        const meaning = meaningRaw.trim() || `Từ lưu từ Đấu trường IELTS (${state.exam ? state.exam.title : 'Reading'})`;
+        const nextId = deckList.reduce((m, w) => Math.max(m, Number(w.id) || 0), 0) + 1;
+        deckList.unshift({
+            id: nextId,
+            word: clean,
+            pos: 'n',
+            phonetic: '',
+            meaning,
+            example: sentenceCtx,
+            topic: 'Đấu trường IELTS',
+            mastery: 0,
+            masteryStreak: 0,
+            lastReviewedAt: 0,
+            nextReviewAt: 0,
+            wrongCount: 0,
+            reviewCount: 0,
+            addedAt: Date.now(),
+        });
+
+        if (useWindowDeck) {
             if (typeof window.saveDeckToStorage === 'function') window.saveDeckToStorage();
             toast(`Đã lưu "${clean}" vào Sổ tay (Cấp 0)!`, 'success');
         } else {
             try {
-                const raw = localStorage.getItem('vocabDaily_deck');
-                const list = raw ? JSON.parse(raw) : [];
-                if (Array.isArray(list)) {
-                    const exists = list.some((w) => String(w.word || '').toLowerCase() === clean.toLowerCase());
-                    if (exists) {
-                        toast(`"${clean}" đã có trong sổ tay của bạn.`, 'info');
-                        return;
-                    }
-                    const nextId = list.reduce((m, w) => Math.max(m, Number(w.id) || 0), 0) + 1;
-                    list.unshift({
-                        id: nextId,
-                        word: clean,
-                        pos: 'n',
-                        phonetic: '',
-                        meaning: `Từ lưu từ Đấu trường IELTS (${state.exam ? state.exam.title : 'Reading'})`,
-                        example: '',
-                        topic: 'Đấu trường IELTS',
-                        mastery: 0,
-                        masteryStreak: 0,
-                        lastReviewedAt: 0,
-                        nextReviewAt: 0,
-                        wrongCount: 0,
-                        reviewCount: 0,
-                        addedAt: Date.now(),
-                    });
-                    localStorage.setItem('vocabDaily_deck', JSON.stringify(list));
-                    toast(`Đã lưu "${clean}" vào Sổ tay (Cấp 0)!`, 'success');
-                }
+                localStorage.setItem('vocabDaily_deck', JSON.stringify(deckList));
+                toast(`Đã lưu "${clean}" vào Sổ tay (Cấp 0)!`, 'success');
             } catch (e) {
                 toast('Không thể lưu từ vào bộ nhớ trình duyệt.', 'error');
             }
@@ -2104,6 +2206,7 @@
         openMatchReview,
         setReviewFilter,
         jumpToEvidence,
+        jumpBackToReviewQ,
         toggleFullMode,
         joinQueue,
         cancelQueue,
@@ -2122,6 +2225,7 @@
         respondFriend,
         removeFriend,
         copyMyFriendId,
+        challengeFriend,
         openAdminExamsModal,
         closeAdminExamsModal,
         openAdminExamEditor,
