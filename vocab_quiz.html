@@ -77,19 +77,23 @@
                 </div>
             </button>
 
-            <!-- Desktop Navigation: 3 Primary Tabs + Dedicated Game Arena Portal -->
-            <nav class="hidden md:flex items-center gap-2" aria-label="Điều hướng chính">
-                <button type="button" data-group="study" onclick="switchPrimaryTab('study')" class="nav-tab px-4 flex items-center gap-2 text-xs sm:text-sm font-extrabold whitespace-nowrap">
+            <!-- Desktop Navigation: 4 Study/Course Tabs + Dedicated Game Arena Portal -->
+            <nav class="hidden md:flex items-center gap-1.5" aria-label="Điều hướng chính">
+                <button type="button" data-group="courses" onclick="switchPrimaryTab('courses')" class="nav-tab px-3.5 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold whitespace-nowrap">
+                    <svg class="ic ic-lg" aria-hidden="true"><use href="#i-layers"/></svg>
+                    <span>Khóa học</span>
+                </button>
+                <button type="button" data-group="study" onclick="switchPrimaryTab('study')" class="nav-tab px-3.5 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold whitespace-nowrap">
                     <svg class="ic ic-lg" aria-hidden="true"><use href="#i-book-open"/></svg>
                     <span>Học tập</span>
                     <span id="navLearnBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none">0</span>
                 </button>
-                <button type="button" data-group="practice" onclick="switchPrimaryTab('practice')" class="nav-tab is-active px-4 flex items-center gap-2 text-xs sm:text-sm font-extrabold whitespace-nowrap">
+                <button type="button" data-group="practice" onclick="switchPrimaryTab('practice')" class="nav-tab is-active px-3.5 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold whitespace-nowrap">
                     <svg class="ic ic-lg" aria-hidden="true"><use href="#i-bar-chart"/></svg>
                     <span>Luyện tập</span>
                     <span id="navDueBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none">0</span>
                 </button>
-                <button type="button" data-group="notebook" onclick="switchPrimaryTab('notebook')" class="nav-tab px-4 flex items-center gap-2 text-xs sm:text-sm font-extrabold whitespace-nowrap">
+                <button type="button" data-group="notebook" onclick="switchPrimaryTab('notebook')" class="nav-tab px-3.5 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold whitespace-nowrap">
                     <svg class="ic ic-lg" aria-hidden="true"><use href="#i-notebook"/></svg>
                     <span>Sổ tay</span>
                 </button>
@@ -262,16 +266,12 @@
         <main class="w-full bg-white rounded-2xl border-2 border-[#111111] p-4 sm:p-5 space-y-4">
             <h1 class="sr-only">VocabDaily — Luyện từ vựng tiếng Anh thông minh</h1>
 
-            <!-- Sub-tab Bar for "Học tập" (Học từ mới / Chủ đề / Quét AI) -->
+            <!-- Sub-tab Bar for "Học tập" (Streamlined to 2 clear modes: Học từ mới & Chủ đề | Quét AI) -->
             <div id="studySubTabs" class="hidden flex items-center justify-center gap-1.5 border-b border-neutral-200/80 pb-3" role="tablist" aria-label="Chế độ Học tập">
                 <button type="button" role="tab" aria-selected="true" data-subtab="learn" onclick="switchTab('learn')" class="sub-tab-btn is-active px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
                     <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>
-                    <span>Học từ mới</span>
+                    <span>Học từ mới &amp; Chủ đề</span>
                     <span id="subTabLearnBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none">0</span>
-                </button>
-                <button type="button" role="tab" aria-selected="false" data-subtab="topics" onclick="switchTab('topics')" class="sub-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
-                    <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
-                    <span>Chủ đề</span>
                 </button>
                 <button type="button" role="tab" aria-selected="false" data-subtab="scanner" onclick="switchTab('scanner')" class="sub-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
                     <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg>
@@ -697,95 +697,120 @@
                 </div>
             </section>
 
-            <!-- ================= TAB 1B: HỌC TỪ MỚI (CẤP 0 -> FLASHCARD -> CẤP 1) ================= -->
+            <!-- ================= TAB 0: KHÓA HỌC TỪ VỰNG IELTS (STOREFRONT 4 BAND) ================= -->
+            <section id="tab-courses" class="tab-section hidden space-y-5">
+                <div class="rounded-2xl bg-[#111111] text-white border-2 border-[#111111] shadow-[5px_5px_0_#FACC15] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="space-y-1.5">
+                        <span class="inline-block px-2.5 py-0.5 rounded bg-[#FACC15] text-[#111111] text-[11px] font-extrabold">LỘ TRÌNH TỪ VỰNG IELTS · 36,048 TỪ CHUẨN HÓA</span>
+                        <h2 class="text-xl sm:text-2xl font-extrabold leading-tight">4 Khóa học Từ vựng theo Band 4.5 → 8.0+</h2>
+                        <p class="text-xs sm:text-sm font-semibold text-zinc-300 max-w-2xl">Mỗi khóa có chiến lược riêng và số ngày khuyến nghị. Tự chọn học trọn khóa hoặc lọc theo chủ đề — mỗi ngày chỉ nạp đúng lô từ của ngày đó vào Flashcard.</p>
+                    </div>
+                    <div class="shrink-0 grid grid-cols-2 gap-2 text-center">
+                        <div class="rounded-xl bg-zinc-900 border border-zinc-700 px-3 py-2">
+                            <div class="text-[10px] font-bold text-zinc-400">Tổng kho</div>
+                            <div class="text-base font-extrabold text-[#FACC15] font-mono">36,048</div>
+                        </div>
+                        <div class="rounded-xl bg-zinc-900 border border-zinc-700 px-3 py-2">
+                            <div class="text-[10px] font-bold text-zinc-400">Lộ trình</div>
+                            <div class="text-base font-extrabold text-white font-mono">4 Band</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Band Course Cards -->
+                <div id="coursesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+                <!-- Interactive Course Setup & Daily Roadmap Panel -->
+                <div id="courseDetailPanel" class="hidden"></div>
+            </section>
+
+            <!-- ================= TAB 1B: HỌC TỪ MỚI & CHỦ ĐỀ (UNIFIED 2-COLUMN BENTO) ================= -->
             <section id="tab-learn" class="tab-section hidden space-y-5">
-                <div class="bento-hero-card p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-                    <div class="flex items-center gap-3">
-                        <img src="/static/mascot/mascot_study.jpg" alt="Học từ mới" class="w-12 h-12 rounded-2xl bg-white p-1 shadow-xs border border-amber-100 object-contain shrink-0">
-                        <div>
-                            <div class="text-[11px] font-extrabold text-accent-token uppercase tracking-wide">Học từ mới · Cấp 0 → Cấp 1</div>
-                            <div class="text-sm font-bold">Xem thẻ từ mới, sau đó thực hành ngay bài tập Cấp 1</div>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                    <!-- Left (7 cols): Flashcard Cấp 0 -> Cấp 1 -->
+                    <div class="lg:col-span-7 space-y-4">
+                        <div id="learnNewMainCard" class="bento-card p-5 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-neutral-200/80">
+                                <div class="flex items-center gap-2.5">
+                                    <img src="/static/mascot/mascot_study.jpg" alt="Học từ mới" class="w-10 h-10 rounded-xl bg-white p-0.5 border border-[#111111] object-contain shrink-0">
+                                    <div>
+                                        <div class="text-[11px] font-extrabold text-accent-token uppercase tracking-wide">Học từ mới · Cấp 0 → Cấp 1</div>
+                                        <div class="text-xs font-bold text-neutral-600">Xem Flashcard, sau đó luyện ngay bài tập Cấp 1</div>
+                                    </div>
+                                </div>
+                                <select id="learnTopicSelect" onchange="refreshLearnNewTab()" class="bento-input w-full sm:w-52 px-3 py-1.5 rounded-xl text-xs font-extrabold">
+                                    <option value="ALL">Tất cả chủ đề</option>
+                                </select>
+                            </div>
+
+                            <div class="text-center space-y-2.5">
+                                <p id="learnNewSummary" class="text-base sm:text-lg font-extrabold text-neutral-900">
+                                    Hiện có <span id="learnNewCountText" class="text-primary-token text-2xl font-extrabold">0 từ</span> sẵn sàng học qua Flashcard
+                                </p>
+                                <div id="learnPreviewChips" class="flex flex-wrap items-center justify-center gap-1.5"></div>
+                            </div>
+
+                            <!-- Batch Size Selector -->
+                            <div id="learnBatchControls" class="flex flex-wrap items-center justify-center gap-2">
+                                <span class="text-xs font-extrabold text-neutral-600">Số từ mỗi lượt:</span>
+                                <div id="learnBatchButtons" class="bento-pill inline-flex items-center gap-1 p-1 rounded-xl">
+                                    <button type="button" data-learn-batch="5" onclick="setLearnBatchSize(5)" class="mode-pill is-active px-3 py-1 rounded-lg text-xs font-extrabold">5 từ</button>
+                                    <button type="button" data-learn-batch="10" onclick="setLearnBatchSize(10)" class="mode-pill px-3 py-1 rounded-lg text-xs font-extrabold">10 từ</button>
+                                    <button type="button" data-learn-batch="15" onclick="setLearnBatchSize(15)" class="mode-pill px-3 py-1 rounded-lg text-xs font-extrabold">15 từ</button>
+                                    <button type="button" data-learn-batch="0" onclick="setLearnBatchSize(0)" class="mode-pill px-3 py-1 rounded-lg text-xs font-extrabold">Tất cả</button>
+                                </div>
+                            </div>
+
+                            <div class="pt-1 flex flex-wrap items-center justify-center gap-3">
+                                <button type="button" id="btnStartLearnNew" onclick="startLearnNewSession()" class="btn-primary px-7 py-3 text-sm font-extrabold inline-flex items-center gap-2">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg> Học từ mới ngay (Flashcard + Cấp 1)
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Empty State when 0 Level 0 words -->
+                        <div id="learnNewEmptyCard" class="hidden bento-card p-7 text-center space-y-3">
+                            <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 text-[#15803D] flex items-center justify-center">
+                                <svg class="ic ic-xl" aria-hidden="true"><use href="#i-check"/></svg>
+                            </div>
+                            <h3 class="text-base sm:text-lg font-extrabold text-neutral-900">Không còn từ mới trong mục này</h3>
+                            <p class="text-xs font-semibold text-neutral-600 max-w-md mx-auto">
+                                Tất cả từ đã ở Cấp 1 trở lên. Chuyển sang <b>Ôn tập</b> hoặc nhận bài ngày mới từ <b>Khóa học</b>.
+                            </p>
+                            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+                                <button type="button" onclick="switchTab('review')" class="mochi-btn-green px-5 py-2.5 rounded-xl text-xs font-extrabold">Sang Ôn tập ngay</button>
+                                <button type="button" onclick="switchPrimaryTab('courses')" class="mochi-btn-yellow px-5 py-2.5 rounded-xl text-xs font-extrabold">Mở Khóa học IELTS</button>
+                            </div>
                         </div>
                     </div>
-                    <select id="learnTopicSelect" onchange="refreshLearnNewTab()" class="bento-input w-full sm:w-60 px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold">
-                        <option value="ALL">Tất cả chủ đề</option>
-                    </select>
-                </div>
 
-                <div id="learnNewMainCard" class="bento-card p-6 text-center space-y-4">
-                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-[#15803d] text-[11px] font-extrabold uppercase tracking-wide">
-                        <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> Từ mới chưa học (Cấp 0)
-                    </div>
-                    <p id="learnNewSummary" class="text-base sm:text-lg font-extrabold text-neutral-900">
-                        Hiện có <span id="learnNewCountText" class="text-[#ff9600] text-2xl font-extrabold">0 từ</span> sẵn sàng học qua Flashcard
-                    </p>
-                    <p class="text-xs font-semibold text-neutral-500 max-w-md mx-auto leading-relaxed">
-                        Từ mới bắt đầu ở <b>Cấp 0</b>. Hoàn thành thẻ ghi nhớ để chuyển lên <b>Cấp 1</b> và củng cố ngay bằng bài tập thực hành.
-                    </p>
-
-                    <div id="learnPreviewChips" class="flex flex-wrap items-center justify-center gap-1.5 pt-1"></div>
-
-                    <!-- Batch Size Selector -->
-                    <div id="learnBatchControls" class="pt-1 flex flex-wrap items-center justify-center gap-2">
-                        <span class="text-xs font-extrabold text-neutral-500">Số từ mỗi lượt:</span>
-                        <div id="learnBatchButtons" class="bento-pill inline-flex items-center gap-1 p-1 rounded-xl">
-                            <button type="button" data-learn-batch="5" onclick="setLearnBatchSize(5)" class="mode-pill is-active px-3 py-1 rounded-lg text-xs font-extrabold">5 từ</button>
-                            <button type="button" data-learn-batch="10" onclick="setLearnBatchSize(10)" class="mode-pill px-3 py-1 rounded-lg text-xs font-extrabold">10 từ</button>
-                            <button type="button" data-learn-batch="15" onclick="setLearnBatchSize(15)" class="mode-pill px-3 py-1 rounded-lg text-xs font-extrabold">15 từ</button>
-                            <button type="button" data-learn-batch="0" onclick="setLearnBatchSize(0)" class="mode-pill px-3 py-1 rounded-lg text-xs font-extrabold">Tất cả</button>
+                    <!-- Right (5 cols): Personal Topics & Quick Starter Decks (unified, no separate Chủ đề sub-tab) -->
+                    <div class="lg:col-span-5 bento-card p-4 space-y-3">
+                        <div class="flex items-center justify-between gap-2 pb-2 border-b border-neutral-200">
+                            <h3 class="text-xs sm:text-sm font-extrabold text-neutral-900">Chủ đề của bạn</h3>
+                            <span class="text-[11px] font-bold text-neutral-600">Bấm để ôn riêng</span>
                         </div>
-                    </div>
-
-                    <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
-                        <button type="button" id="btnStartLearnNew" onclick="startLearnNewSession()" class="btn-primary px-8 py-3.5 rounded-full text-sm sm:text-base font-extrabold inline-flex items-center gap-2">
-                            <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg> Học từ mới ngay (Flashcard + Cấp 1)
-                        </button>
+                        <div id="topicsGrid" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1"></div>
                     </div>
                 </div>
 
-                <!-- Empty State when 0 Level 0 words -->
-                <div id="learnNewEmptyCard" class="hidden bento-card p-8 text-center space-y-3">
-                    <div class="w-14 h-14 mx-auto rounded-2xl bg-emerald-100 text-[#46a302] flex items-center justify-center">
-                        <svg class="ic ic-xl" aria-hidden="true"><use href="#i-check"/></svg>
-                    </div>
-                    <h3 class="text-lg font-extrabold text-neutral-900">Không còn từ mới trong mục này</h3>
-                    <p class="text-xs sm:text-sm font-semibold text-neutral-500 max-w-md mx-auto">
-                        Tất cả từ vựng hiện đã ở Cấp 1 trở lên. Chuyển sang <b>Ôn tập</b> hoặc thêm từ từ <b>Chủ đề</b> và <b>Sổ tay</b>.
-                    </p>
-                    <div class="flex flex-wrap items-center justify-center gap-2.5 pt-2">
-                        <button type="button" onclick="switchTab('review')" class="mochi-btn-green px-6 py-2.5 rounded-full text-xs sm:text-sm font-extrabold">Sang Ôn tập ngay</button>
-                        <button type="button" onclick="switchTab('topics')" class="mochi-btn-white px-5 py-2.5 rounded-full text-xs sm:text-sm font-extrabold">Thêm bộ từ mẫu</button>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ================= TAB 2: CHỦ ĐỀ (TOPICS) ================= -->
-            <section id="tab-topics" class="tab-section hidden">
-                <div class="flex flex-col items-center mb-6">
-                    <div class="px-8 py-3 rounded-2xl bg-[#ff9600] text-white font-extrabold text-base sm:text-lg shadow-xs">
-                        Danh sách chủ đề
-                    </div>
-                    <p class="text-xs font-bold text-neutral-500 mt-2.5 text-center">
-                        Chọn chủ đề để bắt đầu phiên ôn tập theo lịch nhắc tự động
-                    </p>
-                </div>
-
-                <div id="topicsGrid" class="space-y-3.5 max-w-2xl mx-auto"></div>
-
-                <!-- Starter Deck Library -->
-                <div class="max-w-4xl mx-auto mt-10 pt-8 border-t border-neutral-200 space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <!-- Starter Deck Library (compact row below) -->
+                <div class="pt-4 border-t-2 border-neutral-200 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
-                            <h3 class="text-base sm:text-lg font-extrabold flex items-center gap-2">
-                                <svg class="ic text-[#ff9600]" aria-hidden="true"><use href="#i-sparkles"/></svg>
-                                Thư viện bộ từ mẫu
+                            <h3 class="text-sm sm:text-base font-extrabold flex items-center gap-1.5">
+                                <svg class="ic text-primary-token" aria-hidden="true"><use href="#i-sparkles"/></svg>
+                                Thư viện bộ từ mẫu nhanh
                             </h3>
-                            <p class="text-xs font-semibold text-neutral-500">Thêm nhanh các bộ từ chọn lọc vào sổ tay của bạn (tự bỏ qua từ đã có).</p>
+                            <p class="text-xs font-semibold text-neutral-600">Thêm nhanh các bộ từ chọn lọc vào sổ tay (hoặc mở tab <b>Khóa học</b> cho lộ trình 36,000+ từ theo Band).</p>
                         </div>
                     </div>
-                    <div id="starterLibrary" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+                    <div id="starterLibrary" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
                 </div>
             </section>
+
+            <!-- Legacy hidden anchor kept for backwards-compatible switchTab('topics') calls -->
+            <section id="tab-topics" class="tab-section hidden"></section>
 
             <!-- ================= TAB 3: QUÉT VĂN BẢN AI (SCANNER) ================= -->
             <section id="tab-scanner" class="tab-section hidden space-y-5">
@@ -1203,21 +1228,25 @@
         </main>
     </div>
 
-    <!-- Mobile Bottom Navigation: 4 Primary Destinations incl. Dedicated /arena (<768px) -->
-    <nav id="bottomNav" class="bottom-nav md:hidden grid grid-cols-4" aria-label="Điều hướng di động">
-        <button type="button" data-group="study" onclick="switchPrimaryTab('study')" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold">
+    <!-- Mobile Bottom Navigation: 5 Destinations incl. Khóa học & /arena (<768px) -->
+    <nav id="bottomNav" class="bottom-nav md:hidden grid grid-cols-5" aria-label="Điều hướng di động">
+        <button type="button" data-group="courses" onclick="switchPrimaryTab('courses')" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
+            <svg class="ic ic-lg" aria-hidden="true"><use href="#i-layers"/></svg>
+            <span>Khóa học</span>
+        </button>
+        <button type="button" data-group="study" onclick="switchPrimaryTab('study')" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
             <svg class="ic ic-lg" aria-hidden="true"><use href="#i-book-open"/></svg>
             <span>Học tập</span>
         </button>
-        <button type="button" data-group="practice" onclick="switchPrimaryTab('practice')" class="bottom-nav-btn is-active flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold">
+        <button type="button" data-group="practice" onclick="switchPrimaryTab('practice')" class="bottom-nav-btn is-active flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
             <svg class="ic ic-lg" aria-hidden="true"><use href="#i-bar-chart"/></svg>
             <span>Luyện tập</span>
         </button>
-        <button type="button" data-group="notebook" onclick="switchPrimaryTab('notebook')" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold">
+        <button type="button" data-group="notebook" onclick="switchPrimaryTab('notebook')" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold">
             <svg class="ic ic-lg" aria-hidden="true"><use href="#i-notebook"/></svg>
             <span>Sổ tay</span>
         </button>
-        <a href="/arena" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[11px] font-extrabold bg-[#111111] text-[#FACC15]">
+        <a href="/arena" class="bottom-nav-btn flex flex-col items-center justify-center gap-0.5 text-[10px] font-extrabold bg-[#111111] text-[#FACC15]">
             <svg class="ic ic-lg" aria-hidden="true"><use href="#i-trophy"/></svg>
             <span>Đấu trường</span>
         </a>
@@ -1966,6 +1995,7 @@
 
     <script src="/static/audio_fallback.js"></script>
     <script src="/static/app.js"></script>
+    <script src="/static/courses.js"></script>
     <script src="/static/arena.js"></script>
 </body>
 </html>

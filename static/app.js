@@ -1766,6 +1766,7 @@
         // 6. ĐIỀU HƯỚNG TAB & CẬP NHẬT GIAO DIỆN CHUNG
         // =========================================================================
         const TAB_TO_GROUP = {
+            courses: 'courses',
             learn: 'study',
             topics: 'study',
             scanner: 'study',
@@ -1775,6 +1776,7 @@
             notebook: 'notebook'
         };
         const GROUP_DEFAULT_TAB = {
+            courses: 'courses',
             study: 'learn',
             practice: 'review',
             notebook: 'notebook'
@@ -1796,7 +1798,9 @@
                 btn.classList.toggle('is-active', btn.dataset.group === group);
             });
             document.querySelectorAll('.sub-tab-btn[data-subtab]').forEach(btn => {
-                btn.classList.toggle('is-active', btn.dataset.subtab === tabName);
+                const isAct = btn.dataset.subtab === tabName;
+                btn.classList.toggle('is-active', isAct);
+                btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
             });
         }
 
@@ -1815,15 +1819,19 @@
                 document.getElementById('reviewDashboard').classList.remove('hidden');
             }
 
+            if (tabName === 'topics') tabName = 'learn';
             document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
             const target = document.getElementById(`tab-${tabName}`);
             if (target) target.classList.remove('hidden');
 
             updateSubTabBars(tabName);
 
+            if (tabName === 'courses' && window.VocabCourses && typeof window.VocabCourses.onEnterTab === 'function') {
+                window.VocabCourses.onEnterTab();
+            }
             if (tabName === 'review') refreshDashboardChart();
-            if (tabName === 'learn') refreshLearnNewTab();
-            if (tabName === 'topics') {
+            if (tabName === 'learn') {
+                refreshLearnNewTab();
                 renderTopicsGrid();
                 renderStarterLibrary();
             }
@@ -5853,6 +5861,43 @@
         // =========================================================================
         // 13. KHỞI CHẠY ỨNG DỤNG
         // =========================================================================
+        window.enrollCourseWords = function (items, topicTag) {
+            if (!Array.isArray(items) || !items.length) return 0;
+            const existing = new Set(vocabDeck.map(w => String(w.word || '').toLowerCase()));
+            let nextId = vocabDeck.reduce((m, w) => Math.max(m, Number(w.id) || 0), 0) + 1;
+            let added = 0;
+            for (const item of items) {
+                const key = String(item.w || '').toLowerCase().trim();
+                if (!key || existing.has(key)) continue;
+                existing.add(key);
+                const meaningParts = [item.m || ''];
+                if (item.pat) meaningParts.push(`Pattern: ${item.pat}`);
+                if (item.note) meaningParts.push(item.note);
+                vocabDeck.unshift({
+                    id: nextId++,
+                    word: item.w,
+                    pos: item.p || 'n',
+                    phonetic: item.ipa || '',
+                    meaning: meaningParts.filter(Boolean).join(' · '),
+                    example: item.ex || '',
+                    topic: topicTag || 'Khóa học IELTS',
+                    mastery: 0,
+                    masteryStreak: 0,
+                    lastReviewedAt: 0,
+                    nextReviewAt: 0,
+                    wrongCount: 0,
+                    reviewCount: 0,
+                    addedAt: Date.now()
+                });
+                added++;
+            }
+            if (added > 0) {
+                saveDeckToStorage();
+                refreshAllViews();
+            }
+            return added;
+        };
+
         window.addEventListener('DOMContentLoaded', async () => {
             initTheme();
             renderSfxIcon();

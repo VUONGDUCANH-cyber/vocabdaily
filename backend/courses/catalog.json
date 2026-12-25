@@ -1,0 +1,485 @@
+{
+  "version": 1,
+  "courses": [
+    {
+      "id": "b45",
+      "band": "Band 4.5–5.0",
+      "title": "Nền tảng IELTS 4.5–5.0",
+      "tagline": "Xây phản xạ mặt chữ, phát âm Anh-Anh & cấu trúc cơ bản",
+      "strategy": "Ưu tiên Flashcard + Nghe & Ghép từ cơ bản (70% học mới, 30% ôn giờ vàng).",
+      "recommendedDays": 120,
+      "presetDays": [
+        90,
+        120,
+        180
+      ],
+      "accentColor": "#16A34A",
+      "badge": "NỀN TẢNG",
+      "totalWords": 3267,
+      "topicCount": 34,
+      "topics": [
+        {
+          "name": "Food",
+          "count": 193
+        },
+        {
+          "name": "Education",
+          "count": 175
+        },
+        {
+          "name": "House",
+          "count": 171
+        },
+        {
+          "name": "General",
+          "count": 153
+        },
+        {
+          "name": "Time",
+          "count": 149
+        },
+        {
+          "name": "People",
+          "count": 146
+        },
+        {
+          "name": "Grammar",
+          "count": 143
+        },
+        {
+          "name": "Travel",
+          "count": 140
+        },
+        {
+          "name": "Feelings",
+          "count": 139
+        },
+        {
+          "name": "Work",
+          "count": 133
+        },
+        {
+          "name": "Description",
+          "count": 130
+        },
+        {
+          "name": "Health",
+          "count": 112
+        },
+        {
+          "name": "Shopping",
+          "count": 106
+        },
+        {
+          "name": "Transport",
+          "count": 99
+        },
+        {
+          "name": "Linking",
+          "count": 98
+        },
+        {
+          "name": "Directions",
+          "count": 94
+        },
+        {
+          "name": "Technology",
+          "count": 93
+        },
+        {
+          "name": "Numbers",
+          "count": 84
+        },
+        {
+          "name": "Clothes",
+          "count": 79
+        },
+        {
+          "name": "Nature",
+          "count": 77
+        },
+        {
+          "name": "Communication",
+          "count": 77
+        },
+        {
+          "name": "Sport",
+          "count": 76
+        },
+        {
+          "name": "Society",
+          "count": 73
+        },
+        {
+          "name": "Family",
+          "count": 71
+        },
+        {
+          "name": "Media",
+          "count": 64
+        },
+        {
+          "name": "Animals",
+          "count": 62
+        },
+        {
+          "name": "Hobbies",
+          "count": 57
+        },
+        {
+          "name": "Phrasal verbs",
+          "count": 54
+        },
+        {
+          "name": "Body",
+          "count": 52
+        },
+        {
+          "name": "Weather",
+          "count": 49
+        },
+        {
+          "name": "Places",
+          "count": 42
+        },
+        {
+          "name": "Listening Part 1",
+          "count": 34
+        },
+        {
+          "name": "Colours",
+          "count": 22
+        },
+        {
+          "name": "Shapes",
+          "count": 20
+        }
+      ]
+    },
+    {
+      "id": "b6",
+      "band": "Band 6.0",
+      "title": "Bứt tốc IELTS 6.0 theo Chủ đề",
+      "tagline": "26 chủ đề IELTS trọng tâm kèm Pattern & ví dụ thực chiến",
+      "strategy": "Học cuốn chiếu từng chủ đề (Academic, Work, Environment, Graph language), luyện điền câu & cấu trúc.",
+      "recommendedDays": 180,
+      "presetDays": [
+        120,
+        180,
+        240
+      ],
+      "accentColor": "#0284C7",
+      "badge": "PHỔ BIẾN",
+      "totalWords": 6666,
+      "topicCount": 26,
+      "topics": [
+        {
+          "name": "Academic",
+          "count": 739
+        },
+        {
+          "name": "Work",
+          "count": 601
+        },
+        {
+          "name": "Environment",
+          "count": 538
+        },
+        {
+          "name": "Economy",
+          "count": 479
+        },
+        {
+          "name": "Health",
+          "count": 432
+        },
+        {
+          "name": "Education",
+          "count": 402
+        },
+        {
+          "name": "Graph language",
+          "count": 353
+        },
+        {
+          "name": "Culture",
+          "count": 292
+        },
+        {
+          "name": "Technology",
+          "count": 289
+        },
+        {
+          "name": "Crime",
+          "count": 264
+        },
+        {
+          "name": "Daily life",
+          "count": 225
+        },
+        {
+          "name": "Science",
+          "count": 223
+        },
+        {
+          "name": "Family",
+          "count": 215
+        },
+        {
+          "name": "Media",
+          "count": 214
+        },
+        {
+          "name": "Society",
+          "count": 212
+        },
+        {
+          "name": "Urbanisation",
+          "count": 198
+        },
+        {
+          "name": "Government",
+          "count": 178
+        },
+        {
+          "name": "Transport",
+          "count": 140
+        },
+        {
+          "name": "Tourism",
+          "count": 139
+        },
+        {
+          "name": "Linking",
+          "count": 138
+        },
+        {
+          "name": "Sport",
+          "count": 99
+        },
+        {
+          "name": "Food",
+          "count": 91
+        },
+        {
+          "name": "Globalisation",
+          "count": 89
+        },
+        {
+          "name": "Leisure",
+          "count": 46
+        },
+        {
+          "name": "Fashion",
+          "count": 43
+        },
+        {
+          "name": "General",
+          "count": 27
+        }
+      ]
+    },
+    {
+      "id": "b7",
+      "band": "Band 7.0",
+      "title": "Học thuật IELTS 7.0 & Collocation",
+      "tagline": "Cụm từ học thuật, Word Family & ghi chú độ chính xác theo band",
+      "strategy": "Gom từ cùng gốc & collocation vào chung ngày để nhớ theo mạng lưới (50% cụm mới, 50% ngữ cảnh & viết).",
+      "recommendedDays": 240,
+      "presetDays": [
+        180,
+        240,
+        365
+      ],
+      "accentColor": "#C84310",
+      "badge": "HỌC THUẬT",
+      "totalWords": 12971,
+      "topicCount": 26,
+      "topics": [
+        {
+          "name": "Academic",
+          "count": 2425
+        },
+        {
+          "name": "Politics",
+          "count": 1308
+        },
+        {
+          "name": "Economy",
+          "count": 1166
+        },
+        {
+          "name": "Environment",
+          "count": 910
+        },
+        {
+          "name": "Society",
+          "count": 782
+        },
+        {
+          "name": "Law",
+          "count": 738
+        },
+        {
+          "name": "Health",
+          "count": 643
+        },
+        {
+          "name": "Education",
+          "count": 616
+        },
+        {
+          "name": "Technology",
+          "count": 570
+        },
+        {
+          "name": "Work",
+          "count": 500
+        },
+        {
+          "name": "Culture",
+          "count": 456
+        },
+        {
+          "name": "Science",
+          "count": 448
+        },
+        {
+          "name": "Business",
+          "count": 428
+        },
+        {
+          "name": "Graph language",
+          "count": 358
+        },
+        {
+          "name": "Urbanisation",
+          "count": 346
+        },
+        {
+          "name": "Media",
+          "count": 256
+        },
+        {
+          "name": "Crime",
+          "count": 215
+        },
+        {
+          "name": "Transport",
+          "count": 156
+        },
+        {
+          "name": "Stance",
+          "count": 150
+        },
+        {
+          "name": "Globalisation",
+          "count": 112
+        },
+        {
+          "name": "Linking",
+          "count": 97
+        },
+        {
+          "name": "Geography",
+          "count": 84
+        },
+        {
+          "name": "Tourism",
+          "count": 73
+        },
+        {
+          "name": "Hedging",
+          "count": 70
+        },
+        {
+          "name": "History",
+          "count": 51
+        },
+        {
+          "name": "Daily life",
+          "count": 13
+        }
+      ]
+    },
+    {
+      "id": "b8",
+      "band": "Band 8.0+",
+      "title": "Tinh hoa IELTS 8.0+ & Idioms",
+      "tagline": "Idiom, cụm diễn đạt tự nhiên & sắc thái ngữ cảnh nâng cao",
+      "strategy": "Nhấn mạnh sắc thái trang trọng/đời thường và vận dụng trực tiếp vào bài đọc & luyện viết Band 8+.",
+      "recommendedDays": 270,
+      "presetDays": [
+        180,
+        270,
+        365
+      ],
+      "accentColor": "#111111",
+      "badge": "TINH HOA",
+      "totalWords": 13144,
+      "topicCount": 15,
+      "topics": [
+        {
+          "name": "General & Idioms",
+          "count": 1944
+        },
+        {
+          "name": "Emotions & Personality",
+          "count": 1532
+        },
+        {
+          "name": "Academic & Research",
+          "count": 1433
+        },
+        {
+          "name": "Government & Law",
+          "count": 1282
+        },
+        {
+          "name": "Problems, Change & Decisions",
+          "count": 1008
+        },
+        {
+          "name": "Society & Culture",
+          "count": 943
+        },
+        {
+          "name": "Technology & Media",
+          "count": 916
+        },
+        {
+          "name": "Work & Career",
+          "count": 842
+        },
+        {
+          "name": "Economy & Finance",
+          "count": 739
+        },
+        {
+          "name": "Relationships & Family",
+          "count": 613
+        },
+        {
+          "name": "Health & Medicine",
+          "count": 515
+        },
+        {
+          "name": "Environment & Nature",
+          "count": 397
+        },
+        {
+          "name": "Daily Life, Food & Leisure",
+          "count": 374
+        },
+        {
+          "name": "Education & Learning",
+          "count": 367
+        },
+        {
+          "name": "Travel, Places & Urban Life",
+          "count": 239
+        }
+      ]
+    }
+  ]
+}

@@ -54,6 +54,7 @@ from backend.arena import (
     pick_recommended_exam,
     strip_answers_for_client,
 )
+from backend.courses import get_course_batch, load_courses_catalog
 from backend.db import AccountConflictError, Database, DuplicateEmailError, merge_vocab_states, open_database
 
 MAX_BODY_BYTES = 524_288  # 512 KiB
@@ -67,6 +68,7 @@ STATIC_FILES: dict[str, tuple[str, str]] = {
     "/static/arena.js": ("static/arena.js", "application/javascript; charset=utf-8"),
     "/static/arena.css": ("static/arena.css", "text/css; charset=utf-8"),
     "/static/rank_emblems.js": ("static/rank_emblems.js", "application/javascript; charset=utf-8"),
+    "/static/courses.js": ("static/courses.js", "application/javascript; charset=utf-8"),
     "/static/starter_decks.json": ("static/starter_decks.json", "application/json; charset=utf-8"),
     "/static/mascot/mascot_logo.png": ("static/mascot/mascot_logo.png", "image/png"),
     "/static/mascot/mascot_study.jpg": ("static/mascot/mascot_study.jpg", "image/jpeg"),
@@ -81,6 +83,7 @@ _CACHE_BUSTED_ASSETS: tuple[tuple[str, str], ...] = (
     ("/static/arena.js", "static/arena.js"),
     ("/static/arena.css", "static/arena.css"),
     ("/static/rank_emblems.js", "static/rank_emblems.js"),
+    ("/static/courses.js", "static/courses.js"),
 )
 _ASSET_HASH_CACHE: dict[str, tuple[int, int, str]] = {}
 
@@ -620,6 +623,11 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                     "exams": list_exam_catalog(played_set, base_dir=self.server.config.static_root),
                 },
             )
+            return
+
+        if parsed_path == "/api/courses":
+            cat = load_courses_catalog(base_dir=self.server.config.static_root)
+            self._send_json(200, {"ok": True, **cat})
             return
 
         if parsed_path == "/api/arena/leaderboard":
@@ -1213,6 +1221,35 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                     "rank": rank_after,
                 },
             )
+            return
+
+        if parsed_path.startswith("/api/courses/") and parsed_path.endswith("/batch"):
+            parts = [p for p in parsed_path.split("/") if p]
+            course_id = parts[2] if len(parts) == 4 else ""
+            body = self._read_json_body()
+            if body is None:
+                return
+            mode = body.get("mode", "full")
+            topics = body.get("topics") if isinstance(body.get("topics"), list) else []
+            try:
+                total_days = int(body.get("totalDays") or 120)
+                day = int(body.get("day") or 1)
+            except (TypeError, ValueError):
+                self._send_json(400, {"error": "Số ngày học không hợp lệ.", "code": "INVALID_DAYS"})
+                return
+            res = get_course_batch(
+                course_id=course_id,
+                mode=mode,
+                topics=topics,
+                total_days=total_days,
+                day=day,
+                base_dir=self.server.config.static_root,
+            )
+            if not res:
+                self._send_json(404, {"error": "Không tìm thấy khóa học.", "code": "COURSE_NOT_FOUND"})
+                return
+            self._send_json(200, res)
+            return
             return
 
         self._send_json(404, {"error": "Không tìm thấy API này.", "code": "NOT_FOUND"})

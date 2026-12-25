@@ -1,0 +1,441 @@
+/**
+ * VocabDaily — 4 IELTS Vocabulary Courses Storefront & Daily Planner (Band 4.5, 6.0, 7.0, 8.0+)
+ * Loads batches on demand from /api/courses & /api/courses/<id>/batch and hands off into Cấp 0 Flashcard.
+ */
+(function () {
+    'use strict';
+
+    const STORAGE_KEY = 'vocabDaily_courses_v1';
+
+    const state = {
+        courses: [],
+        loaded: false,
+        activeCourseId: null,
+        plans: {}, // { [courseId]: { mode, topics, totalDays, currentDay, completedDays: [] } }
+        roadmapPage: 0,
+        loadingBatch: false,
+    };
+
+    function esc(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function loadPlans() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : {};
+            if (parsed && typeof parsed === 'object') state.plans = parsed;
+        } catch (e) {
+            state.plans = {};
+        }
+    }
+
+    function savePlans() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(state.plans));
+        } catch (e) {}
+    }
+
+    function getCourse(id) {
+        return state.courses.find((c) => c.id === id) || null;
+    }
+
+    function getPlan(course) {
+        if (!course) return null;
+        if (!state.plans[course.id]) {
+            state.plans[course.id] = {
+                mode: 'full',
+                topics: course.topics.slice(0, 3).map((t) => t.name),
+                totalDays: course.recommendedDays,
+                currentDay: 1,
+                completedDays: [],
+            };
+        }
+        return state.plans[course.id];
+    }
+
+    function computeSelectedTotalWords(course, plan) {
+        if (plan.mode !== 'topics' || !plan.topics.length) return course.totalWords;
+        const allowed = new Set(plan.topics);
+        return course.topics.reduce((sum, t) => sum + (allowed.has(t.name) ? t.count : 0), 0);
+    }
+
+    function evaluatePaceClient(totalWords, totalDays) {
+        const safeDays = Math.max(1, Math.min(365, Number(totalDays) || 1));
+        const wpd = totalWords > 0 ? Math.ceil(totalWords / safeDays) : 0;
+        const estMin = Math.max(5, Math.round(wpd * 0.6));
+        if (wpd <= 25) {
+            return { wpd, estMin, level: 'comfortable', badgeCls: 'bg-emerald-100 text-emerald-900 border-emerald-500', label: 'Vừa sức — Dễ duy trì mỗi ngày' };
+        }
+        if (wpd <= 50) {
+            return { wpd, estMin, level: 'intensive', badgeCls: 'bg-amber-100 text-amber-900 border-amber-500', label: 'Tăng tốc — Cần học đều mỗi ngày' };
+        }
+        return { wpd, estMin, level: 'overload', badgeCls: 'bg-rose-100 text-rose-900 border-rose-500', label: 'Quá tải — Nên tăng số ngày hoặc chọn lọc chủ đề' };
+    }
+
+    async function loadCatalog() {
+        loadPlans();
+        if (state.loaded && state.courses.length) {
+            renderStorefront();
+            return;
+        }
+        try {
+            const res = await fetch('/api/courses', { cache: 'no-store' });
+            if (!res.ok) return;
+            const data = await res.json();
+            state.courses = Array.isArray(data.courses) ? data.courses : [];
+            state.loaded = true;
+            renderStorefront();
+        } catch (e) {
+            const grid = document.getElementById('coursesGrid');
+            if (grid) grid.innerHTML = '<div class="col-span-full text-center py-8 text-sm font-bold text-rose-600">Không thể tải danh sách khóa học.</div>';
+        }
+    }
+
+    function renderStorefront() {
+        const grid = document.getElementById('coursesGrid');
+        if (!grid) return;
+        grid.innerHTML = state.courses
+            .map((c) => {
+                const plan = getPlan(c);
+                const doneCount = Array.isArray(plan.completedDays) ? plan.completedDays.length : 0;
+                const pct = Math.min(100, Math.round((doneCount / Math.max(1, plan.totalDays)) * 100));
+                const isSelected = state.activeCourseId === c.id;
+                const recWpd = Math.ceil(c.totalWords / c.recommendedDays);
+                return `
+                    <article class="bento-card p-5 flex flex-col justify-between gap-4 ${isSelected ? 'ring-2 ring-[#C84310]' : ''}">
+                        <div class="space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-2.5 py-0.5 rounded-md border-2 border-[#111111] text-[11px] font-extrabold text-white" style="background:${esc(c.accentColor)}">${esc(c.band)}</span>
+                                <span class="px-2 py-0.5 rounded-md bg-[#FACC15] border border-[#111111] text-[#111111] text-[10px] font-extrabold">${esc(c.badge)}</span>
+                            </div>
+                            <h3 class="text-base sm:text-lg font-extrabold text-neutral-900 leading-snug">${esc(c.title)}</h3>
+                            <p class="text-xs font-semibold text-neutral-600 leading-relaxed">${esc(c.tagline)}</p>
+                            <div class="rounded-xl bg-[#F8F7F2] border border-neutral-300 p-2.5 text-[11px] font-bold text-neutral-700 leading-relaxed">
+                                <span class="text-[#C84310] font-extrabold">Chiến lược:</span> ${esc(c.strategy)}
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 pt-1">
+                            <div class="grid grid-cols-3 gap-2 text-center">
+                                <div class="rounded-lg bg-neutral-100 px-2 py-1.5">
+                                    <div class="text-[10px] font-bold text-neutral-600">Từ vựng</div>
+                                    <div class="text-xs font-extrabold font-mono text-neutral-900">${c.totalWords.toLocaleString('vi-VN')}</div>
+                                </div>
+                                <div class="rounded-lg bg-neutral-100 px-2 py-1.5">
+                                    <div class="text-[10px] font-bold text-neutral-600">Chủ đề</div>
+                                    <div class="text-xs font-extrabold font-mono text-neutral-900">${c.topicCount}</div>
+                                </div>
+                                <div class="rounded-lg bg-amber-50 border border-amber-300 px-2 py-1.5">
+                                    <div class="text-[10px] font-bold text-amber-900">Khuyến nghị</div>
+                                    <div class="text-xs font-extrabold font-mono text-amber-950">${c.recommendedDays} ngày</div>
+                                </div>
+                            </div>
+
+                            ${doneCount > 0 ? `
+                                <div class="space-y-1">
+                                    <div class="flex justify-between text-[11px] font-extrabold text-neutral-700">
+                                        <span>Tiến độ: Ngày ${doneCount}/${plan.totalDays}</span>
+                                        <span>${pct}%</span>
+                                    </div>
+                                    <div class="h-2 rounded-full bg-neutral-200 border border-[#111111] overflow-hidden">
+                                        <div class="h-full bg-[#16A34A]" style="width:${pct}%"></div>
+                                    </div>
+                                </div>
+                            ` : `<div class="text-[11px] font-bold text-neutral-600 text-center">Tốc độ gợi ý: ~${recWpd} từ/ngày</div>`}
+
+                            <button type="button" onclick="window.VocabCourses.openCourse('${esc(c.id)}')" class="w-full py-2.5 px-4 rounded-xl ${isSelected ? 'bg-[#111111] text-[#FACC15]' : 'btn-primary'} text-xs sm:text-sm font-extrabold">
+                                ${doneCount > 0 ? `Tiếp tục lộ trình (Ngày ${plan.currentDay})` : 'Tùy chỉnh số ngày & Vào học'}
+                            </button>
+                        </div>
+                    </article>
+                `;
+            })
+            .join('');
+
+        if (state.activeCourseId) renderDetailPanel();
+    }
+
+    function openCourse(courseId) {
+        const course = getCourse(courseId);
+        if (!course) return;
+        state.activeCourseId = courseId;
+        const plan = getPlan(course);
+        state.roadmapPage = Math.floor((Math.max(1, plan.currentDay) - 1) / 14);
+        renderStorefront();
+        const panel = document.getElementById('courseDetailPanel');
+        if (panel) {
+            panel.classList.remove('hidden');
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+    }
+
+    function closeCourseDetail() {
+        state.activeCourseId = null;
+        const panel = document.getElementById('courseDetailPanel');
+        if (panel) panel.classList.add('hidden');
+        renderStorefront();
+    }
+
+    function renderDetailPanel() {
+        const panel = document.getElementById('courseDetailPanel');
+        const course = getCourse(state.activeCourseId);
+        if (!panel || !course) return;
+        const plan = getPlan(course);
+        const totalWords = computeSelectedTotalWords(course, plan);
+        const pace = evaluatePaceClient(totalWords, plan.totalDays);
+
+        // Suggest smart day count if in topics mode
+        const smartRecDays = plan.mode === 'topics'
+            ? Math.max(7, Math.min(365, Math.ceil(totalWords / 22)))
+            : course.recommendedDays;
+        const presets = plan.mode === 'topics'
+            ? Array.from(new Set([Math.max(7, Math.round(smartRecDays * 0.7)), smartRecDays, Math.min(365, Math.round(smartRecDays * 1.4))])).sort((a, b) => a - b)
+            : course.presetDays;
+
+        const daysPerPage = 14;
+        const totalPages = Math.max(1, Math.ceil(plan.totalDays / daysPerPage));
+        state.roadmapPage = Math.max(0, Math.min(totalPages - 1, state.roadmapPage));
+        const startDay = state.roadmapPage * daysPerPage + 1;
+        const endDay = Math.min(plan.totalDays, startDay + daysPerPage - 1);
+        const doneSet = new Set(plan.completedDays || []);
+
+        const dayButtons = [];
+        for (let d = startDay; d <= endDay; d++) {
+            const isCur = d === plan.currentDay;
+            const isDone = doneSet.has(d);
+            const cls = isCur
+                ? 'bg-[#C84310] text-white border-[#111111]'
+                : isDone
+                    ? 'bg-emerald-100 text-emerald-900 border-emerald-600'
+                    : 'bg-white text-neutral-800 border-neutral-300 hover:border-[#111111]';
+            dayButtons.push(`<button type="button" onclick="window.VocabCourses.selectDay(${d})" class="py-2 px-2 rounded-xl border-2 text-xs font-extrabold transition-colors ${cls}">Ngày ${d}${isDone ? ' ✓' : ''}</button>`);
+        }
+
+        const topicSection = plan.mode === 'topics'
+            ? `
+                <div class="space-y-2 pt-2">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-neutral-800">Chọn chủ đề muốn luyện (${plan.topics.length}/${course.topicCount} chủ đề · ${totalWords.toLocaleString('vi-VN')} từ):</span>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="window.VocabCourses.selectAllTopics()" class="text-[11px] font-extrabold text-[#C84310] hover:underline">Chọn tất cả</button>
+                            <button type="button" onclick="window.VocabCourses.clearTopics()" class="text-[11px] font-bold text-neutral-600 hover:underline">Bỏ chọn</button>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl bg-[#F8F7F2] border border-neutral-300">
+                        ${course.topics.map((t) => {
+                            const on = plan.topics.includes(t.name);
+                            const cls = on
+                                ? 'bg-[#FACC15] text-[#111111] border-[#111111]'
+                                : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#111111]';
+                            return `<button type="button" onclick="window.VocabCourses.toggleTopic('${esc(t.name)}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition-colors ${cls}">${esc(t.name)} <span class="opacity-70">(${t.count})</span></button>`;
+                        }).join('')}
+                    </div>
+                </div>
+            `
+            : '';
+
+        panel.innerHTML = `
+            <div class="bento-card p-5 sm:p-6 space-y-5">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b-2 border-neutral-200">
+                    <div>
+                        <span class="px-2.5 py-0.5 rounded-md border border-[#111111] text-[11px] font-extrabold text-white" style="background:${esc(course.accentColor)}">${esc(course.band)}</span>
+                        <h3 class="text-lg sm:text-xl font-extrabold text-neutral-900 mt-1.5">${esc(course.title)}</h3>
+                        <p class="text-xs font-semibold text-neutral-600 mt-0.5">${esc(course.strategy)}</p>
+                    </div>
+                    <button type="button" onclick="window.VocabCourses.closeCourseDetail()" aria-label="Đóng thiết lập khóa học" class="px-3 py-1.5 rounded-xl border-2 border-[#111111] bg-white hover:bg-neutral-100 text-xs font-extrabold">Đóng ✕</button>
+                </div>
+
+                <!-- Step 1: Full vs Custom Topics -->
+                <div class="space-y-2">
+                    <div class="text-xs font-extrabold text-neutral-800">1. Phạm vi học:</div>
+                    <div class="inline-flex flex-wrap gap-2">
+                        <button type="button" onclick="window.VocabCourses.setMode('full')" class="px-4 py-2 rounded-xl border-2 text-xs font-extrabold ${plan.mode === 'full' ? 'bg-[#FACC15] border-[#111111] text-[#111111]' : 'bg-white border-neutral-300 text-neutral-700'}">
+                            Học trọn khóa (${course.totalWords.toLocaleString('vi-VN')} từ)
+                        </button>
+                        <button type="button" onclick="window.VocabCourses.setMode('topics')" class="px-4 py-2 rounded-xl border-2 text-xs font-extrabold ${plan.mode === 'topics' ? 'bg-[#FACC15] border-[#111111] text-[#111111]' : 'bg-white border-neutral-300 text-neutral-700'}">
+                            Chọn chủ đề muốn luyện (${course.topicCount} chủ đề)
+                        </button>
+                    </div>
+                    ${topicSection}
+                </div>
+
+                <!-- Step 2: Custom Days + Recommended Highlight -->
+                <div class="space-y-2.5">
+                    <div class="text-xs font-extrabold text-neutral-800">2. Bạn muốn hoàn thành trong bao nhiêu ngày?</div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        ${presets.map((d) => {
+                            const isRec = d === smartRecDays;
+                            const isActive = Number(plan.totalDays) === d;
+                            const cls = isActive
+                                ? 'bg-[#111111] text-[#FACC15] border-[#111111]'
+                                : 'bg-white text-neutral-800 border-neutral-300 hover:border-[#111111]';
+                            return `<button type="button" onclick="window.VocabCourses.setDays(${d})" class="px-3.5 py-2 rounded-xl border-2 text-xs font-extrabold transition-colors ${cls}">${d} ngày${isRec ? ' ★ Khuyến nghị' : ''}</button>`;
+                        }).join('')}
+                        <label class="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-700 ml-1">
+                            <span>Tự chọn:</span>
+                            <input type="number" min="7" max="365" value="${plan.totalDays}" onchange="window.VocabCourses.setDays(this.value)" class="bento-input w-20 px-2.5 py-1.5 rounded-xl text-xs font-extrabold text-center">
+                            <span>ngày</span>
+                        </label>
+                    </div>
+                    <div class="rounded-xl border-2 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold ${pace.badgeCls}">
+                        <span>Tốc độ: <b>~${pace.wpd} từ mới/ngày</b> (~${pace.estMin} phút/ngày)</span>
+                        <span>${esc(pace.label)}</span>
+                    </div>
+                </div>
+
+                <!-- Step 3: Daily Roadmap & Launch CTA -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-neutral-800">3. Lộ trình theo ngày (Ngày ${startDay}–${endDay} / ${plan.totalDays}):</span>
+                        <div class="inline-flex items-center gap-1.5">
+                            <button type="button" onclick="window.VocabCourses.shiftRoadmapPage(-1)" ${state.roadmapPage <= 0 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white text-xs font-extrabold disabled:opacity-40">←</button>
+                            <button type="button" onclick="window.VocabCourses.shiftRoadmapPage(1)" ${state.roadmapPage >= totalPages - 1 ? 'disabled' : ''} class="px-2.5 py-1 rounded-lg border border-neutral-300 bg-white text-xs font-extrabold disabled:opacity-40">→</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-3 sm:grid-cols-7 gap-2">${dayButtons.join('')}</div>
+
+                    <div class="pt-2 flex flex-wrap items-center justify-between gap-3">
+                        <span class="text-xs font-bold text-neutral-600">Từ của <b>Ngày ${plan.currentDay}</b> sẽ được nạp vào Cấp 0 (Flashcard) và tự hòa vào lịch Ôn tập giờ vàng.</span>
+                        <button type="button" id="btnStartCourseDay" onclick="window.VocabCourses.startCourseDay()" ${totalWords === 0 || state.loadingBatch ? 'disabled' : ''} class="btn-primary px-7 py-3 text-sm font-extrabold">
+                            ${state.loadingBatch ? 'Đang tải bài học...' : `Học bài Ngày ${plan.currentDay} (~${pace.wpd} từ) →`}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    async function startCourseDay() {
+        const course = getCourse(state.activeCourseId);
+        if (!course || state.loadingBatch) return;
+        const plan = getPlan(course);
+        const totalWords = computeSelectedTotalWords(course, plan);
+        if (totalWords <= 0) {
+            if (typeof window.showToast === 'function') window.showToast('Hãy chọn ít nhất 1 chủ đề trước khi bắt đầu.', 'error');
+            return;
+        }
+        state.loadingBatch = true;
+        renderDetailPanel();
+        try {
+            const res = await fetch(`/api/courses/${encodeURIComponent(course.id)}/batch`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    mode: plan.mode,
+                    topics: plan.topics,
+                    totalDays: plan.totalDays,
+                    day: plan.currentDay,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok || !Array.isArray(data.words)) {
+                throw new Error(data.error || 'Không thể tải bài học.');
+            }
+            const courseTopicTag = `${course.band} · Ngày ${plan.currentDay}`;
+            const added = typeof window.enrollCourseWords === 'function'
+                ? window.enrollCourseWords(data.words, courseTopicTag)
+                : 0;
+
+            if (!Array.isArray(plan.completedDays)) plan.completedDays = [];
+            if (!plan.completedDays.includes(plan.currentDay)) plan.completedDays.push(plan.currentDay);
+            if (plan.currentDay < plan.totalDays) plan.currentDay += 1;
+            savePlans();
+
+            if (typeof window.showToast === 'function') {
+                window.showToast(`Đã nạp ${added} từ mới (${courseTopicTag}) vào Flashcard!`, 'success');
+            }
+
+            // Switch directly to Học từ mới (Flashcard) filtered to this day's batch
+            if (typeof window.switchTab === 'function') window.switchTab('learn');
+            const learnSel = document.getElementById('learnTopicSelect');
+            if (learnSel) {
+                const optExists = Array.from(learnSel.options).some((o) => o.value === courseTopicTag);
+                if (optExists) learnSel.value = courseTopicTag;
+            }
+            if (typeof window.refreshLearnNewTab === 'function') window.refreshLearnNewTab();
+            if (added > 0 && typeof window.startLearnNewSession === 'function') {
+                window.startLearnNewSession();
+            }
+        } catch (err) {
+            if (typeof window.showToast === 'function') window.showToast(err.message || 'Lỗi tải bài học.', 'error');
+        } finally {
+            state.loadingBatch = false;
+            renderStorefront();
+        }
+    }
+
+    window.VocabCourses = {
+        onEnterTab: loadCatalog,
+        openCourse,
+        closeCourseDetail,
+        setMode(mode) {
+            const c = getCourse(state.activeCourseId);
+            if (!c) return;
+            const p = getPlan(c);
+            p.mode = mode === 'topics' ? 'topics' : 'full';
+            if (p.mode === 'topics' && !p.topics.length) {
+                p.topics = c.topics.slice(0, 3).map((t) => t.name);
+            }
+            const tw = computeSelectedTotalWords(c, p);
+            p.totalDays = p.mode === 'topics' ? Math.max(7, Math.min(365, Math.ceil(tw / 22))) : c.recommendedDays;
+            p.currentDay = 1;
+            state.roadmapPage = 0;
+            savePlans();
+            renderStorefront();
+        },
+        toggleTopic(name) {
+            const c = getCourse(state.activeCourseId);
+            if (!c) return;
+            const p = getPlan(c);
+            const idx = p.topics.indexOf(name);
+            if (idx >= 0) p.topics.splice(idx, 1);
+            else p.topics.push(name);
+            savePlans();
+            renderDetailPanel();
+        },
+        selectAllTopics() {
+            const c = getCourse(state.activeCourseId);
+            if (!c) return;
+            const p = getPlan(c);
+            p.topics = c.topics.map((t) => t.name);
+            savePlans();
+            renderDetailPanel();
+        },
+        clearTopics() {
+            const c = getCourse(state.activeCourseId);
+            if (!c) return;
+            const p = getPlan(c);
+            p.topics = [];
+            savePlans();
+            renderDetailPanel();
+        },
+        setDays(val) {
+            const c = getCourse(state.activeCourseId);
+            if (!c) return;
+            const p = getPlan(c);
+            p.totalDays = Math.max(7, Math.min(365, parseInt(val, 10) || c.recommendedDays));
+            if (p.currentDay > p.totalDays) p.currentDay = p.totalDays;
+            savePlans();
+            renderStorefront();
+        },
+        selectDay(d) {
+            const c = getCourse(state.activeCourseId);
+            if (!c) return;
+            const p = getPlan(c);
+            p.currentDay = Math.max(1, Math.min(p.totalDays, Number(d) || 1));
+            savePlans();
+            renderDetailPanel();
+        },
+        shiftRoadmapPage(delta) {
+            state.roadmapPage += Number(delta || 0);
+            renderDetailPanel();
+        },
+        startCourseDay,
+    };
+})();
