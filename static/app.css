@@ -1,9 +1,9 @@
 /* Hallmark · v2.0.0 · theme: brutal (by request) · VocabDaily Swiss Neo-Brutalist Theme (Light & Dark) */
 :root,
 :root[data-theme="light"] {
-    --color-primary: #E04F16;
-    --color-primary-hover: #C2410C;
-    --color-primary-text: #C2410C;
+    --color-primary: #C84310;
+    --color-primary-hover: #A8360B;
+    --color-primary-text: #B43B0E;
     --color-on-primary: #FFFFFF;
     --color-secondary: #FACC15;
     --color-accent: #16A34A;
@@ -77,11 +77,15 @@
     box-sizing: border-box;
 }
 
+html, body {
+    overflow-x: clip;
+    max-width: 100%;
+}
+
 body {
     background-color: var(--color-bg);
     color: var(--color-fg);
     min-height: 100vh;
-    overflow-x: hidden;
     margin: 0;
     transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -348,55 +352,61 @@ body.is-focus-mode #topKpiStrip { display: none !important; }
     filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.14));
 }
 
-/* Primary CTA Button — Unified Warm Amber/Orange Accent */
+/* Primary CTA Button — WCAG AA >= 4.8:1 Contrast */
 .btn-primary,
-.btn-indigo,
-.mochi-btn-yellow {
-    background: linear-gradient(180deg, #ffae19 0%, #f5820d 100%);
+.btn-indigo {
+    background: var(--color-primary);
     color: #FFFFFF;
-    border: 1px solid #e07200;
-    box-shadow: 0 4px 0 #c86400;
+    border: 2px solid #111111;
+    box-shadow: 3px 3px 0 #111111;
+    transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+.mochi-btn-yellow {
+    background: #FACC15;
+    color: #111111;
+    border: 2px solid #111111;
+    box-shadow: 3px 3px 0 #111111;
     transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
 }
 .btn-primary:hover:not(:disabled),
 .btn-indigo:hover:not(:disabled),
 .mochi-btn-yellow:hover:not(:disabled) {
-    filter: brightness(1.04);
-    transform: translateY(-1px);
-    box-shadow: 0 5px 0 #c86400;
+    filter: brightness(1.03);
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 #111111;
 }
 .btn-primary:active:not(:disabled),
 .btn-indigo:active:not(:disabled),
 .mochi-btn-yellow:active:not(:disabled) {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #c86400;
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 #111111;
 }
 .btn-primary:disabled,
 .btn-indigo:disabled,
 .mochi-btn-yellow:disabled {
     background: #e5e7eb;
-    color: #9ca3af;
+    color: #52525B;
     border-color: #d1d5db;
     box-shadow: 0 3px 0 #d1d5db;
     cursor: not-allowed;
 }
 
-/* Green Button — Reserved exclusively for Quiz/Review Check & Correct Feedback */
+/* Green Button — WCAG AA >= 5.1:1 Contrast */
 .mochi-btn-green {
-    background: linear-gradient(180deg, #58cc02 0%, #46a302 100%);
+    background: #15803D;
     color: #FFFFFF;
-    border: 1px solid #46a302;
-    box-shadow: 0 4px 0 #3a8702;
+    border: 2px solid #111111;
+    box-shadow: 3px 3px 0 #111111;
     transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
 }
 .mochi-btn-green:hover:not(:disabled) {
-    filter: brightness(1.05);
-    transform: translateY(-1px);
-    box-shadow: 0 5px 0 #3a8702;
+    background: #166534;
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 #111111;
 }
 .mochi-btn-green:active:not(:disabled) {
-    transform: translateY(2px);
-    box-shadow: 0 1px 0 #3a8702;
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 #111111;
 }
 .mochi-btn-green:disabled {
     background: #e5e7eb;

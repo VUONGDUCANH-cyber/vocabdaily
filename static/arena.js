@@ -146,6 +146,10 @@
             elStats.textContent = `${rankPosText} · ${prof.matchesPlayed} trận · ${prof.wins} thắng · Chuỗi thắng ${prof.winStreak}`;
         }
         if (elGuestNotice) elGuestNotice.classList.toggle('hidden', state.loggedIn);
+        const quickBtn = document.getElementById('btnArenaQuickMatch');
+        if (quickBtn) {
+            quickBtn.textContent = state.loggedIn ? 'TÌM TRẬN RANK · 20:00' : 'LUYỆN TẬP THỬ · 20:00 (0 RP)';
+        }
 
         // Render 8-Tier Rank Ladder Showcase (with III -> II -> I sub-division info)
         const ladderEl = document.getElementById('arenaTierLadder');
@@ -914,7 +918,24 @@
         }
     });
 
+    document.addEventListener('keydown', (e) => {
+        if (!state.matchId || state.submitting) return;
+        if (e.altKey && ['1', '2', '3', '4'].includes(e.key)) {
+            const colors = { '1': 'yellow', '2': 'green', '3': 'blue', '4': 'pink' };
+            e.preventDefault();
+            createHighlightFromSelection(colors[e.key], false, false);
+        }
+    });
+
     window.IeltsArena = {
+        openRulesModal() {
+            const m = document.getElementById('arenaRulesModal');
+            if (m) m.classList.remove('hidden');
+        },
+        closeRulesModal() {
+            const m = document.getElementById('arenaRulesModal');
+            if (m) m.classList.add('hidden');
+        },
         onEnterTab() {
             if (state.matchId && !state.submitting) {
                 setView('arenaMatchView');

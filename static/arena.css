@@ -124,17 +124,17 @@ html, body {
     .rank-emblem-immortal { animation: none; }
 }
 
-/* Primary Esports PLAY Button */
+/* Primary Esports PLAY Button (WCAG AA >= 4.8:1 contrast) */
 .btn-play-rank {
     position: relative;
-    background: linear-gradient(135deg, #FF3B5C 0%, #E11D48 100%);
+    background: linear-gradient(135deg, #D91B42 0%, #BE123C 100%);
     color: #FFFFFF;
     border: 2px solid #FDA4AF;
     border-radius: 14px;
     font-family: var(--font-display);
     font-weight: 800;
     letter-spacing: 0.02em;
-    box-shadow: 0 0 28px rgba(255, 59, 92, 0.45), 0 4px 0 #881337;
+    box-shadow: 0 0 24px rgba(217, 27, 66, 0.42), 0 4px 0 #881337;
     transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
 }
 .btn-play-rank:hover {

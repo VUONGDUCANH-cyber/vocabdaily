@@ -562,7 +562,7 @@
                     isDue: true,
                     status: 'new',
                     urgency: 70 + (6 - lvl) * 5,
-                    reason: '🆕 Từ mới'
+                    reason: lvl === 0 ? '🆕 Từ mới' : '📌 Mới học'
                 };
             }
 
@@ -915,6 +915,21 @@
             document.head.appendChild(script);
         }
 
+        function getSafeNextRedirect() {
+            try {
+                const next = new URLSearchParams(window.location.search).get('next') || '';
+                if (next.startsWith('/') && !next.startsWith('//')) return next;
+            } catch (e) {}
+            return '';
+        }
+
+        function maybeRedirectAfterAuth() {
+            const target = getSafeNextRedirect();
+            if (target && target !== window.location.pathname) {
+                setTimeout(() => { window.location.href = target; }, 350);
+            }
+        }
+
         async function handleGoogleCredentialResponse(response) {
             if (!response || !response.credential) return;
             try {
@@ -935,6 +950,7 @@
                 closeModal('authModal');
                 playSfx('win');
                 showToast(`Xin chào ${currentUser.displayName}! Đã đồng bộ sổ tay của bạn.`, 'success');
+                maybeRedirectAfterAuth();
                 fetch('/api/config', { cache: 'no-store', credentials: 'same-origin' })
                     .then(r => r.ok ? r.json() : null)
                     .then(cfg => { if (cfg && cfg.quota) { aiQuota = cfg.quota; updateAiQuotaIndicator(); } })
@@ -1102,6 +1118,7 @@
                 closeModal('authModal');
                 playSfx('win');
                 showToast(`Xin chào ${currentUser.displayName}! Sổ tay đã được đồng bộ.`, 'success');
+                maybeRedirectAfterAuth();
                 // Cập nhật quota theo tài khoản
                 fetch('/api/config', { cache: 'no-store', credentials: 'same-origin' })
                     .then(r => r.ok ? r.json() : null)
@@ -5846,6 +5863,12 @@
             restoreWritingConfig();
             pickWritingWords();
             await initAppConfigAndSession();
+            try {
+                const params = new URLSearchParams(window.location.search);
+                if (params.get('auth') === 'login' && !currentUser) {
+                    openAuthModal('login');
+                }
+            } catch (e) {}
 
             // Tự động cập nhật đồng hồ đếm ngược Thời Điểm Vàng mỗi 30 giây
             setInterval(() => {
