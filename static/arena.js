@@ -1207,6 +1207,7 @@
                     ? `${data.opponentName}: Đã nộp bài`
                     : `${data.opponentName}: ${data.opponentAnswered}/${data.totalQuestions}`;
             }
+            updateOpponentFooterBar(data.opponentName, data.opponentAnswered, data.totalQuestions, data.opponentSubmitted);
             if (state.pendingOpponent && data.finalized && data.finalResult) {
                 state.pendingOpponent = false;
                 stopProgressPolling();
@@ -1218,6 +1219,17 @@
                 if (oppScoreEl) oppScoreEl.textContent = `Đang làm (${data.opponentAnswered}/${data.totalQuestions})`;
             }
         } catch (e) {}
+    }
+
+    function updateOpponentFooterBar(oppName, oppAnswered, totalQ, submitted = false) {
+        const nameEl = document.getElementById('arenaOppFooterName');
+        const countEl = document.getElementById('arenaOppFooterCount');
+        const barEl = document.getElementById('arenaOppProgressBar');
+        const total = Math.max(1, Number(totalQ) || 13);
+        const done = submitted ? total : Math.max(0, Math.min(total, Number(oppAnswered) || 0));
+        if (nameEl) nameEl.textContent = `Đối thủ: ${oppName || 'Đối thủ'}`;
+        if (countEl) countEl.textContent = submitted ? 'Đã nộp ✓' : `${done}/${total}`;
+        if (barEl) barEl.style.width = `${Math.round((done / total) * 100)}%`;
     }
 
     function enterMatchFromPayload(data) {
@@ -1243,6 +1255,7 @@
             pill.textContent = `${state.opponent.name}: 0/${data.exam?.totalQuestions || 13}`;
             pill.classList.remove('hidden');
         }
+        updateOpponentFooterBar(state.opponent.name, 0, data.exam?.totalQuestions || 13, false);
 
         if (data.practiceReason) toast(data.practiceReason, 'info');
         renderMatchScreen();

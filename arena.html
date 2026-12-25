@@ -230,6 +230,11 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+                    <div class="inline-flex items-center rounded-lg border border-[#B6DCD3] bg-[#F2FAF8] overflow-hidden" role="group" aria-label="Cỡ chữ bài đọc">
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.adjustPassageFont(-1)" title="Giảm cỡ chữ" aria-label="Giảm cỡ chữ" class="px-2 py-1.5 text-[11px] font-extrabold text-[#0F2926] hover:bg-[#E6F4F0]">A−</button>
+                        <span id="arenaFontSizeLabel" class="px-1.5 text-[10px] font-extrabold text-[#0F766E] font-mono">15px</span>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.adjustPassageFont(1)" title="Tăng cỡ chữ" aria-label="Tăng cỡ chữ" class="px-2 py-1.5 text-[11px] font-extrabold text-[#0F2926] hover:bg-[#E6F4F0]">A+</button>
+                    </div>
                     <span id="arenaOppProgressPill" class="hidden px-3 py-1.5 rounded-lg bg-teal-50 border border-teal-300 text-xs font-extrabold text-[#0F766E] font-mono">Đối thủ: 0/13</span>
                     <span id="arenaAnsweredCount" class="px-3 py-1.5 rounded-lg bg-[#E6F4F0] border border-[#B6DCD3] text-xs font-extrabold text-[#1E3A38] font-mono">0/13 câu</span>
                     <span id="arenaTimerText" class="px-3.5 py-1.5 rounded-lg bg-amber-50 border border-amber-400/50 text-sm font-extrabold text-[#D97706] font-mono">20:00</span>
@@ -243,32 +248,9 @@
             </div>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                <!-- Left Pane: Crisp Reading Paper + 4-Color Highlighter + Notes -->
-                <div class="arena-passage-pane p-5 space-y-3 lg:max-h-[78vh] lg:overflow-y-auto relative">
-                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-stone-200 sticky top-0 bg-[#FAF8F3]/95 backdrop-blur-xs z-10 -mx-1 px-1 py-1">
-                        <div class="flex items-center gap-1.5 flex-wrap">
-                            <span class="text-[11px] font-extrabold text-stone-600 mr-1">Bôi màu:</span>
-                            <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('yellow')" title="Bôi vàng (Alt+1)" aria-label="Bôi vàng" class="w-8 h-8 rounded-full bg-[#fef08a] border-2 border-amber-500 hover:scale-110 transition-transform"></button>
-                            <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('green')" title="Bôi xanh lá (Alt+2)" aria-label="Bôi xanh lá" class="w-8 h-8 rounded-full bg-[#bbf7d0] border-2 border-emerald-500 hover:scale-110 transition-transform"></button>
-                            <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('blue')" title="Bôi xanh dương (Alt+3)" aria-label="Bôi xanh dương" class="w-8 h-8 rounded-full bg-[#bfdbfe] border-2 border-sky-500 hover:scale-110 transition-transform"></button>
-                            <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('pink')" title="Bôi hồng (Alt+4)" aria-label="Bôi hồng" class="w-8 h-8 rounded-full bg-[#fbcfe8] border-2 border-pink-500 hover:scale-110 transition-transform"></button>
-                            <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlightWithNote()" class="px-2.5 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 text-[11px] font-extrabold text-stone-800">
-                                Ghi chú
-                            </button>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <div class="inline-flex items-center rounded-lg border border-[#B6DCD3] bg-[#F2FAF8] overflow-hidden" role="group" aria-label="Cỡ chữ bài đọc">
-                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.adjustPassageFont(-1)" title="Giảm cỡ chữ" aria-label="Giảm cỡ chữ" class="px-2 py-1 text-[11px] font-extrabold text-[#0F2926] hover:bg-[#E6F4F0]">A−</button>
-                                <span id="arenaFontSizeLabel" class="px-1.5 text-[10px] font-extrabold text-[#0F766E] font-mono">15px</span>
-                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.adjustPassageFont(1)" title="Tăng cỡ chữ" aria-label="Tăng cỡ chữ" class="px-2 py-1 text-[11px] font-extrabold text-[#0F2926] hover:bg-[#E6F4F0]">A+</button>
-                            </div>
-                            <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-2.5 py-1.5 rounded-lg bg-amber-100 border border-amber-400 hover:bg-amber-200 text-[11px] font-extrabold text-amber-950">
-                                + Lưu từ
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Floating Selection Popover -->
+                <!-- Left Pane: Clean Reading Paper (Selection Popover appears ONLY when text is highlighted) -->
+                <div class="arena-passage-pane p-5 space-y-3 lg:max-h-[70vh] lg:overflow-y-auto relative">
+                    <!-- Floating Selection Popover (only shown on text selection) -->
                     <div id="arenaSelectionPopover" class="hidden fixed z-50 bg-[#0F2926] border border-[#1E4A45] text-white rounded-xl shadow-2xl px-2.5 py-2 flex items-center gap-1.5 text-xs">
                         <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('yellow')" aria-label="Bôi vàng" class="w-5 h-5 rounded-full bg-[#fef08a] border border-white/60"></button>
                         <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('green')" aria-label="Bôi xanh lá" class="w-5 h-5 rounded-full bg-[#bbf7d0] border border-white/60"></button>
@@ -291,16 +273,33 @@
                     </div>
                 </div>
 
-                <!-- Right Pane: Questions 1-13 + Prev/Next Arrows -->
-                <div class="arena-questions-pane p-5 space-y-4 lg:max-h-[78vh] lg:overflow-y-auto">
-                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#CBE5DF] sticky top-0 bg-white/95 backdrop-blur-xs z-10 -mx-1 px-1 py-1">
-                        <div id="arenaQuestionNav" class="flex flex-wrap items-center gap-1.5"></div>
-                        <div class="inline-flex items-center gap-1 shrink-0">
-                            <button type="button" onclick="window.IeltsArena.stepQuestion(-1)" title="Câu trước" aria-label="Câu trước" class="px-2.5 py-1 rounded-lg bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-xs font-extrabold text-[#1E3A38]">←</button>
-                            <button type="button" onclick="window.IeltsArena.stepQuestion(1)" title="Câu tiếp theo" aria-label="Câu tiếp theo" class="px-2.5 py-1 rounded-lg bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-xs font-extrabold text-[#1E3A38]">→</button>
+                <!-- Right Pane: Questions 1-13 (Clean, zero sticky header overlap) -->
+                <div class="arena-questions-pane p-5 space-y-4 lg:max-h-[70vh] lg:overflow-y-auto">
+                    <div id="arenaQuestionsBody" class="space-y-5"></div>
+                </div>
+            </div>
+
+            <!-- Docked Bottom Match Bar: Question Navigator (Left) + Live Opponent Progress Bar (Right) -->
+            <div id="arenaMatchFooterBar" class="arena-panel px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky bottom-2 z-20">
+                <div class="flex flex-wrap items-center gap-2">
+                    <div id="arenaQuestionNav" class="flex flex-wrap items-center gap-1.5"></div>
+                    <div class="inline-flex items-center gap-1 shrink-0 ml-1">
+                        <button type="button" onclick="window.IeltsArena.stepQuestion(-1)" title="Câu trước" aria-label="Câu trước" class="px-2.5 py-1 rounded-lg bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-xs font-extrabold text-[#1E3A38]">←</button>
+                        <button type="button" onclick="window.IeltsArena.stepQuestion(1)" title="Câu tiếp theo" aria-label="Câu tiếp theo" class="px-2.5 py-1 rounded-lg bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-xs font-extrabold text-[#1E3A38]">→</button>
+                    </div>
+                </div>
+
+                <!-- Visual Opponent Live Progress Bar -->
+                <div id="arenaOppFooterWrap" class="flex items-center gap-2.5 min-w-[200px] sm:min-w-[250px] flex-1 sm:flex-initial justify-end">
+                    <div class="flex-1 sm:w-44 space-y-1">
+                        <div class="flex items-center justify-between text-[11px] font-extrabold">
+                            <span id="arenaOppFooterName" class="text-[#0F2926] truncate max-w-[130px]">Đối thủ</span>
+                            <span id="arenaOppFooterCount" class="text-[#0F766E] font-mono">0/13</span>
+                        </div>
+                        <div class="w-full h-2 rounded-full bg-[#E6F4F0] border border-[#CBE5DF] overflow-hidden">
+                            <div id="arenaOppProgressBar" class="h-full rounded-full bg-gradient-to-r from-[#0D9488] to-[#D97706] transition-all duration-500" style="width: 0%;"></div>
                         </div>
                     </div>
-                    <div id="arenaQuestionsBody" class="space-y-5"></div>
                 </div>
             </div>
         </section>
