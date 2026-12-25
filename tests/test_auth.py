@@ -88,6 +88,26 @@ class TestAuth(unittest.TestCase):
         with self.assertRaises(AuthError):
             verify_google_id_token("tok", "client-123", fetcher=lambda _: bad_iss)
 
+    def test_password_reset_code_roundtrip_and_single_use(self):
+        tmp = tempfile.TemporaryDirectory()
+        db = None
+        try:
+            db = Database(os.path.join(tmp.name, "test.db"))
+            u = db.create_user("reset@test.com", hash_password("oldpass123"), "Reset User")
+            code_h = hash_token("654321")
+            db.create_password_reset_code(u["id"], code_h, ttl_sec=900)
+            # Wrong code rejected
+            self.assertFalse(db.consume_password_reset_code("reset@test.com", hash_token("000000"), hash_password("newpass123")))
+            # Correct code succeeds and updates password
+            self.assertTrue(db.consume_password_reset_code("reset@test.com", code_h, hash_password("newpass123")))
+            # Single-use: replay fails
+            self.assertFalse(db.consume_password_reset_code("reset@test.com", code_h, hash_password("another123")))
+            u_after = db.get_user_by_email("reset@test.com")
+            self.assertTrue(verify_password("newpass123", u_after["passwordHash"]))
+        finally:
+            db.close()
+            tmp.cleanup()
+
 
 if __name__ == "__main__":
     unittest.main()

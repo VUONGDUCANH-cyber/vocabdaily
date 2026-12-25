@@ -1,5 +1,6 @@
 import dataclasses
 import datetime
+import email.message
 import gzip
 import hashlib
 import hmac
@@ -8,6 +9,7 @@ import json
 import os
 import re
 import secrets
+import smtplib
 import time
 import urllib.parse
 from typing import Any, Callable, Optional
@@ -1114,6 +1116,68 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             raw_token = issue_session(self.server.db, user["id"], ttl_seconds=SESSION_TTL_SECONDS)
             cookie = format_cookie(SESSION_COOKIE_NAME, raw_token, max_age=SESSION_TTL_SECONDS, secure=self._is_https())
             self._send_json(200, {"user": _public_user(user), "state": final_state}, cookies=[cookie])
+            return
+
+        if parsed_path == "/api/auth/forgot-password":
+            body = self._read_json_body()
+            if body is None:
+                return
+            email_addr = str(body.get("email") or "").strip().lower()
+            if not email_addr or "@" not in email_addr:
+                self._send_json(400, {"error": "Vui lòng nhập địa chỉ email hợp lệ."})
+                return
+            smtp_host = (os.environ.get("SMTP_HOST") or "").strip()
+            smtp_user = (os.environ.get("SMTP_USER") or "").strip()
+            smtp_pass = (os.environ.get("SMTP_PASS") or "").strip()
+            if not (smtp_host and smtp_user and smtp_pass):
+                self._send_json(
+                    503,
+                    {
+                        "error": "Hệ thống gửi email khôi phục chưa được cấu hình SMTP. Bạn có thể đăng nhập bằng Google hoặc gửi yêu cầu qua mục Hỗ trợ.",
+                        "code": "SMTP_NOT_CONFIGURED",
+                    },
+                )
+                return
+            user = self.server.db.get_user_by_email(email_addr)
+            if user and not user.get("isBanned"):
+                code = f"{secrets.randbelow(900000) + 100000}"
+                self.server.db.create_password_reset_code(user["id"], hash_token(code), ttl_sec=900)
+                try:
+                    msg = email.message.EmailMessage()
+                    msg["Subject"] = "VocabDaily — Mã khôi phục mật khẩu"
+                    msg["From"] = (os.environ.get("SMTP_FROM") or smtp_user).strip()
+                    msg["To"] = email_addr
+                    msg.set_content(
+                        f"Xin chào {user.get('displayName') or 'bạn'},\n\n"
+                        f"Mã xác nhận đặt lại mật khẩu VocabDaily của bạn là: {code}\n"
+                        f"Mã có hiệu lực trong 15 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này."
+                    )
+                    smtp_port = int(os.environ.get("SMTP_PORT") or "587")
+                    with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as srv:
+                        srv.starttls()
+                        srv.login(smtp_user, smtp_pass)
+                        srv.send_message(msg)
+                except Exception:
+                    self._send_json(502, {"error": "Không thể gửi email lúc này. Vui lòng thử lại sau ít phút."})
+                    return
+            self._send_json(200, {"ok": True, "message": "Nếu email tồn tại trong hệ thống, mã 6 số đã được gửi tới hộp thư của bạn (hiệu lực 15 phút)."})
+            return
+
+        if parsed_path == "/api/auth/reset-password":
+            body = self._read_json_body()
+            if body is None:
+                return
+            email_addr = str(body.get("email") or "").strip().lower()
+            code = str(body.get("code") or "").strip()
+            new_pw = str(body.get("newPassword") or "")
+            if not email_addr or not code or len(new_pw) < 6:
+                self._send_json(400, {"error": "Vui lòng nhập đầy đủ email, mã 6 số và mật khẩu mới (từ 6 ký tự)."})
+                return
+            ok = self.server.db.consume_password_reset_code(email_addr, hash_token(code), hash_password(new_pw))
+            if not ok:
+                self._send_json(400, {"error": "Mã xác nhận không đúng hoặc đã hết hạn."})
+                return
+            self._send_json(200, {"ok": True, "message": "Đã đặt lại mật khẩu thành công! Bạn có thể đăng nhập bằng mật khẩu mới."})
             return
 
         if parsed_path == "/api/auth/google":

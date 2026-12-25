@@ -1083,8 +1083,78 @@
                 guestView.classList.remove('hidden');
             }
             document.getElementById('authModal').classList.remove('hidden');
+            toggleForgotPasswordView(false);
             setAuthMode(mode);
             requestAnimationFrame(() => renderGoogleSignInButton());
+        }
+
+        function toggleForgotPasswordView(show) {
+            const form = document.getElementById('authForm');
+            const panel = document.getElementById('authForgotPanel');
+            const stEl = document.getElementById('forgotStatusText');
+            if (form) form.classList.toggle('hidden', Boolean(show));
+            if (panel) panel.classList.toggle('hidden', !show);
+            if (stEl) stEl.classList.add('hidden');
+            if (show) {
+                const emailVal = document.getElementById('authEmailInput')?.value || '';
+                const fEmail = document.getElementById('forgotEmailInput');
+                if (fEmail && emailVal && !fEmail.value) fEmail.value = emailVal;
+            }
+        }
+
+        async function sendPasswordResetCode() {
+            const email = (document.getElementById('forgotEmailInput')?.value || '').trim();
+            const stEl = document.getElementById('forgotStatusText');
+            const btn = document.getElementById('btnSendResetCode');
+            if (!email || !email.includes('@')) {
+                if (stEl) { stEl.textContent = 'Vui lòng nhập email hợp lệ.'; stEl.className = 'text-xs font-bold text-rose-600 px-1'; stEl.classList.remove('hidden'); }
+                return;
+            }
+            if (btn) btn.disabled = true;
+            try {
+                const res = await fetch('/api/auth/forgot-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    if (stEl) { stEl.textContent = data.error || 'Không thể gửi mã.'; stEl.className = 'text-xs font-bold text-rose-600 px-1'; stEl.classList.remove('hidden'); }
+                    return;
+                }
+                document.getElementById('forgotStep2Wrap')?.classList.remove('hidden');
+                if (stEl) { stEl.textContent = data.message || 'Đã gửi mã 6 số vào email của bạn.'; stEl.className = 'text-xs font-bold text-emerald-700 px-1'; stEl.classList.remove('hidden'); }
+            } catch (e) {
+                if (stEl) { stEl.textContent = 'Lỗi kết nối máy chủ.'; stEl.className = 'text-xs font-bold text-rose-600 px-1'; stEl.classList.remove('hidden'); }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        async function confirmPasswordReset() {
+            const email = (document.getElementById('forgotEmailInput')?.value || '').trim();
+            const code = (document.getElementById('forgotCodeInput')?.value || '').trim();
+            const newPassword = document.getElementById('forgotNewPassInput')?.value || '';
+            const stEl = document.getElementById('forgotStatusText');
+            try {
+                const res = await fetch('/api/auth/reset-password', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, code, newPassword }),
+                });
+                const data = await res.json();
+                if (!res.ok) {
+                    if (stEl) { stEl.textContent = data.error || 'Đặt lại mật khẩu thất bại.'; stEl.className = 'text-xs font-bold text-rose-600 px-1'; stEl.classList.remove('hidden'); }
+                    return;
+                }
+                showToast(data.message || 'Đã đặt lại mật khẩu thành công!', 'success');
+                toggleForgotPasswordView(false);
+                setAuthMode('login');
+                const emailInput = document.getElementById('authEmailInput');
+                if (emailInput) emailInput.value = email;
+            } catch (e) {
+                if (stEl) { stEl.textContent = 'Lỗi kết nối máy chủ.'; stEl.className = 'text-xs font-bold text-rose-600 px-1'; stEl.classList.remove('hidden'); }
+            }
         }
 
         function setAuthMode(mode) {
@@ -1094,9 +1164,11 @@
             const nameWrap = document.getElementById('authNameWrap');
             const confirmWrap = document.getElementById('authConfirmPasswordWrap');
             const confirmInput = document.getElementById('authConfirmPasswordInput');
+            const forgotWrap = document.getElementById('authForgotLinkWrap');
             const submitBtn = document.getElementById('authSubmitBtn');
             const pwdInput = document.getElementById('authPasswordInput');
             document.getElementById('authErrorText').classList.add('hidden');
+            if (forgotWrap) forgotWrap.classList.toggle('hidden', authMode === 'register');
 
             if (authMode === 'register') {
                 regBtn.className = 'py-2 rounded-xl text-xs font-extrabold bg-white text-neutral-900 shadow-2xs';

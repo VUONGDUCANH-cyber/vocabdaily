@@ -52,3 +52,14 @@ services:
         value: https://api.deepseek.com/v1/chat/completions
       - key: ADMIN_AI_MODEL
         value: deepseek-chat
+      # Tùy chọn: cấu hình SMTP (vd: Gmail App Password / Resend SMTP) để bật tính năng Quên mật khẩu qua email
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: SMTP_FROM
+        sync: false

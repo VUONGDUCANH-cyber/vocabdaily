@@ -179,6 +179,16 @@ class PostgresDatabase:
             """,
             "CREATE INDEX IF NOT EXISTS idx_ielts_matches_user ON ielts_matches(user_id, exam_id)",
             "CREATE INDEX IF NOT EXISTS idx_ielts_matches_exam ON ielts_matches(exam_id, submitted_at)",
+            """
+            CREATE TABLE IF NOT EXISTS password_resets (
+                id BIGSERIAL PRIMARY KEY,
+                user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                code_hash TEXT NOT NULL,
+                expires_at BIGINT NOT NULL,
+                used INTEGER NOT NULL DEFAULT 0,
+                created_at BIGINT NOT NULL
+            )
+            """,
         ]
         for stmt in stmts:
             self._exec(stmt)
@@ -268,6 +278,38 @@ class PostgresDatabase:
         with self._lock:
             row = self._exec("SELECT * FROM users WHERE id = %s", (int(user_id),)).fetchone()
             return self._row_to_user(row)
+
+    def create_password_reset_code(self, user_id: int, code_hash: str, ttl_sec: int = 900) -> None:
+        now = int(time.time())
+        with self._lock:
+            self._exec("DELETE FROM password_resets WHERE user_id = %s OR expires_at < %s", (int(user_id), now))
+            self._exec(
+                "INSERT INTO password_resets (user_id, code_hash, expires_at, used, created_at) VALUES (%s, %s, %s, 0, %s)",
+                (int(user_id), str(code_hash), now + max(60, int(ttl_sec)), now),
+            )
+
+    def consume_password_reset_code(self, email: str, code_hash: str, new_password_hash: str) -> bool:
+        now = int(time.time())
+        norm_email = email.strip().lower()
+        with self._lock:
+            u = self._exec("SELECT id FROM users WHERE email = %s", (norm_email,)).fetchone()
+            if not u:
+                return False
+            uid = int(u["id"])
+            row = self._exec(
+                """
+                SELECT id FROM password_resets
+                WHERE user_id = %s AND code_hash = %s AND used = 0 AND expires_at >= %s
+                ORDER BY id DESC LIMIT 1
+                """,
+                (uid, str(code_hash), now),
+            ).fetchone()
+            if not row:
+                return False
+            self._exec("UPDATE password_resets SET used = 1 WHERE id = %s", (int(row["id"]),))
+            self._exec("UPDATE users SET password_hash = %s WHERE id = %s", (str(new_password_hash), uid))
+            self._exec("DELETE FROM sessions WHERE user_id = %s", (uid,))
+            return True
 
     def update_user_profile(
         self,

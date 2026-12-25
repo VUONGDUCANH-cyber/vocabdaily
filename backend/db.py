@@ -384,6 +384,15 @@ class Database:
                 PRIMARY KEY (actor_key, day_utc)
             );
 
+            CREATE TABLE IF NOT EXISTS password_resets (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                code_hash TEXT NOT NULL,
+                expires_at INTEGER NOT NULL,
+                used INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS support_tickets (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id INTEGER,
@@ -524,6 +533,38 @@ class Database:
         with self._lock:
             row = self._conn.execute("SELECT * FROM users WHERE id = ?", (int(user_id),)).fetchone()
             return self._row_to_user(row)
+
+    def create_password_reset_code(self, user_id: int, code_hash: str, ttl_sec: int = 900) -> None:
+        now = int(time.time())
+        with self._lock:
+            self._conn.execute("DELETE FROM password_resets WHERE user_id = ? OR expires_at < ?", (int(user_id), now))
+            self._conn.execute(
+                "INSERT INTO password_resets (user_id, code_hash, expires_at, used, created_at) VALUES (?, ?, ?, 0, ?)",
+                (int(user_id), str(code_hash), now + max(60, int(ttl_sec)), now),
+            )
+
+    def consume_password_reset_code(self, email: str, code_hash: str, new_password_hash: str) -> bool:
+        now = int(time.time())
+        norm_email = email.strip().lower()
+        with self._lock:
+            u = self._conn.execute("SELECT id FROM users WHERE email = ?", (norm_email,)).fetchone()
+            if not u:
+                return False
+            uid = int(u["id"])
+            row = self._conn.execute(
+                """
+                SELECT id FROM password_resets
+                WHERE user_id = ? AND code_hash = ? AND used = 0 AND expires_at >= ?
+                ORDER BY id DESC LIMIT 1
+                """,
+                (uid, str(code_hash), now),
+            ).fetchone()
+            if not row:
+                return False
+            self._conn.execute("UPDATE password_resets SET used = 1 WHERE id = ?", (int(row["id"]),))
+            self._conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (str(new_password_hash), uid))
+            self._conn.execute("DELETE FROM sessions WHERE user_id = ?", (uid,))
+            return True
 
     def ensure_admin_user(
         self,
