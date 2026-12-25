@@ -10,10 +10,14 @@
         rank: null,
         tiers: [],
         exams: [],
+        adminExams: [],
         loggedIn: false,
+        isAdmin: false,
+        userId: null,
         leaderboard: [],
-        selectedRankFilter: 'ALL',
-        lobbySubView: 'exams', // 'exams' | 'leaderboard'
+        tierLeaderboard: [],
+        lbTab: 'tier', // 'tier' | 'global'
+        friendsData: { friends: [], incoming: [], outgoing: [] },
         // Active match
         matchId: null,
         isRanked: false,
@@ -94,11 +98,17 @@
             if (!res.ok) return;
             const data = await res.json();
             state.loggedIn = Boolean(data.loggedIn);
+            state.isAdmin = Boolean(data.isAdmin);
+            state.userId = data.userId || null;
             state.profile = data.profile || {};
             state.rank = data.rank || { key: 'bronze', label: '🥉 Đồng', tier: 1, band: '4.5–5.0', minRp: 0, maxRp: 199 };
             state.tiers = Array.isArray(data.tiers) ? data.tiers : [];
             state.exams = Array.isArray(data.exams) ? data.exams : [];
+            const adminBtn = document.getElementById('btnAdminExamManager');
+            if (adminBtn) adminBtn.classList.toggle('hidden', !state.isAdmin);
             renderLobby();
+            loadLeaderboard();
+            loadFriends();
         } catch (e) {
             toast('Không thể tải dữ liệu Đấu trường IELTS.', 'error');
         }
@@ -110,7 +120,22 @@
             if (!res.ok) return;
             const data = await res.json();
             state.leaderboard = Array.isArray(data.leaderboard) ? data.leaderboard : [];
+            state.tierLeaderboard = Array.isArray(data.tierLeaderboard) ? data.tierLeaderboard : [];
             renderLeaderboard();
+        } catch (e) {}
+    }
+
+    async function loadFriends() {
+        try {
+            const res = await fetch('/api/arena/friends', { credentials: 'same-origin', cache: 'no-store' });
+            if (!res.ok) return;
+            const data = await res.json();
+            state.friendsData = {
+                friends: Array.isArray(data.friends) ? data.friends : [],
+                incoming: Array.isArray(data.incoming) ? data.incoming : [],
+                outgoing: Array.isArray(data.outgoing) ? data.outgoing : [],
+            };
+            renderFriends();
         } catch (e) {}
     }
 
@@ -264,44 +289,280 @@
     }
 
     function renderLeaderboard() {
-        const box = document.getElementById('arenaLeaderboardBody');
+        const box = document.getElementById('arenaLeaderboardList');
         if (!box) return;
-        if (!state.leaderboard.length) {
-            box.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-xs font-bold text-slate-400">Chưa có tuyển thủ nào hoàn thành trận Rank. Hãy là người đầu tiên!</td></tr>';
+        const rows = state.lbTab === 'tier' ? state.tierLeaderboard : state.leaderboard;
+        if (!rows.length) {
+            box.innerHTML = `<div class="text-center py-8 px-2 text-xs font-bold text-slate-400">${state.lbTab === 'tier' ? 'Chưa có người chơi nào ở bậc này.' : 'Chưa có người chơi nào hoàn thành trận Rank.'}</div>`;
             return;
         }
-        box.innerHTML = state.leaderboard
-            .map((r) => {
-                const isImmortal = r.rankKey === 'immortal';
-                const rowBg = isImmortal ? 'bg-rose-500/10' : '';
+        box.innerHTML = rows
+            .map((r, idx) => {
+                const pos = state.lbTab === 'tier' ? idx + 1 : r.rankPos;
+                const isMe = state.userId && Number(r.userId) === Number(state.userId);
                 const meta = window.RankEmblems ? window.RankEmblems.meta(r.rankKey) : { name: r.rankLabel, color: '#FACC15' };
                 return `
-                    <tr class="border-t border-[#232D44] ${rowBg}">
-                        <td class="py-3 px-4 text-xs font-extrabold text-slate-300 font-mono">#${r.rankPos}</td>
-                        <td class="py-3 px-4 text-xs sm:text-sm font-extrabold text-white">${esc(r.displayName)}</td>
-                        <td class="py-3 px-4 text-xs font-extrabold"><span class="inline-flex items-center gap-2">${emblemSvg(r.rankKey, 28)}<span style="color:${meta.color}">${esc(meta.name)}</span></span></td>
-                        <td class="py-3 px-4 text-xs font-extrabold text-[#FACC15] font-mono">${r.rp} RP</td>
-                        <td class="py-3 px-4 text-xs font-bold text-slate-400">Band ${Number(r.bandEstimate).toFixed(1)} · ${r.wins}/${r.matchesPlayed} thắng</td>
-                    </tr>
+                    <div class="rounded-xl px-2.5 py-2 border ${isMe ? 'bg-amber-500/15 border-amber-400/60' : 'bg-[#0D111B] border-[#232D44]'} flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-6 text-[11px] font-extrabold font-mono ${pos <= 3 ? 'text-[#FACC15]' : 'text-slate-400'} shrink-0">#${pos}</span>
+                            ${emblemSvg(r.rankKey, 26)}
+                            <div class="min-w-0">
+                                <div class="text-xs font-extrabold text-white truncate">${esc(r.displayName)}${isMe ? ' (Bạn)' : ''}</div>
+                                <div class="text-[10px] font-bold truncate" style="color:${meta.color}">${esc(r.divisionLabel || meta.name)}</div>
+                            </div>
+                        </div>
+                        <div class="text-right shrink-0">
+                            <div class="text-xs font-extrabold text-[#FACC15] font-mono">${r.rp} RP</div>
+                            <div class="text-[10px] font-bold text-slate-400">${r.wins}W</div>
+                        </div>
+                    </div>
                 `;
             })
             .join('');
     }
 
-    function switchLobbySubView(sub) {
-        state.lobbySubView = sub === 'leaderboard' ? 'leaderboard' : 'exams';
-        const exWrap = document.getElementById('arenaExamsSection');
-        const lbWrap = document.getElementById('arenaLeaderboardSection');
-        if (exWrap) exWrap.classList.toggle('hidden', state.lobbySubView !== 'exams');
-        if (lbWrap) lbWrap.classList.toggle('hidden', state.lobbySubView !== 'leaderboard');
-        document.querySelectorAll('[data-arena-sub]').forEach((b) => {
-            const active = b.dataset.arenaSub === state.lobbySubView;
+    function switchLeaderboardTab(tab) {
+        state.lbTab = tab === 'global' ? 'global' : 'tier';
+        document.querySelectorAll('[data-lb-tab]').forEach((b) => {
+            const active = b.dataset.lbTab === state.lbTab;
             b.classList.toggle('bg-[#FACC15]', active);
             b.classList.toggle('text-slate-950', active);
-            b.classList.toggle('bg-transparent', !active);
             b.classList.toggle('text-slate-300', !active);
         });
-        if (state.lobbySubView === 'leaderboard') loadLeaderboard();
+        renderLeaderboard();
+    }
+
+    function renderFriends() {
+        const idBar = document.getElementById('arenaMyIdBar');
+        const idVal = document.getElementById('arenaMyIdValue');
+        const cntEl = document.getElementById('arenaFriendsCount');
+        const body = document.getElementById('arenaFriendsBody');
+        const { friends, incoming, outgoing } = state.friendsData;
+
+        if (idBar) idBar.classList.toggle('hidden', !state.loggedIn || !state.userId);
+        if (idVal && state.userId) idVal.textContent = `#${state.userId}`;
+        if (cntEl) cntEl.textContent = `(${friends.length})`;
+        if (!body) return;
+
+        if (!state.loggedIn) {
+            body.innerHTML = '<div class="text-center py-8 px-2 text-xs font-bold text-slate-400">Đăng nhập để xem mã ID và kết bạn đấu Duo.</div>';
+            return;
+        }
+
+        const parts = [];
+        if (incoming.length) {
+            parts.push(`<div class="space-y-1.5"><div class="text-[11px] font-extrabold text-amber-300">Lời mời kết bạn (${incoming.length})</div>${incoming.map((u) => `
+                <div class="rounded-xl p-2.5 bg-amber-500/10 border border-amber-400/40 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-xs font-extrabold text-white truncate">${esc(u.displayName)} <span class="text-slate-400 font-mono">#${u.userId}</span></div>
+                        <div class="text-[10px] font-bold text-amber-300">${esc(u.divisionLabel)} · ${u.rp} RP</div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" onclick="window.IeltsArena.respondFriend(${u.userId}, true)" class="px-2 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-extrabold">Nhận</button>
+                        <button type="button" onclick="window.IeltsArena.respondFriend(${u.userId}, false)" class="px-2 py-1 rounded-lg bg-[#1C2336] text-slate-300 text-[11px] font-extrabold">✕</button>
+                    </div>
+                </div>
+            `).join('')}</div>`);
+        }
+
+        if (friends.length) {
+            parts.push(`<div class="space-y-1.5"><div class="text-[11px] font-extrabold text-slate-400">Danh sách bạn bè</div>${friends.map((u) => `
+                <div class="rounded-xl p-2.5 bg-[#0D111B] border border-[#232D44] flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        ${emblemSvg(u.rankKey, 28)}
+                        <div class="min-w-0">
+                            <div class="text-xs font-extrabold text-white truncate">${esc(u.displayName)} <span class="text-slate-500 font-mono">#${u.userId}</span></div>
+                            <div class="text-[10px] font-bold text-slate-400">${esc(u.divisionLabel)} · ${u.rp} RP</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <span class="px-2 py-0.5 rounded bg-[#181E2E] border border-[#334155] text-[10px] font-bold text-slate-400">Duo</span>
+                        <button type="button" onclick="window.IeltsArena.removeFriend(${u.userId})" title="Hủy kết bạn" aria-label="Hủy kết bạn" class="px-1.5 py-0.5 rounded text-slate-500 hover:text-rose-400 text-xs font-extrabold">✕</button>
+                    </div>
+                </div>
+            `).join('')}</div>`);
+        } else if (!incoming.length) {
+            parts.push('<div class="text-center py-6 px-2 text-xs font-bold text-slate-400">Chưa có bạn bè nào. Nhập mã ID ở trên để kết bạn!</div>');
+        }
+
+        if (outgoing.length) {
+            parts.push(`<div class="space-y-1 pt-1"><div class="text-[10px] font-bold text-slate-500">Đã gửi lời mời (${outgoing.length}): ${outgoing.map((u) => `#${u.userId}`).join(', ')}</div></div>`);
+        }
+        body.innerHTML = parts.join('');
+    }
+
+    async function sendFriendRequest() {
+        if (!state.loggedIn) {
+            toast('Vui lòng đăng nhập để kết bạn.', 'error');
+            return;
+        }
+        const input = document.getElementById('arenaFriendIdInput');
+        const val = (input ? input.value : '').trim();
+        if (!val) {
+            toast('Hãy nhập mã ID bạn bè (ví dụ: 12).', 'info');
+            return;
+        }
+        try {
+            const res = await fetch('/api/arena/friends/request', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ targetUserId: val }),
+            });
+            const data = await res.json();
+            toast(data.message || data.error || 'Đã xử lý.', res.ok ? 'success' : 'error');
+            if (res.ok && input) input.value = '';
+            loadFriends();
+        } catch (e) {
+            toast('Lỗi kết nối khi gửi lời mời.', 'error');
+        }
+    }
+
+    async function respondFriend(requesterId, accept) {
+        try {
+            const res = await fetch('/api/arena/friends/respond', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ requesterId, accept: Boolean(accept) }),
+            });
+            const data = await res.json();
+            toast(data.message || data.error || 'Đã cập nhật.', res.ok ? 'success' : 'error');
+            loadFriends();
+        } catch (e) {}
+    }
+
+    async function removeFriend(friendId) {
+        if (!window.confirm('Xác nhận hủy kết bạn với người chơi này?')) return;
+        try {
+            await fetch('/api/arena/friends/remove', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ friendId }),
+            });
+            toast('Đã hủy kết bạn.', 'info');
+            loadFriends();
+        } catch (e) {}
+    }
+
+    function copyMyFriendId() {
+        if (!state.userId) return;
+        const txt = String(state.userId);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => toast(`Đã sao chép mã ID #${txt}`, 'success')).catch(() => {});
+        } else {
+            toast(`Mã ID của bạn là #${txt}`, 'info');
+        }
+    }
+
+    // ---- ADMIN-ONLY EXAM MANAGER ----
+    async function openAdminExamsModal() {
+        if (!state.isAdmin) return;
+        const modal = document.getElementById('arenaAdminExamsModal');
+        if (modal) modal.classList.remove('hidden');
+        try {
+            const res = await fetch('/api/admin/arena/exams', { credentials: 'same-origin', cache: 'no-store' });
+            const data = await res.json();
+            if (!res.ok) {
+                toast(data.error || 'Không có quyền truy cập.', 'error');
+                return;
+            }
+            state.adminExams = Array.isArray(data.exams) ? data.exams : [];
+            renderAdminExamsList();
+        } catch (e) {
+            toast('Không thể tải kho đề Admin.', 'error');
+        }
+    }
+
+    function closeAdminExamsModal() {
+        const modal = document.getElementById('arenaAdminExamsModal');
+        if (modal) modal.classList.add('hidden');
+        closeAdminExamEditor();
+    }
+
+    function renderAdminExamsList() {
+        const box = document.getElementById('adminExamsList');
+        if (!box) return;
+        box.innerHTML = state.adminExams
+            .map((ex) => `
+                <div class="rounded-xl p-3.5 bg-[#0D111B] border border-[#253047] flex flex-col justify-between gap-2.5">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-extrabold text-[#FACC15]">${esc(ex.rankLabel || '')} · Band ${esc(ex.bandTarget)}</span>
+                            <span class="text-[10px] font-mono text-slate-400">${esc(ex.id)} · ${ex.totalQuestions} câu</span>
+                        </div>
+                        <div class="text-xs sm:text-sm font-extrabold text-white mt-1">${esc(ex.title)}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">${esc(ex.topic)} · ${ex.wordCount || 0} từ</div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="window.IeltsArena.closeAdminExamsModal(); window.IeltsArena.startMatch({ examId: '${esc(ex.id)}', mode: 'practice' })" class="flex-1 py-1.5 px-2.5 rounded-lg bg-[#D91B42] hover:bg-[#BE123C] text-white text-xs font-extrabold">Test đề</button>
+                        <button type="button" onclick="window.IeltsArena.openAdminExamEditor('${esc(ex.id)}')" class="flex-1 py-1.5 px-2.5 rounded-lg bg-[#181E2E] hover:bg-[#27324D] border border-[#334155] text-slate-200 text-xs font-extrabold">Sửa đề</button>
+                    </div>
+                </div>
+            `)
+            .join('');
+    }
+
+    function openAdminExamEditor(examId) {
+        const form = document.getElementById('adminExamEditorForm');
+        if (!form) return;
+        form.classList.remove('hidden');
+        const ex = examId ? state.adminExams.find((e) => e.id === examId) : null;
+        document.getElementById('adminEditorHeading').textContent = ex ? `Chỉnh sửa đề: ${ex.id}` : 'Thêm đề Reading mới';
+        document.getElementById('adminExamIdInput').value = ex ? ex.id : '';
+        document.getElementById('adminExamTitleInput').value = ex ? ex.title : '';
+        document.getElementById('adminExamTopicInput').value = ex ? ex.topic : 'Học thuật';
+        document.getElementById('adminExamTierSelect').value = String(ex ? ex.rankTier : 1);
+        document.getElementById('adminExamParagraphsInput').value = ex ? (ex.paragraphs || []).join('\n\n') : '';
+        document.getElementById('adminExamGroupsInput').value = ex ? JSON.stringify(ex.questionGroups || [], null, 2) : '[]';
+        document.getElementById('adminExamAnswersInput').value = ex ? JSON.stringify(ex.answers || {}, null, 2) : '{}';
+        form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function closeAdminExamEditor() {
+        const form = document.getElementById('adminExamEditorForm');
+        if (form) form.classList.add('hidden');
+    }
+
+    async function saveAdminExam() {
+        const examId = (document.getElementById('adminExamIdInput').value || '').trim();
+        let groups, answers;
+        try {
+            groups = JSON.parse(document.getElementById('adminExamGroupsInput').value || '[]');
+            answers = JSON.parse(document.getElementById('adminExamAnswersInput').value || '{}');
+        } catch (e) {
+            toast('JSON câu hỏi hoặc đáp án không đúng cú pháp.', 'error');
+            return;
+        }
+        const payload = {
+            title: document.getElementById('adminExamTitleInput').value.trim(),
+            topic: document.getElementById('adminExamTopicInput').value.trim(),
+            rankTier: Number(document.getElementById('adminExamTierSelect').value || 1),
+            paragraphs: document.getElementById('adminExamParagraphsInput').value,
+            questionGroups: groups,
+            answers,
+        };
+        const url = examId ? `/api/admin/arena/exams/${encodeURIComponent(examId)}` : '/api/admin/arena/exams';
+        const method = examId ? 'PUT' : 'POST';
+        try {
+            const res = await fetch(url, {
+                method,
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                toast(data.error || 'Không thể lưu đề thi.', 'error');
+                return;
+            }
+            toast(examId ? `Đã cập nhật đề ${examId}!` : `Đã thêm đề mới ${data.exam?.id || ''}!`, 'success');
+            closeAdminExamEditor();
+            openAdminExamsModal();
+        } catch (e) {
+            toast('Lỗi kết nối khi lưu đề.', 'error');
+        }
     }
 
     function stopTimer() {
@@ -936,6 +1197,17 @@
             const m = document.getElementById('arenaRulesModal');
             if (m) m.classList.add('hidden');
         },
+        switchLeaderboardTab,
+        refreshLeaderboard: loadLeaderboard,
+        sendFriendRequest,
+        respondFriend,
+        removeFriend,
+        copyMyFriendId,
+        openAdminExamsModal,
+        closeAdminExamsModal,
+        openAdminExamEditor,
+        closeAdminExamEditor,
+        saveAdminExam,
         onEnterTab() {
             if (state.matchId && !state.submitting) {
                 setView('arenaMatchView');
@@ -944,11 +1216,8 @@
             setView('arenaLobbyView');
             loadProfile();
         },
-        setRankFilter(key) {
-            state.selectedRankFilter = key || 'ALL';
-            renderLobby();
-        },
-        switchLobbySubView,
+        setRankFilter() {},
+        switchLobbySubView() {},
         startMatch,
         submitMatch,
         setAnswer(num, val) {

@@ -182,17 +182,40 @@ class TestIeltsArena(unittest.TestCase):
             self.assertEqual(st_re, 200)
             self.assertFalse(re_data["isRanked"])
 
-            # Leaderboard shows player #1
-            st_lb, _, lb_data = req("GET", "/api/arena/leaderboard")
+            # Leaderboard returns both global and tier-filtered lists
+            st_lb, _, lb_data = req("GET", "/api/arena/leaderboard", cookie=cookie)
             self.assertEqual(st_lb, 200)
             self.assertEqual(len(lb_data["leaderboard"]), 1)
             self.assertEqual(lb_data["leaderboard"][0]["displayName"], "Arena Player")
+            self.assertIn("tierLeaderboard", lb_data)
+
+            # Friends by ID flow: register second user, add by ID, accept, list, remove
+            st2, hdrs2, reg2 = req("POST", "/api/auth/register", {"email": "friend@test.com", "password": "password123", "displayName": "Friend Two"})
+            self.assertEqual(st2, 200)
+            cookie2 = hdrs2.get("Set-Cookie").split(";")[0]
+            uid2 = reg2["user"]["id"]
+            st_req, _, _ = req("POST", "/api/arena/friends/request", {"targetUserId": f"#{uid2}"}, cookie=cookie)
+            self.assertEqual(st_req, 200)
+            st_f2, _, f2_data = req("GET", "/api/arena/friends", cookie=cookie2)
+            self.assertEqual(st_f2, 200)
+            self.assertEqual(len(f2_data["incoming"]), 1)
+            uid1 = f2_data["incoming"][0]["userId"]
+            st_acc, _, _ = req("POST", "/api/arena/friends/respond", {"requesterId": uid1, "accept": True}, cookie=cookie2)
+            self.assertEqual(st_acc, 200)
+            st_f1, _, f1_data = req("GET", "/api/arena/friends", cookie=cookie)
+            self.assertEqual(len(f1_data["friends"]), 1)
+
+            # Admin exam manager is strictly forbidden (403) for non-admin users
+            st_adm_forbid, _, _ = req("GET", "/api/admin/arena/exams", cookie=cookie)
+            self.assertEqual(st_adm_forbid, 403)
 
             # Dedicated /arena game page & assets serve cleanly
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/arena", timeout=5) as resp:
                 self.assertEqual(resp.status, 200)
                 arena_html = resp.read().decode("utf-8")
                 self.assertIn("arenaHeroEmblem", arena_html)
+                self.assertIn("arenaFriendsBody", arena_html)
+                self.assertIn("arenaLeaderboardList", arena_html)
                 self.assertIn("/static/rank_emblems.js?v=", arena_html)
                 self.assertIn("/static/arena.css?v=", arena_html)
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/static/rank_emblems.js", timeout=5) as resp:

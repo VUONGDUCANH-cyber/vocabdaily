@@ -44,6 +44,7 @@ from backend.arena import (
     MATCH_TIME_LIMIT_SEC,
     RANK_TIERS,
     SUBMIT_GRACE_SEC,
+    admin_upsert_exam,
     build_benchmark_ghost,
     compute_match_outcome_and_rp,
     compute_rank_tier,
@@ -51,6 +52,7 @@ from backend.arena import (
     get_exam_by_id,
     grade_exam_submission,
     list_exam_catalog,
+    load_reading_bank,
     pick_recommended_exam,
     strip_answers_for_client,
 )
@@ -612,17 +614,52 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 }
                 rank_info = compute_rank_tier(0, None)
                 played_set = set()
+            is_admin = bool(user and user.get("role") == "admin")
             self._send_json(
                 200,
                 {
                     "ok": True,
                     "loggedIn": bool(user),
+                    "isAdmin": is_admin,
+                    "userId": int(user["id"]) if user else None,
+                    "displayName": str(user.get("displayName") or "") if user else "",
                     "profile": prof,
                     "rank": rank_info,
                     "tiers": RANK_TIERS,
-                    "exams": list_exam_catalog(played_set, base_dir=self.server.config.static_root),
+                    "exams": list_exam_catalog(played_set, base_dir=self.server.config.static_root) if is_admin else [],
                 },
             )
+            return
+
+        if parsed_path == "/api/arena/friends":
+            user, _ = self._get_authenticated_user()
+            if not user:
+                self._send_json(200, {"ok": True, "loggedIn": False, "myUserId": None, "friends": [], "incoming": [], "outgoing": []})
+                return
+            data = self.server.db.list_friends_and_requests(user["id"])
+            def _enrich_peer(p):
+                ri = compute_rank_tier(p["rp"], None)
+                return {**p, "rankKey": ri["key"], "divisionLabel": ri.get("divisionLabel") or ri["label"], "rankColor": ri["color"]}
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "loggedIn": True,
+                    "myUserId": int(user["id"]),
+                    "friends": [_enrich_peer(x) for x in data["friends"]],
+                    "incoming": [_enrich_peer(x) for x in data["incoming"]],
+                    "outgoing": [_enrich_peer(x) for x in data["outgoing"]],
+                },
+            )
+            return
+
+        if parsed_path == "/api/admin/arena/exams":
+            user, _ = self._get_authenticated_user()
+            if not user or user.get("role") != "admin":
+                self._send_json(403, {"error": "Chỉ quản trị viên mới có quyền xem và sửa kho đề.", "code": "FORBIDDEN"})
+                return
+            bank = load_reading_bank(base_dir=self.server.config.static_root)
+            self._send_json(200, {"ok": True, "exams": bank.get("exams", [])})
             return
 
         if parsed_path == "/api/courses":
@@ -631,12 +668,32 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             return
 
         if parsed_path == "/api/arena/leaderboard":
+            user, _ = self._get_authenticated_user()
+            my_tier_key = "bronze"
+            if user:
+                my_prof = self.server.db.get_arena_profile(user["id"])
+                my_tier_key = compute_rank_tier(my_prof["rp"], my_prof.get("globalRank"))["key"]
             rows = self.server.db.get_arena_leaderboard(limit=100)
             enriched = []
             for r in rows:
                 r_info = compute_rank_tier(r["rp"], r["rankPos"])
-                enriched.append({**r, "rankKey": r_info["key"], "rankLabel": r_info["label"], "rankColor": r_info["color"]})
-            self._send_json(200, {"ok": True, "leaderboard": enriched})
+                enriched.append({
+                    **r,
+                    "rankKey": r_info["key"],
+                    "rankLabel": r_info["label"],
+                    "divisionLabel": r_info.get("divisionLabel") or r_info["label"],
+                    "rankColor": r_info["color"],
+                })
+            tier_rows = [x for x in enriched if x["rankKey"] == my_tier_key]
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "myRankKey": my_tier_key,
+                    "leaderboard": enriched,
+                    "tierLeaderboard": tier_rows,
+                },
+            )
             return
 
         if parsed_path == "/api/admin/me":
@@ -1250,6 +1307,70 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 return
             self._send_json(200, res)
             return
+
+        if parsed_path == "/api/arena/friends/request":
+            user, _ = self._get_authenticated_user()
+            if not user:
+                self._send_json(401, {"error": "Vui lòng đăng nhập để kết bạn.", "code": "UNAUTHORIZED"})
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            raw_id = str(body.get("targetUserId") or "").strip().lstrip("#")
+            if not raw_id.isdigit():
+                self._send_json(400, {"error": "Mã ID không hợp lệ. Vui lòng nhập số ID (ví dụ: 12).", "code": "INVALID_ID"})
+                return
+            ok, msg = self.server.db.send_friend_request(user["id"], int(raw_id))
+            self._send_json(200 if ok else 400, {"ok": ok, "message": msg, "error": "" if ok else msg})
+            return
+
+        if parsed_path == "/api/arena/friends/respond":
+            user, _ = self._get_authenticated_user()
+            if not user:
+                self._send_json(401, {"error": "Vui lòng đăng nhập.", "code": "UNAUTHORIZED"})
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            try:
+                req_id = int(body.get("requesterId") or 0)
+            except (TypeError, ValueError):
+                req_id = 0
+            accept = bool(body.get("accept"))
+            ok, msg = self.server.db.respond_friend_request(user["id"], req_id, accept)
+            self._send_json(200 if ok else 400, {"ok": ok, "message": msg, "error": "" if ok else msg})
+            return
+
+        if parsed_path == "/api/arena/friends/remove":
+            user, _ = self._get_authenticated_user()
+            if not user:
+                self._send_json(401, {"error": "Vui lòng đăng nhập.", "code": "UNAUTHORIZED"})
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            try:
+                fid = int(body.get("friendId") or 0)
+            except (TypeError, ValueError):
+                fid = 0
+            removed = self.server.db.remove_friend(user["id"], fid)
+            self._send_json(200, {"ok": removed})
+            return
+
+        if parsed_path == "/api/admin/arena/exams":
+            user, _ = self._get_authenticated_user()
+            if not user or user.get("role") != "admin":
+                self._send_json(403, {"error": "Chỉ quản trị viên mới có quyền thêm đề thi.", "code": "FORBIDDEN"})
+                return
+            body = self._read_json_body()
+            if body is None:
+                return
+            ok, result = admin_upsert_exam(body, base_dir=self.server.config.static_root, exam_id=None)
+            if not ok:
+                self._send_json(400, {"error": str(result), "code": "INVALID_EXAM"})
+                return
+            self._send_json(200, {"ok": True, "exam": result})
+            return
             return
 
         self._send_json(404, {"error": "Không tìm thấy API này.", "code": "NOT_FOUND"})
@@ -1297,6 +1418,22 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 avatar_url=str(avatar_url).strip() if avatar_url is not None else None,
             )
             self._send_json(200, {"ok": True, "user": _public_user(updated)})
+            return
+
+        if parsed_path.startswith("/api/admin/arena/exams/"):
+            user, _ = self._get_authenticated_user()
+            if not user or user.get("role") != "admin":
+                self._send_json(403, {"error": "Chỉ quản trị viên mới có quyền sửa đề thi.", "code": "FORBIDDEN"})
+                return
+            exam_id = parsed_path.rsplit("/", 1)[-1].strip()
+            body = self._read_json_body()
+            if body is None:
+                return
+            ok, result = admin_upsert_exam(body, base_dir=self.server.config.static_root, exam_id=exam_id)
+            if not ok:
+                self._send_json(400, {"error": str(result), "code": "INVALID_EXAM"})
+                return
+            self._send_json(200, {"ok": True, "exam": result})
             return
 
         self._send_json(404, {"error": "Không tìm thấy API này.", "code": "NOT_FOUND"})

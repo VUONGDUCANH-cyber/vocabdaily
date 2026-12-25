@@ -139,6 +139,19 @@ class PostgresDatabase:
             )
             """,
             """
+            CREATE TABLE IF NOT EXISTS friendships (
+                id BIGSERIAL PRIMARY KEY,
+                requester_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                addressee_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                status TEXT NOT NULL DEFAULT 'pending',
+                created_at BIGINT NOT NULL,
+                updated_at BIGINT NOT NULL,
+                UNIQUE(requester_id, addressee_id)
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_friendships_req ON friendships(requester_id)",
+            "CREATE INDEX IF NOT EXISTS idx_friendships_add ON friendships(addressee_id)",
+            """
             CREATE TABLE IF NOT EXISTS ielts_matches (
                 id BIGSERIAL PRIMARY KEY,
                 user_id BIGINT,
@@ -912,3 +925,95 @@ class PostgresDatabase:
             }
             for idx, r in enumerate(rows, start=1)
         ]
+
+    def send_friend_request(self, requester_id: int, target_user_id: int) -> tuple[bool, str]:
+        req_id = int(requester_id)
+        tgt_id = int(target_user_id)
+        if req_id == tgt_id:
+            return False, "Bạn không thể tự kết bạn với chính mình."
+        now = int(time.time())
+        with self._lock:
+            target = self._exec("SELECT id, display_name, is_banned FROM users WHERE id = %s", (tgt_id,)).fetchone()
+            if not target or int(target["is_banned"] or 0):
+                return False, f"Không tìm thấy người chơi với mã ID #{tgt_id}."
+            existing = self._exec(
+                """
+                SELECT id, requester_id, status FROM friendships
+                WHERE (requester_id = %s AND addressee_id = %s) OR (requester_id = %s AND addressee_id = %s)
+                """,
+                (req_id, tgt_id, tgt_id, req_id),
+            ).fetchone()
+            if existing:
+                if existing["status"] == "accepted":
+                    return False, f"Bạn và {target['display_name']} đã là bạn bè."
+                if int(existing["requester_id"]) == tgt_id:
+                    self._exec("UPDATE friendships SET status = 'accepted', updated_at = %s WHERE id = %s", (now, existing["id"]))
+                    return True, f"Đã chấp nhận lời mời từ {target['display_name']}!"
+                return False, f"Bạn đã gửi lời mời kết bạn tới #{tgt_id} trước đó."
+            self._exec(
+                "INSERT INTO friendships (requester_id, addressee_id, status, created_at, updated_at) VALUES (%s, %s, 'pending', %s, %s)",
+                (req_id, tgt_id, now, now),
+            )
+            return True, f"Đã gửi lời mời kết bạn tới {target['display_name']} (#{tgt_id})."
+
+    def respond_friend_request(self, user_id: int, requester_id: int, accept: bool) -> tuple[bool, str]:
+        uid = int(user_id)
+        rid = int(requester_id)
+        now = int(time.time())
+        with self._lock:
+            row = self._exec(
+                "SELECT id FROM friendships WHERE requester_id = %s AND addressee_id = %s AND status = 'pending'",
+                (rid, uid),
+            ).fetchone()
+            if not row:
+                return False, "Không tìm thấy lời mời kết bạn."
+            if accept:
+                self._exec("UPDATE friendships SET status = 'accepted', updated_at = %s WHERE id = %s", (now, row["id"]))
+                return True, "Đã chấp nhận lời mời kết bạn."
+            self._exec("DELETE FROM friendships WHERE id = %s", (row["id"],))
+            return True, "Đã từ chối lời mời kết bạn."
+
+    def remove_friend(self, user_id: int, friend_id: int) -> bool:
+        uid = int(user_id)
+        fid = int(friend_id)
+        with self._lock:
+            cur = self._exec(
+                "DELETE FROM friendships WHERE (requester_id = %s AND addressee_id = %s) OR (requester_id = %s AND addressee_id = %s)",
+                (uid, fid, fid, uid),
+            )
+            return cur.rowcount > 0
+
+    def list_friends_and_requests(self, user_id: int) -> dict:
+        uid = int(user_id)
+        with self._lock:
+            rows = self._exec(
+                """
+                SELECT f.requester_id, f.addressee_id, f.status,
+                       u.id AS peer_id, u.display_name,
+                       COALESCE(p.rp, 0) AS rp,
+                       COALESCE(p.band_estimate, 5.0) AS band_estimate,
+                       COALESCE(p.wins, 0) AS wins
+                FROM friendships f
+                JOIN users u ON u.id = CASE WHEN f.requester_id = %s THEN f.addressee_id ELSE f.requester_id END
+                LEFT JOIN ielts_rank_profiles p ON p.user_id = u.id
+                WHERE (f.requester_id = %s OR f.addressee_id = %s) AND u.is_banned = 0
+                ORDER BY f.updated_at DESC
+                """,
+                (uid, uid, uid),
+            ).fetchall()
+        friends, incoming, outgoing = [], [], []
+        for r in rows:
+            item = {
+                "userId": int(r["peer_id"]),
+                "displayName": str(r["display_name"] or "Học viên"),
+                "rp": int(r["rp"]),
+                "bandEstimate": float(r["band_estimate"]),
+                "wins": int(r["wins"]),
+            }
+            if r["status"] == "accepted":
+                friends.append(item)
+            elif int(r["addressee_id"]) == uid:
+                incoming.append(item)
+            else:
+                outgoing.append(item)
+        return {"friends": friends, "incoming": incoming, "outgoing": outgoing}

@@ -71,6 +71,91 @@ def get_exam_by_id(exam_id: str, base_dir: Optional[str] = None) -> Optional[dic
     return None
 
 
+def save_reading_bank(bank: dict[str, Any], base_dir: Optional[str] = None) -> None:
+    global _BANK_CACHE
+    root = base_dir or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    bank_path = os.path.join(root, "backend", "ielts_reading_bank.json")
+    tmp_path = bank_path + ".tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(bank, f, ensure_ascii=False, indent=2)
+    os.replace(tmp_path, bank_path)
+    _BANK_CACHE = bank
+
+
+def admin_upsert_exam(payload: dict[str, Any], base_dir: Optional[str] = None, exam_id: Optional[str] = None) -> tuple[bool, Any]:
+    """Admin-only: create or update an exam in ielts_reading_bank.json."""
+    bank = load_reading_bank(base_dir)
+    exams = list(bank.get("exams") or [])
+
+    title = str(payload.get("title") or "").strip()
+    if not title:
+        return False, "Tiêu đề đề thi không được để trống."
+    topic = str(payload.get("topic") or "Học thuật").strip()
+    rank_tier = max(1, min(8, int(payload.get("rankTier") or 1)))
+    tier_info = RANK_TIERS[rank_tier - 1]
+    band_target = str(payload.get("bandTarget") or tier_info["band"]).strip()
+
+    raw_paras = payload.get("paragraphs")
+    if isinstance(raw_paras, str):
+        paragraphs = [p.strip() for p in re.split(r"\n\s*\n", raw_paras) if p.strip()]
+    elif isinstance(raw_paras, list):
+        paragraphs = [str(p).strip() for p in raw_paras if str(p).strip()]
+    else:
+        paragraphs = []
+
+    if exam_id:
+        idx = next((i for i, e in enumerate(exams) if e.get("id") == exam_id), -1)
+        if idx < 0:
+            return False, "Không tìm thấy đề thi cần sửa."
+        existing = dict(exams[idx])
+        existing["title"] = title
+        existing["topic"] = topic
+        existing["rankTier"] = rank_tier
+        existing["rankKey"] = tier_info["key"]
+        existing["rankLabel"] = tier_info["label"]
+        existing["bandTarget"] = band_target
+        if paragraphs:
+            existing["paragraphs"] = paragraphs
+            existing["wordCount"] = sum(len(p.split()) for p in paragraphs)
+        if isinstance(payload.get("questionGroups"), list) and payload["questionGroups"]:
+            existing["questionGroups"] = payload["questionGroups"]
+        if isinstance(payload.get("answers"), dict) and payload["answers"]:
+            existing["answers"] = payload["answers"]
+            existing["totalQuestions"] = len(payload["answers"])
+        exams[idx] = existing
+        saved = existing
+    else:
+        if not paragraphs:
+            return False, "Nội dung bài đọc không được để trống."
+        next_num = max((int(e.get("number") or 0) for e in exams), default=0) + 1
+        new_id = f"de-{next_num:02d}"
+        q_groups = payload.get("questionGroups")
+        answers = payload.get("answers")
+        if not isinstance(q_groups, list) or not q_groups or not isinstance(answers, dict) or not answers:
+            return False, "Cần cung cấp danh sách câu hỏi và đáp án hợp lệ."
+        saved = {
+            "id": new_id,
+            "number": next_num,
+            "title": title,
+            "topic": topic,
+            "rankTier": rank_tier,
+            "rankKey": tier_info["key"],
+            "rankLabel": tier_info["label"],
+            "bandTarget": band_target,
+            "timeLimitSec": MATCH_TIME_LIMIT_SEC,
+            "wordCount": sum(len(p.split()) for p in paragraphs),
+            "totalQuestions": len(answers),
+            "paragraphs": paragraphs,
+            "questionGroups": q_groups,
+            "answers": answers,
+        }
+        exams.append(saved)
+
+    bank["exams"] = exams
+    save_reading_bank(bank, base_dir=base_dir)
+    return True, saved
+
+
 def compute_rank_tier(rp: int, global_rank_pos: Optional[int] = None) -> dict[str, Any]:
     score = max(0, int(rp or 0))
     if score >= 2000 and global_rank_pos is not None and 1 <= int(global_rank_pos) <= 100:
