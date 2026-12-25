@@ -65,6 +65,8 @@ STATIC_FILES: dict[str, tuple[str, str]] = {
     "/static/manifest.json": ("static/manifest.json", "application/manifest+json; charset=utf-8"),
     "/static/sw.js": ("static/sw.js", "application/javascript; charset=utf-8"),
     "/static/arena.js": ("static/arena.js", "application/javascript; charset=utf-8"),
+    "/static/arena.css": ("static/arena.css", "text/css; charset=utf-8"),
+    "/static/rank_emblems.js": ("static/rank_emblems.js", "application/javascript; charset=utf-8"),
     "/static/starter_decks.json": ("static/starter_decks.json", "application/json; charset=utf-8"),
     "/static/mascot/mascot_logo.png": ("static/mascot/mascot_logo.png", "image/png"),
     "/static/mascot/mascot_study.jpg": ("static/mascot/mascot_study.jpg", "image/jpeg"),
@@ -77,6 +79,8 @@ _CACHE_BUSTED_ASSETS: tuple[tuple[str, str], ...] = (
     ("/static/app.js", "static/app.js"),
     ("/static/audio_fallback.js", "static/audio_fallback.js"),
     ("/static/arena.js", "static/arena.js"),
+    ("/static/arena.css", "static/arena.css"),
+    ("/static/rank_emblems.js", "static/rank_emblems.js"),
 )
 _ASSET_HASH_CACHE: dict[str, tuple[int, int, str]] = {}
 
@@ -509,6 +513,10 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
 
         if parsed_path in ("/", "/vocab_quiz.html"):
             self._serve_index_html()
+            return
+
+        if parsed_path in ("/arena", "/arena/", "/arena.html"):
+            self._serve_html_file("arena.html", transform=self._inject_cache_busting)
             return
 
         if parsed_path in ("/admin", "/admin/"):

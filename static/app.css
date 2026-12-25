@@ -1,73 +1,75 @@
-/* VocabDaily — Bright Youthful Mochi-Style 3-Column Theme (Light & Dark) */
+/* Hallmark · v2.0.0 · theme: brutal (by request) · VocabDaily Swiss Neo-Brutalist Theme (Light & Dark) */
 :root,
 :root[data-theme="light"] {
-    --color-primary: #ff9600;
-    --color-primary-hover: #e68600;
-    --color-primary-text: #d97706;
+    --color-primary: #E04F16;
+    --color-primary-hover: #C2410C;
+    --color-primary-text: #C2410C;
     --color-on-primary: #FFFFFF;
-    --color-secondary: #ffcb08;
-    --color-accent: #58cc02;
-    --color-accent-hover: #46a302;
-    --color-accent-text: #46a302;
+    --color-secondary: #FACC15;
+    --color-accent: #16A34A;
+    --color-accent-hover: #15803D;
+    --color-accent-text: #15803D;
     --color-on-accent: #FFFFFF;
-    --color-bg: #f3f5f7;
-    --color-surface: #f8fafc;
+    --color-bg: #F8F7F2;
+    --color-surface: #EFECE4;
     --color-card: #FFFFFF;
-    --color-fg: #334155;
-    --color-fg-strong: #0F172A;
-    --color-muted: #f1f5f9;
-    --color-muted-fg: #64748b;
-    --color-border: #e2e8f0;
-    --color-border-subtle: #e5e7eb;
-    --color-ring: #ff9600;
-    --color-danger: #ef4444;
-    --color-warning: #f59e0b;
-    --color-info-bg: #fffbeb;
-    --color-info-fg: #b45309;
-    --color-success-bg: #f0fdf4;
-    --color-success-fg: #15803d;
-    --color-warning-bg: #fef3c7;
-    --color-warning-fg: #92400e;
-    --color-danger-bg: #fef2f2;
-    --color-danger-fg: #b91c1c;
-    --shadow-card: 0 3px 10px rgba(15, 23, 42, 0.05);
-    --shadow-card-hover: 0 8px 20px rgba(255, 150, 0, 0.14);
-    --radius-card: 20px;
-    --radius-pill: 9999px;
+    --color-fg: #18181B;
+    --color-fg-strong: #111111;
+    --color-muted: #EFECE4;
+    --color-muted-fg: #52525B;
+    --color-border: #111111;
+    --color-border-subtle: #111111;
+    --color-ring: #111111;
+    --color-danger: #DC2626;
+    --color-warning: #EAB308;
+    --color-info-bg: #FEFCE8;
+    --color-info-fg: #713F12;
+    --color-success-bg: #DCFCE7;
+    --color-success-fg: #14532D;
+    --color-warning-bg: #FEF08A;
+    --color-warning-fg: #713F12;
+    --color-danger-bg: #FEE2E2;
+    --color-danger-fg: #991B1B;
+    --shadow-card: 4px 4px 0 #111111;
+    --shadow-card-hover: 6px 6px 0 #111111;
+    --radius-card: 12px;
+    --radius-pill: 10px;
 }
 
 :root[data-theme="dark"] {
-    --color-primary: #F59E0B;
-    --color-primary-hover: #D97706;
-    --color-primary-text: #FBBF24;
-    --color-on-primary: #0F172A;
-    --color-secondary: #FCD34D;
+    --color-primary: #F97316;
+    --color-primary-hover: #EA580C;
+    --color-primary-text: #FACC15;
+    --color-on-primary: #111111;
+    --color-secondary: #FACC15;
     --color-accent: #22C55E;
     --color-accent-hover: #16A34A;
     --color-accent-text: #4ADE80;
     --color-on-accent: #052E16;
-    --color-bg: #0F141E;
-    --color-surface: #151C2A;
-    --color-card: #1B2436;
-    --color-fg: #E2E8F0;
-    --color-fg-strong: #F8FAFC;
-    --color-muted: #243047;
-    --color-muted-fg: #94A3B8;
-    --color-border: #33415C;
-    --color-border-subtle: #28344B;
-    --color-ring: #F59E0B;
+    --color-bg: #111113;
+    --color-surface: #18181B;
+    --color-card: #1F1F23;
+    --color-fg: #F4F4F5;
+    --color-fg-strong: #FFFFFF;
+    --color-muted: #27272A;
+    --color-muted-fg: #A1A1AA;
+    --color-border: #3F3F46;
+    --color-border-subtle: #3F3F46;
+    --color-ring: #FACC15;
     --color-danger: #EF4444;
-    --color-warning: #F59E0B;
-    --color-info-bg: #2A2314;
-    --color-info-fg: #FDE68A;
+    --color-warning: #FACC15;
+    --color-info-bg: #272213;
+    --color-info-fg: #FEF08A;
     --color-success-bg: #0D3321;
     --color-success-fg: #86EFAC;
-    --color-warning-bg: #3A2609;
-    --color-warning-fg: #FDE68A;
+    --color-warning-bg: #3A2E09;
+    --color-warning-fg: #FEF08A;
     --color-danger-bg: #3B1219;
     --color-danger-fg: #FCA5A5;
-    --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.35);
-    --shadow-card-hover: 0 10px 28px rgba(245, 158, 11, 0.16);
+    --shadow-card: 4px 4px 0 #000000;
+    --shadow-card-hover: 6px 6px 0 #FACC15;
+    --radius-card: 12px;
+    --radius-pill: 10px;
 }
 
 * {
@@ -118,41 +120,74 @@ input, textarea {
     height: 1.5em;
 }
 
-/* Header & Navigation */
+/* Header & Navigation — Mẫu 4 Swiss Neo-Brutalist */
 .bento-header {
     background-color: var(--color-card);
-    border-bottom: 1px solid var(--color-border-subtle);
-    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+    border-bottom: 2px solid var(--color-border);
+    box-shadow: 0 3px 0 rgba(17, 17, 17, 0.08);
 }
 
 .bento-shell {
     background-color: var(--color-surface);
-    border-left: 1px solid var(--color-border-subtle);
-    border-right: 1px solid var(--color-border-subtle);
+    border-left: 2px solid var(--color-border);
+    border-right: 2px solid var(--color-border);
 }
 
 .nav-tab {
     position: relative;
     color: var(--color-muted-fg);
-    transition: background-color 0.18s ease, color 0.18s ease;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    height: auto !important;
+    padding-top: 7px !important;
+    padding-bottom: 7px !important;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 }
 .nav-tab:hover {
     color: var(--color-fg-strong);
     background-color: var(--color-muted);
 }
 .nav-tab.is-active {
-    background-color: transparent;
-    color: var(--color-fg-strong);
+    background-color: var(--color-secondary);
+    color: #111111;
+    border-color: #111111;
+    box-shadow: 2px 2px 0 #111111;
 }
 .nav-tab.is-active::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 16%;
-    right: 16%;
-    height: 2.5px;
-    background: var(--color-primary);
-    border-radius: 999px;
+    display: none;
+}
+
+/* Dedicated Black-and-Acid-Yellow Arena Portal Button & Card */
+.brutal-arena-nav-btn {
+    background: #111111;
+    color: #FACC15;
+    border: 2px solid #111111;
+    border-radius: 10px;
+    box-shadow: 3px 3px 0 #FACC15;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.brutal-arena-nav-btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 #FACC15;
+}
+.brutal-arena-banner {
+    background: #111111;
+    color: #FFFFFF;
+    border: 2px solid #111111;
+    border-radius: 14px;
+    box-shadow: 5px 5px 0 #FACC15;
+}
+.brutal-arena-cta {
+    background: #FACC15;
+    color: #111111;
+    border: 2px solid #111111;
+    border-radius: 10px;
+    font-weight: 800;
+    transition: transform 0.14s ease, background-color 0.14s ease;
+}
+.brutal-arena-cta:hover {
+    background: #FDE047;
+    transform: translateY(-1px);
 }
 
 /* Sub-tab Bar inside Main Column */
@@ -206,33 +241,60 @@ input, textarea {
     background-color: var(--color-info-bg);
 }
 
-/* Bento Cards */
+/* Bento Cards — Mẫu 4 Swiss Neo-Brutalist 2px Ink Border + Hard Shadow */
 .bento-card,
 .mochi-card {
     background: var(--color-card);
-    border: 1.5px solid var(--color-border-subtle);
+    border: 2px solid var(--color-border);
     border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
-    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
 }
 .bento-card-interactive:hover,
 .mochi-card:hover {
-    transform: translateY(-2px);
-    border-color: var(--color-secondary);
+    transform: translate(-1px, -1px);
+    border-color: var(--color-border);
     box-shadow: var(--shadow-card-hover);
 }
 
 .bento-hero-card {
-    background: linear-gradient(135deg, var(--color-card) 0%, var(--color-info-bg) 100%);
-    border: 1.5px solid var(--color-border);
-    border-radius: 24px;
+    background: var(--color-card);
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-card);
     box-shadow: var(--shadow-card);
 }
 
 .bento-recommend-box {
-    background: var(--color-info-bg);
-    border: 1px solid var(--color-border);
+    background: var(--color-card);
+    border: 2px solid var(--color-border);
+    border-radius: var(--radius-card);
 }
+
+main.bg-white {
+    background-color: var(--color-card) !important;
+    border: 2px solid var(--color-border) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--shadow-card) !important;
+}
+
+.btn-primary {
+    background: var(--color-primary) !important;
+    color: var(--color-on-primary) !important;
+    border: 2px solid #111111 !important;
+    box-shadow: 3px 3px 0 #111111 !important;
+    border-radius: 12px !important;
+}
+.btn-primary:hover {
+    background: var(--color-primary-hover) !important;
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 #111111 !important;
+}
+.btn-primary:active {
+    transform: translate(2px, 2px);
+    box-shadow: 1px 1px 0 #111111 !important;
+}
+
+.bg-cloud { display: none !important; }
 
 .drawer-speak-btn {
     background-color: #FFFFFF !important;

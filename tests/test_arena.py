@@ -181,6 +181,17 @@ class TestIeltsArena(unittest.TestCase):
             self.assertEqual(st_lb, 200)
             self.assertEqual(len(lb_data["leaderboard"]), 1)
             self.assertEqual(lb_data["leaderboard"][0]["displayName"], "Arena Player")
+
+            # Dedicated /arena game page & assets serve cleanly
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/arena", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                arena_html = resp.read().decode("utf-8")
+                self.assertIn("arenaHeroEmblem", arena_html)
+                self.assertIn("/static/rank_emblems.js?v=", arena_html)
+                self.assertIn("/static/arena.css?v=", arena_html)
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/static/rank_emblems.js", timeout=5) as resp:
+                self.assertEqual(resp.status, 200)
+                self.assertIn("window.RankEmblems", resp.read().decode("utf-8"))
         finally:
             httpd.shutdown()
             httpd.server_close()

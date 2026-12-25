@@ -45,8 +45,33 @@
         return `${mm}:${ss}`;
     }
 
+    let toastTimer = null;
     function toast(msg, type = 'info') {
-        if (typeof window.showToast === 'function') window.showToast(msg, type);
+        if (typeof window.showToast === 'function') {
+            window.showToast(msg, type);
+            return;
+        }
+        const el = document.getElementById('arenaToast');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden', 'border-amber-400/60', 'border-emerald-400/70', 'border-rose-500/80');
+        el.classList.add(type === 'error' ? 'border-rose-500/80' : type === 'success' ? 'border-emerald-400/70' : 'border-amber-400/60');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    function emblemSvg(rankKey, size = 48, extraClass = '') {
+        if (window.RankEmblems && typeof window.RankEmblems.render === 'function') {
+            return window.RankEmblems.render(rankKey, size, extraClass);
+        }
+        return '';
+    }
+
+    function applyRankAtmosphere(rankKey) {
+        if (!window.RankEmblems || typeof window.RankEmblems.meta !== 'function') return;
+        const m = window.RankEmblems.meta(rankKey);
+        document.documentElement.style.setProperty('--arena-rank-color', m.color);
+        document.documentElement.style.setProperty('--arena-rank-glow', m.glow);
     }
 
     function setView(viewName) {
@@ -101,7 +126,18 @@
         const elNext = document.getElementById('arenaNextTierText');
         const elGuestNotice = document.getElementById('arenaGuestNotice');
 
-        if (elLabel) elLabel.textContent = rank.label;
+        applyRankAtmosphere(rank.key);
+        const heroEmblem = document.getElementById('arenaHeroEmblem');
+        if (heroEmblem) heroEmblem.innerHTML = emblemSvg(rank.key, 148);
+        const miniEmblem = document.getElementById('hudMiniEmblem');
+        if (miniEmblem) miniEmblem.innerHTML = emblemSvg(rank.key, 34);
+        const hudPill = document.getElementById('hudPlayerPill');
+        if (hudPill) hudPill.textContent = `${prof.rp} RP`;
+        const tierTag = document.getElementById('arenaHeroTierTag');
+        if (tierTag) tierTag.textContent = `TIER ${rank.tier || 1} / 8`;
+
+        const cleanRankName = window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label;
+        if (elLabel) elLabel.textContent = cleanRankName;
         if (elRp) elRp.textContent = `${prof.rp} RP`;
         if (elBand) elBand.textContent = `Band ${Number(prof.bandEstimate || 5.0).toFixed(1)}`;
         if (elStats) {
@@ -109,6 +145,25 @@
             elStats.textContent = `${rankPosText} · ${prof.matchesPlayed} trận · ${prof.wins} thắng · Chuỗi thắng ${prof.winStreak}`;
         }
         if (elGuestNotice) elGuestNotice.classList.toggle('hidden', state.loggedIn);
+
+        // Render 8-Tier Rank Ladder Showcase
+        const ladderEl = document.getElementById('arenaTierLadder');
+        if (ladderEl && state.tiers.length) {
+            ladderEl.innerHTML = state.tiers
+                .map((t) => {
+                    const isCur = t.key === rank.key;
+                    const meta = window.RankEmblems ? window.RankEmblems.meta(t.key) : { name: t.label, color: '#FACC15' };
+                    const rpRange = t.key === 'immortal' ? 'Top 100 · 2000+' : (t.maxRp == null ? '2000+ RP' : `${t.minRp}–${t.maxRp} RP`);
+                    return `
+                        <button type="button" onclick="window.IeltsArena.setRankFilter('${esc(t.key)}')" class="tier-card ${isCur ? 'is-current' : ''} p-3 flex flex-col items-center text-center gap-1.5">
+                            ${emblemSvg(t.key, 56)}
+                            <div class="text-[11px] font-extrabold tracking-tight" style="color:${meta.color}">${esc(meta.name)}</div>
+                            <div class="text-[10px] font-bold text-slate-400 font-mono">${esc(rpRange)}</div>
+                        </button>
+                    `;
+                })
+                .join('');
+        }
 
         if (elBar && elNext) {
             if (rank.key === 'immortal') {
@@ -138,9 +193,9 @@
                 .map((p) => {
                     const active = state.selectedRankFilter === p.key;
                     const cls = active
-                        ? 'bg-[#ff9600] text-white border-[#ff9600]'
-                        : 'bg-white text-neutral-600 border-neutral-200 hover:border-[#ff9600]';
-                    return `<button type="button" onclick="window.IeltsArena.setRankFilter('${esc(p.key)}')" class="px-3 py-1.5 rounded-full border text-xs font-extrabold whitespace-nowrap transition-colors ${cls}">${esc(p.label)}</button>`;
+                        ? 'bg-[#FACC15] text-slate-950 border-[#FACC15]'
+                        : 'bg-[#131826] text-slate-300 border-[#273046] hover:border-[#FACC15]';
+                    return `<button type="button" onclick="window.IeltsArena.setRankFilter('${esc(p.key)}')" class="px-3.5 py-1.5 rounded-lg border text-xs font-extrabold whitespace-nowrap transition-colors ${cls}">${esc(p.label)}</button>`;
                 })
                 .join('');
         }
@@ -156,29 +211,33 @@
                 ? state.exams
                 : state.exams.filter((e) => e.rankKey === state.selectedRankFilter);
         if (!list.length) {
-            grid.innerHTML = '<div class="col-span-full text-center py-8 text-sm font-bold text-neutral-400">Chưa có đề nào trong bậc này.</div>';
+            grid.innerHTML = '<div class="col-span-full text-center py-8 text-sm font-bold text-slate-400">Chưa có đề nào trong bậc này.</div>';
             return;
         }
         grid.innerHTML = list
             .map((ex) => {
                 const playedBadge = ex.playedRanked
-                    ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Đã đánh Rank</span>'
-                    : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">Chưa đánh · Tính RP</span>';
-                const btnLabel = ex.playedRanked ? 'Luyện lại (0 RP)' : 'Vào trận Rank (20p)';
+                    ? '<span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[10px] font-extrabold">Đã đánh Rank</span>'
+                    : '<span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/40 text-amber-300 text-[10px] font-extrabold">Tính RP</span>';
+                const btnLabel = ex.playedRanked ? 'Luyện lại (0 RP)' : 'Vào trận Rank · 20p';
                 const modeArg = ex.playedRanked ? 'practice' : 'ranked';
+                const meta = window.RankEmblems ? window.RankEmblems.meta(ex.rankKey) : { name: ex.rankLabel, color: '#FACC15' };
                 return `
-                    <article class="bento-card p-4 flex flex-col justify-between gap-3">
-                        <div class="space-y-1.5">
-                            <div class="flex flex-wrap items-center justify-between gap-1.5">
-                                <span class="text-xs font-extrabold text-neutral-800">${esc(ex.rankLabel)} · Band ${esc(ex.bandTarget)}</span>
+                    <article class="arena-exam-card p-4 flex flex-col justify-between gap-3">
+                        <div class="space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    ${emblemSvg(ex.rankKey, 28)}
+                                    <span class="text-xs font-extrabold truncate" style="color:${meta.color}">${esc(meta.name)} · Band ${esc(ex.bandTarget)}</span>
+                                </div>
                                 ${playedBadge}
                             </div>
-                            <h4 class="text-sm font-extrabold text-neutral-900 leading-snug">Đề ${String(ex.number).padStart(2, '0')}: ${esc(ex.title)}</h4>
-                            <p class="text-[11px] font-semibold text-neutral-500">${esc(ex.topic)} · ${ex.wordCount} từ · ${ex.totalQuestions} câu · 20 phút</p>
+                            <h4 class="text-sm font-extrabold text-white leading-snug">Đề ${String(ex.number).padStart(2, '0')}: ${esc(ex.title)}</h4>
+                            <p class="text-[11px] font-semibold text-slate-400">${esc(ex.topic)} · ${ex.wordCount} từ · ${ex.totalQuestions} câu · 20 phút</p>
                         </div>
                         <div class="flex items-center gap-2 pt-1">
                             <button type="button" onclick="window.IeltsArena.startMatch({ examId: '${esc(ex.id)}', mode: '${modeArg}' })"
-                                class="flex-1 py-2 px-3 rounded-xl ${ex.playedRanked ? 'bg-neutral-100 hover:bg-neutral-200 text-neutral-800' : 'bg-[#ff9600] hover:bg-[#e58500] text-white'} text-xs font-extrabold transition-colors">
+                                class="flex-1 py-2.5 px-3 rounded-xl ${ex.playedRanked ? 'bg-[#1E263B] hover:bg-[#2A3552] text-slate-200 border border-[#334155]' : 'bg-[#FF3B5C] hover:bg-[#E11D48] text-white'} text-xs font-extrabold transition-colors">
                                 ${btnLabel}
                             </button>
                         </div>
@@ -192,20 +251,21 @@
         const box = document.getElementById('arenaLeaderboardBody');
         if (!box) return;
         if (!state.leaderboard.length) {
-            box.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-xs font-bold text-neutral-400">Chưa có tuyển thủ nào hoàn thành trận Rank. Hãy là người đầu tiên!</td></tr>';
+            box.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-xs font-bold text-slate-400">Chưa có tuyển thủ nào hoàn thành trận Rank. Hãy là người đầu tiên!</td></tr>';
             return;
         }
         box.innerHTML = state.leaderboard
             .map((r) => {
                 const isImmortal = r.rankKey === 'immortal';
-                const rowBg = isImmortal ? 'bg-amber-50/60' : '';
+                const rowBg = isImmortal ? 'bg-rose-500/10' : '';
+                const meta = window.RankEmblems ? window.RankEmblems.meta(r.rankKey) : { name: r.rankLabel, color: '#FACC15' };
                 return `
-                    <tr class="border-t border-neutral-100 ${rowBg}">
-                        <td class="py-2.5 px-3 text-xs font-extrabold text-neutral-700">#${r.rankPos}</td>
-                        <td class="py-2.5 px-3 text-xs sm:text-sm font-extrabold text-neutral-900">${esc(r.displayName)}</td>
-                        <td class="py-2.5 px-3 text-xs font-extrabold">${esc(r.rankLabel)}</td>
-                        <td class="py-2.5 px-3 text-xs font-extrabold text-[#ff9600]">${r.rp} RP</td>
-                        <td class="py-2.5 px-3 text-xs font-bold text-neutral-600">Band ${Number(r.bandEstimate).toFixed(1)} · ${r.wins}/${r.matchesPlayed} thắng</td>
+                    <tr class="border-t border-[#232D44] ${rowBg}">
+                        <td class="py-3 px-4 text-xs font-extrabold text-slate-300 font-mono">#${r.rankPos}</td>
+                        <td class="py-3 px-4 text-xs sm:text-sm font-extrabold text-white">${esc(r.displayName)}</td>
+                        <td class="py-3 px-4 text-xs font-extrabold"><span class="inline-flex items-center gap-2">${emblemSvg(r.rankKey, 28)}<span style="color:${meta.color}">${esc(meta.name)}</span></span></td>
+                        <td class="py-3 px-4 text-xs font-extrabold text-[#FACC15] font-mono">${r.rp} RP</td>
+                        <td class="py-3 px-4 text-xs font-bold text-slate-400">Band ${Number(r.bandEstimate).toFixed(1)} · ${r.wins}/${r.matchesPlayed} thắng</td>
                     </tr>
                 `;
             })
@@ -220,10 +280,10 @@
         if (lbWrap) lbWrap.classList.toggle('hidden', state.lobbySubView !== 'leaderboard');
         document.querySelectorAll('[data-arena-sub]').forEach((b) => {
             const active = b.dataset.arenaSub === state.lobbySubView;
-            b.classList.toggle('bg-[#ff9600]', active);
-            b.classList.toggle('text-white', active);
-            b.classList.toggle('bg-white', !active);
-            b.classList.toggle('text-neutral-600', !active);
+            b.classList.toggle('bg-[#FACC15]', active);
+            b.classList.toggle('text-slate-950', active);
+            b.classList.toggle('bg-transparent', !active);
+            b.classList.toggle('text-slate-300', !active);
         });
         if (state.lobbySubView === 'leaderboard') loadLeaderboard();
     }
@@ -488,10 +548,13 @@
             loss: { title: 'THẤT BẠI', cls: 'text-rose-600' },
         }[out.outcome] || { title: 'HOÀN THÀNH', cls: 'text-neutral-800' };
 
+        const resEmblem = document.getElementById('arenaResEmblem');
+        if (resEmblem) resEmblem.innerHTML = emblemSvg(rank.key || 'bronze', 108);
+
         const titleEl = document.getElementById('arenaResTitle');
         if (titleEl) {
             titleEl.textContent = outcomeMeta.title;
-            titleEl.className = `text-2xl sm:text-3xl font-extrabold ${outcomeMeta.cls}`;
+            titleEl.className = `text-3xl sm:text-4xl font-extrabold ${outcomeMeta.cls}`;
         }
 
         const rpSign = out.rpDelta > 0 ? `+${out.rpDelta}` : String(out.rpDelta);
@@ -787,8 +850,48 @@
             });
             if (typeof window.saveDeckToStorage === 'function') window.saveDeckToStorage();
             toast(`Đã lưu "${clean}" vào Sổ tay (Cấp 0)!`, 'success');
+        } else {
+            try {
+                const raw = localStorage.getItem('vocabDaily_deck');
+                const list = raw ? JSON.parse(raw) : [];
+                if (Array.isArray(list)) {
+                    const exists = list.some((w) => String(w.word || '').toLowerCase() === clean.toLowerCase());
+                    if (exists) {
+                        toast(`"${clean}" đã có trong sổ tay của bạn.`, 'info');
+                        return;
+                    }
+                    const nextId = list.reduce((m, w) => Math.max(m, Number(w.id) || 0), 0) + 1;
+                    list.unshift({
+                        id: nextId,
+                        word: clean,
+                        pos: 'n',
+                        phonetic: '',
+                        meaning: `Từ lưu từ Đấu trường IELTS (${state.exam ? state.exam.title : 'Reading'})`,
+                        example: '',
+                        topic: 'Đấu trường IELTS',
+                        mastery: 0,
+                        masteryStreak: 0,
+                        lastReviewedAt: 0,
+                        nextReviewAt: 0,
+                        wrongCount: 0,
+                        reviewCount: 0,
+                        addedAt: Date.now(),
+                    });
+                    localStorage.setItem('vocabDaily_deck', JSON.stringify(list));
+                    toast(`Đã lưu "${clean}" vào Sổ tay (Cấp 0)!`, 'success');
+                }
+            } catch (e) {
+                toast('Không thể lưu từ vào bộ nhớ trình duyệt.', 'error');
+            }
         }
     }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (document.getElementById('arenaHeroEmblem')) {
+            setView('arenaLobbyView');
+            loadProfile();
+        }
+    });
 
     document.addEventListener('visibilitychange', () => {
         if (document.hidden && state.matchId && !state.submitting) {

@@ -1,0 +1,217 @@
+/* Hallmark · VocabDaily IELTS Reading Game Arena (/arena) — Dedicated Esports UI */
+:root {
+    --arena-bg: #080A0F;
+    --arena-surface: #111520;
+    --arena-surface-2: #181E2E;
+    --arena-border: #273046;
+    --arena-ink: #F8FAFC;
+    --arena-ink-2: #94A3B8;
+    --arena-gold: #FACC15;
+    --arena-crimson: #FF3B5C;
+    --arena-emerald: #10B981;
+    --arena-rank-color: #FACC15;
+    --arena-rank-glow: rgba(250, 204, 21, 0.45);
+    --font-display: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
+    --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+    overflow-x: clip;
+    margin: 0;
+    min-height: 100vh;
+    background-color: var(--arena-bg);
+    color: var(--arena-ink);
+    font-family: var(--font-body);
+}
+
+/* Tactical Esports Grid + Ambient Rank Glow */
+.arena-backdrop {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    background-image:
+        radial-gradient(ellipse 65% 45% at 22% 14%, var(--arena-rank-glow), transparent 70%),
+        linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px);
+    background-size: 100% 100%, 44px 44px, 44px 44px;
+}
+
+:focus-visible {
+    outline: 2px solid var(--arena-gold);
+    outline-offset: 2px;
+}
+
+/* Top Game HUD Bar */
+.arena-hud-bar {
+    background: rgba(11, 14, 22, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1.5px solid var(--arena-border);
+}
+
+.arena-back-btn {
+    background: #181E2E;
+    border: 1.5px solid #334155;
+    color: #E2E8F0;
+    transition: border-color 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+.arena-back-btn:hover {
+    border-color: var(--arena-gold);
+    color: var(--arena-gold);
+    transform: translateY(-1px);
+}
+
+/* Chamfered Esports Panels */
+.arena-panel {
+    background: linear-gradient(165deg, rgba(22, 27, 41, 0.96), rgba(14, 18, 28, 0.98));
+    border: 1.5px solid var(--arena-border);
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+}
+
+.arena-hero-stage {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #131826 0%, #0C101B 60%, #17111A 100%);
+    border: 1.5px solid var(--arena-rank-color);
+    border-radius: 20px;
+    box-shadow: 0 0 42px -12px var(--arena-rank-glow), 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+.arena-hero-stage::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.03) 50%, transparent 100%);
+    pointer-events: none;
+}
+
+/* Emblem Pedestal & Mythic Pulse */
+.rank-pedestal {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 176px;
+    height: 176px;
+    border-radius: 24px;
+    background: radial-gradient(circle at 50% 45%, var(--arena-rank-glow), rgba(15, 23, 42, 0.85) 72%);
+    border: 1.5px solid rgba(255, 255, 255, 0.14);
+}
+
+.rank-emblem {
+    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.65));
+    transition: transform 0.22s ease;
+}
+
+.rank-emblem-mythic {
+    filter: drop-shadow(0 0 16px var(--arena-rank-glow)) drop-shadow(0 8px 20px rgba(0, 0, 0, 0.7));
+}
+
+@keyframes immortalFloat {
+    0%, 100% { transform: translateY(0px) scale(1); }
+    50% { transform: translateY(-4px) scale(1.03); }
+}
+
+.rank-emblem-immortal {
+    animation: immortalFloat 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rank-emblem-immortal { animation: none; }
+}
+
+/* Primary Esports PLAY Button */
+.btn-play-rank {
+    position: relative;
+    background: linear-gradient(135deg, #FF3B5C 0%, #E11D48 100%);
+    color: #FFFFFF;
+    border: 2px solid #FDA4AF;
+    border-radius: 14px;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    box-shadow: 0 0 28px rgba(255, 59, 92, 0.45), 0 4px 0 #881337;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+.btn-play-rank:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 0 36px rgba(255, 59, 92, 0.65), 0 6px 0 #881337;
+    filter: brightness(1.06);
+}
+.btn-play-rank:active {
+    transform: translateY(2px);
+    box-shadow: 0 0 18px rgba(255, 59, 92, 0.4), 0 1px 0 #881337;
+}
+
+/* Tier Ladder Strip */
+.tier-card {
+    background: rgba(17, 21, 32, 0.85);
+    border: 1.5px solid var(--arena-border);
+    border-radius: 14px;
+    transition: border-color 0.16s ease, transform 0.16s ease, background-color 0.16s ease;
+}
+.tier-card.is-current {
+    background: rgba(30, 38, 58, 0.96);
+    border-color: var(--arena-gold);
+    box-shadow: 0 0 22px -6px var(--arena-rank-glow);
+}
+
+/* Match Reading Passage & 4-Color Highlighter (High-Contrast Dark/Light Readable Paper) */
+.arena-passage-pane {
+    background: #FAF8F3;
+    color: #1C1917;
+    border: 2px solid #273046;
+    border-radius: 16px;
+}
+
+.arena-questions-pane {
+    background: #131826;
+    color: #F1F5F9;
+    border: 1.5px solid #2A354F;
+    border-radius: 16px;
+}
+
+.arena-hl {
+    border-radius: 4px;
+    padding: 0 3px;
+    cursor: pointer;
+    color: #111827;
+    transition: box-shadow 0.16s ease;
+}
+.arena-hl-yellow { background-color: #FEF08A; }
+.arena-hl-green  { background-color: #BBF7D0; }
+.arena-hl-blue   { background-color: #BFDBFE; }
+.arena-hl-pink   { background-color: #FBCFE8; }
+.arena-hl.has-note { border-bottom: 2px dashed #B45309; }
+.arena-hl:hover { box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.55); }
+
+@keyframes arenaFlashRing {
+    0%   { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.9); }
+    40%  { box-shadow: 0 0 0 6px rgba(250, 204, 21, 0.35); }
+    100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); }
+}
+.arena-flash-target {
+    animation: arenaFlashRing 1.1s ease-out;
+    border-radius: 10px;
+}
+
+/* Exam Cards & Leaderboard Table */
+.arena-exam-card {
+    background: #131826;
+    border: 1.5px solid #253047;
+    border-radius: 14px;
+    transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.arena-exam-card:hover {
+    border-color: var(--arena-gold);
+    transform: translateY(-2px);
+}
+
+/* Standalone Toast */
+#arenaToast {
+    transition: opacity 0.2s ease, transform 0.2s ease;
+}

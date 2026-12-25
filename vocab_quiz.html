@@ -12,7 +12,7 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="relative selection:bg-amber-200 selection:text-amber-950">
@@ -77,22 +77,26 @@
                 </div>
             </button>
 
-            <!-- Desktop Navigation: 3 Primary Tabs -->
-            <nav class="hidden md:flex items-center h-full gap-1" aria-label="Điều hướng chính">
-                <button type="button" data-group="study" onclick="switchPrimaryTab('study')" class="nav-tab h-full px-5 flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+            <!-- Desktop Navigation: 3 Primary Tabs + Dedicated Game Arena Portal -->
+            <nav class="hidden md:flex items-center gap-2" aria-label="Điều hướng chính">
+                <button type="button" data-group="study" onclick="switchPrimaryTab('study')" class="nav-tab px-4 flex items-center gap-2 text-xs sm:text-sm font-extrabold whitespace-nowrap">
                     <svg class="ic ic-lg" aria-hidden="true"><use href="#i-book-open"/></svg>
                     <span>Học tập</span>
                     <span id="navLearnBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none">0</span>
                 </button>
-                <button type="button" data-group="practice" onclick="switchPrimaryTab('practice')" class="nav-tab is-active h-full px-5 flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+                <button type="button" data-group="practice" onclick="switchPrimaryTab('practice')" class="nav-tab is-active px-4 flex items-center gap-2 text-xs sm:text-sm font-extrabold whitespace-nowrap">
                     <svg class="ic ic-lg" aria-hidden="true"><use href="#i-bar-chart"/></svg>
                     <span>Luyện tập</span>
                     <span id="navDueBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none">0</span>
                 </button>
-                <button type="button" data-group="notebook" onclick="switchPrimaryTab('notebook')" class="nav-tab h-full px-5 flex items-center gap-2 text-xs sm:text-sm font-bold whitespace-nowrap">
+                <button type="button" data-group="notebook" onclick="switchPrimaryTab('notebook')" class="nav-tab px-4 flex items-center gap-2 text-xs sm:text-sm font-extrabold whitespace-nowrap">
                     <svg class="ic ic-lg" aria-hidden="true"><use href="#i-notebook"/></svg>
                     <span>Sổ tay</span>
                 </button>
+                <a href="/arena" class="brutal-arena-nav-btn ml-1 px-4 py-1.5 flex items-center gap-1.5 text-xs sm:text-sm font-extrabold whitespace-nowrap">
+                    <svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg>
+                    <span>ĐẤU TRƯỜNG</span>
+                </a>
             </nav>
 
             <!-- Right Control: Single Avatar / Menu Dropdown -->
@@ -246,16 +250,28 @@
                     <svg class="ic" aria-hidden="true"><use href="#i-pen-line"/></svg>
                     <span>Luyện viết</span>
                 </button>
-                <button type="button" data-subtab="arena" onclick="switchTab('arena')" class="sub-tab-btn px-4 py-2 rounded-xl text-xs sm:text-sm font-bold inline-flex items-center gap-1.5">
+                <a href="/arena" class="brutal-arena-nav-btn px-4 py-2 text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5">
                     <svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg>
                     <span>Đấu trường IELTS</span>
-                </button>
+                </a>
             </div>
 
             <!-- ================= TAB 1: ÔN TẬP (REVIEW + QUIZ) ================= -->
             <section id="tab-review" class="tab-section">
                 <!-- Center Dashboard View -->
                 <div id="reviewDashboard" class="space-y-5">
+                    <!-- Dedicated Black & Acid-Yellow Game Arena Portal Banner -->
+                    <div class="brutal-arena-banner p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="space-y-1">
+                            <span class="inline-block px-2.5 py-0.5 bg-[#FACC15] text-[#111111] text-[11px] font-extrabold rounded">ĐẤU TRƯỜNG IELTS READING SOLO</span>
+                            <h2 class="text-lg sm:text-xl font-extrabold text-white leading-tight">20 phút đọc hiểu · 8 Bậc Rank · Top 100 Immortal</h2>
+                            <p class="text-xs font-semibold text-zinc-300">Trang đấu riêng giao diện Game: 36 đề chuẩn hóa, bôi 4 màu &amp; nối ghi chú thẳng sang câu hỏi.</p>
+                        </div>
+                        <a href="/arena" class="brutal-arena-cta px-5 py-3 text-xs sm:text-sm text-center whitespace-nowrap shrink-0">
+                            Vào trang Đấu trường →
+                        </a>
+                    </div>
+
                     <!-- Resume Interrupted Session Banner -->
                     <div id="resumeSessionBanner" class="hidden resume-session-banner rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4" role="region" aria-label="Phiên học đang dang dở">
                         <div class="flex items-center gap-3.5 min-w-0 w-full sm:w-auto">
