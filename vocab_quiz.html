@@ -184,11 +184,11 @@
         </div>
     </header>
 
-    <!-- Main Single-Focus Container (Layout 1: Top 4-KPI Strip + Wide Center Column) -->
-    <div id="appThreeColShell" class="relative z-10 max-w-5xl mx-auto px-3 sm:px-6 py-5 pb-28 md:pb-14 space-y-5">
+    <!-- Main Container (Wide Compact Bento: Top 4-KPI Strip + 2-Column Dashboard) -->
+    <div id="appThreeColShell" class="relative z-10 max-w-6xl mx-auto px-3 sm:px-6 py-4 pb-28 md:pb-10 space-y-4">
 
-        <!-- Top 4-Card Horizontal KPI Strip (replaces 3-column sidebars; auto-hidden in Focus Mode) -->
-        <section id="topKpiStrip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" aria-label="Thống kê nhanh và phím tắt">
+        <!-- Top 4-Card Horizontal KPI Strip (auto-hidden in Focus Mode) -->
+        <section id="topKpiStrip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" aria-label="Thống kê nhanh và phím tắt">
             <!-- KPI 1: Daily Goal Ring -->
             <div class="bento-card p-3.5 flex items-center justify-between gap-2">
                 <div class="space-y-0.5 min-w-0">
@@ -258,8 +258,8 @@
             </div>
         </section>
 
-        <!-- Center Main Column (Full Width) -->
-        <main class="w-full bg-white rounded-2xl border-2 border-[#111111] p-4 sm:p-7 min-h-[calc(100vh-14rem)] space-y-5">
+        <!-- Center Main Column (Full Width, Compact Padding) -->
+        <main class="w-full bg-white rounded-2xl border-2 border-[#111111] p-4 sm:p-5 space-y-4">
 
             <!-- Sub-tab Bar for "Học tập" (Học từ mới / Chủ đề / Quét AI) -->
             <div id="studySubTabs" class="hidden flex items-center justify-center gap-1.5 border-b border-neutral-200/80 pb-3" role="tablist" aria-label="Chế độ Học tập">
@@ -293,170 +293,170 @@
 
             <!-- ================= TAB 1: ÔN TẬP (REVIEW + QUIZ) ================= -->
             <section id="tab-review" class="tab-section">
-                <!-- Center Dashboard View -->
-                <div id="reviewDashboard" class="space-y-5">
+                <!-- Center Dashboard View (Compact 2-Column Bento: Left Action, Right Charts) -->
+                <div id="reviewDashboard" class="space-y-4">
                     <!-- Resume Interrupted Session Banner -->
-                    <div id="resumeSessionBanner" class="hidden resume-session-banner rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4" role="region" aria-label="Phiên học đang dang dở">
-                        <div class="flex items-center gap-3.5 min-w-0 w-full sm:w-auto">
-                            <img src="/static/mascot/mascot_study.jpg" alt="VocabDaily" class="w-14 h-14 rounded-2xl object-cover border-2 border-amber-300/80 shadow-xs shrink-0">
+                    <div id="resumeSessionBanner" class="hidden resume-session-banner rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-center justify-between gap-3" role="region" aria-label="Phiên học đang dang dở">
+                        <div class="flex items-center gap-3 min-w-0 w-full sm:w-auto">
+                            <img src="/static/mascot/mascot_study.jpg" alt="VocabDaily" class="w-12 h-12 rounded-xl object-cover border-2 border-amber-300/80 shadow-xs shrink-0">
                             <div class="min-w-0 text-left">
-                                <div class="text-sm sm:text-base font-extrabold text-neutral-900 leading-snug">Bạn có một phiên học đang dang dở</div>
-                                <p id="resumeSessionMeta" class="text-xs sm:text-sm font-semibold text-amber-800 mt-0.5 truncate">Tiến độ trước đó đã được lưu tạm sẵn sàng để tiếp tục.</p>
+                                <div class="text-sm font-extrabold text-neutral-900 leading-snug">Bạn có một phiên học đang dang dở</div>
+                                <p id="resumeSessionMeta" class="text-xs font-semibold text-amber-800 mt-0.5 truncate">Tiến độ trước đó đã được lưu tạm sẵn sàng để tiếp tục.</p>
                             </div>
                         </div>
                         <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
-                            <button type="button" onclick="dismissInterruptedSession()" class="resume-dismiss-btn px-3.5 py-2.5 rounded-full text-xs font-bold transition-colors">
+                            <button type="button" onclick="dismissInterruptedSession()" class="resume-dismiss-btn px-3 py-2 rounded-full text-xs font-bold transition-colors">
                                 Bỏ qua
                             </button>
-                            <button type="button" onclick="resumeInterruptedSession()" class="btn-primary px-5 py-2.5 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap">
+                            <button type="button" onclick="resumeInterruptedSession()" class="btn-primary px-4 py-2 rounded-full text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap">
                                 <svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg>
                                 <span>Học tiếp phiên dở</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- Top Topic Filter Banner -->
-                    <div class="bento-hero-card p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
-                        <div class="flex items-center gap-3">
-                            <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#ff9600] to-[#ffcb08] text-white flex items-center justify-center shadow-xs shrink-0">
-                                <svg class="ic ic-xl" aria-hidden="true"><use href="#i-target"/></svg>
+                    <!-- Main 2-Column Compact Grid -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+                        <!-- Left (7 cols): Topic Filter + Smart SRS Action Box -->
+                        <div id="smartRecommendBox" class="lg:col-span-7 bento-recommend-box rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                            <!-- Top Row: Badge + Inline Topic Selector -->
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-neutral-200/80">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#FACC15] border border-[#111111] text-[#111111] text-[11px] font-extrabold uppercase tracking-wide">
+                                        <svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg> Thời Điểm Vàng
+                                    </span>
+                                    <span id="smartCountdownBadge" class="hidden px-2.5 py-1 rounded-lg bento-pill text-[11px] font-bold"></span>
+                                </div>
+                                <select id="reviewTopicSelect" onchange="refreshDashboardChart()" aria-label="Lọc bộ từ theo chủ đề" class="bento-input w-full sm:w-52 px-3 py-1.5 rounded-xl text-xs font-extrabold">
+                                    <option value="ALL">Tất cả chủ đề</option>
+                                </select>
                             </div>
-                            <div>
-                                <div class="text-[11px] font-extrabold text-primary-token uppercase tracking-wide">Bộ từ đang luyện</div>
-                                <div class="text-sm font-bold">Lọc theo chủ đề hoặc ôn theo lịch nhắc tự động</div>
-                            </div>
-                        </div>
-                        <select id="reviewTopicSelect" onchange="refreshDashboardChart()" class="bento-input w-full sm:w-60 px-3.5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold">
-                            <option value="ALL">Tất cả chủ đề</option>
-                        </select>
-                    </div>
 
-                    <!-- Smart SRS Hero + 5-Level Mastery Chart -->
-                    <div class="bento-card p-5 sm:p-6 flex flex-col justify-between gap-5">
-                        <!-- Smart SRS Recommendation -->
-                        <div id="smartRecommendBox" class="bento-recommend-box rounded-2xl p-5 text-center space-y-3">
-                            <!-- Behavioral Nudge #1: 2-Minute Micro-Sprint (reduces overwhelm) -->
-                            <div id="microSprintBanner" class="hidden rounded-2xl bg-white/95 border border-amber-300 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2.5 text-left shadow-2xs">
+                            <!-- Behavioral Nudge #1: 2-Minute Micro-Sprint -->
+                            <div id="microSprintBanner" class="hidden rounded-xl bg-amber-50/90 border border-amber-300 px-3.5 py-2.5 flex flex-col sm:flex-row items-center justify-between gap-2 text-left">
                                 <div class="min-w-0">
-                                    <div class="text-[11px] font-extrabold text-[#ff9600] uppercase tracking-wide">Khởi động nhẹ 2 phút</div>
+                                    <div class="text-[11px] font-extrabold text-primary-token uppercase tracking-wide">Khởi động nhẹ 2 phút</div>
                                     <p id="microSprintCopy" class="text-xs font-bold text-neutral-700 leading-snug">Làm gọn 5 từ ưu tiên nhất để mở đà học hôm nay.</p>
                                 </div>
-                                <button type="button" id="btnMicroSprint" onclick="startMicroSprint(5)" class="shrink-0 px-4 py-2 rounded-full bg-[#ff9600] hover:bg-[#e58500] text-white text-xs font-extrabold shadow-xs transition-colors">
+                                <button type="button" id="btnMicroSprint" onclick="startMicroSprint(5)" class="shrink-0 px-3.5 py-1.5 rounded-lg bg-[#FACC15] border border-[#111111] text-[#111111] text-xs font-extrabold hover:bg-amber-300 transition-colors">
                                     ⚡ Học nhanh 5 từ
                                 </button>
                             </div>
 
-                            <div class="flex flex-wrap items-center justify-center gap-2">
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ff9600] text-white text-[11px] font-extrabold uppercase tracking-wide">
-                                    <svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg> Thời Điểm Vàng
-                                </span>
-                                <span id="smartCountdownBadge" class="hidden px-3 py-1 rounded-full bento-pill text-[11px] font-bold"></span>
-                            </div>
-                            <p id="dueSummaryText" class="text-sm sm:text-base font-extrabold">
-                                Từ cần ôn lúc này: <span id="dueCountText" class="text-primary-token text-lg font-extrabold">12 từ</span>
-                            </p>
-                            <div id="smartPreviewChips" class="flex flex-wrap items-center justify-center gap-1.5"></div>
-
-                            <!-- Review Mode Selector (Typing & Multiple Choice only; Flashcard moved to Học từ mới) -->
-                            <div id="reviewModeSelector" class="pt-1 space-y-1.5">
-                                <div class="bento-pill inline-flex flex-wrap items-center justify-center gap-1.5 p-1.5 rounded-2xl">
-                                    <button type="button" data-mode="typing" onclick="setReviewMode('typing')" class="mode-pill is-active px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5">
-                                        <svg class="ic" aria-hidden="true"><use href="#i-pen-line"/></svg> Gõ chữ (5 cấp)
-                                    </button>
-                                    <button type="button" id="btnModeChoice" data-mode="choice" onclick="setReviewMode('choice')" class="mode-pill px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5">
-                                        <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Trắc nghiệm 4 đáp án
-                                    </button>
-                                </div>
-                                <p id="choiceDisabledHint" class="hidden text-[11px] font-bold text-amber-700">
-                                    Cần ít nhất 4 từ đã học (Cấp 1–5) để bật chế độ Trắc nghiệm.
+                            <!-- Due Summary & Preview Chips -->
+                            <div class="space-y-2.5 text-center">
+                                <p id="dueSummaryText" class="text-base sm:text-lg font-extrabold">
+                                    Từ cần ôn lúc này: <span id="dueCountText" class="text-primary-token text-xl font-extrabold">12 từ</span>
                                 </p>
+                                <div id="smartPreviewChips" class="flex flex-wrap items-center justify-center gap-1.5"></div>
                             </div>
 
-                            <!-- Optional Notice when Level 0 New Words are waiting -->
-                            <div id="reviewNewWordsNotice" class="hidden pt-1">
-                                <button type="button" onclick="switchTab('learn')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold transition-colors">
-                                    <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>
-                                    <span id="reviewNewWordsText">Có từ mới (Cấp 0) chưa học — Chuyển sang Học từ mới →</span>
-                                </button>
-                            </div>
-
-                            <!-- Session Size Selector -->
-                            <div class="pt-1 flex flex-wrap items-center justify-center gap-2">
-                                <span class="text-xs font-extrabold text-neutral-500">Số từ mỗi phiên:</span>
-                                <div id="sessionSizeButtons" class="bento-pill inline-flex items-center gap-1 p-1 rounded-xl">
-                                    <button type="button" data-size="5" onclick="setSessionSize(5)" class="mode-pill px-2.5 py-1 rounded-lg text-xs font-extrabold">5</button>
-                                    <button type="button" data-size="10" onclick="setSessionSize(10)" class="mode-pill px-2.5 py-1 rounded-lg text-xs font-extrabold">10</button>
-                                    <button type="button" data-size="15" onclick="setSessionSize(15)" class="mode-pill px-2.5 py-1 rounded-lg text-xs font-extrabold">15</button>
-                                    <button type="button" data-size="20" onclick="setSessionSize(20)" class="mode-pill px-2.5 py-1 rounded-lg text-xs font-extrabold">20</button>
-                                    <button type="button" data-size="30" onclick="setSessionSize(30)" class="mode-pill px-2.5 py-1 rounded-lg text-xs font-extrabold">30</button>
+                            <!-- Mode + Session Size Controls -->
+                            <div class="space-y-2.5">
+                                <div id="reviewModeSelector" class="text-center space-y-1">
+                                    <div class="bento-pill inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-xl">
+                                        <button type="button" data-mode="typing" onclick="setReviewMode('typing')" class="mode-pill is-active px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5">
+                                            <svg class="ic" aria-hidden="true"><use href="#i-pen-line"/></svg> Gõ chữ (5 cấp)
+                                        </button>
+                                        <button type="button" id="btnModeChoice" data-mode="choice" onclick="setReviewMode('choice')" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5">
+                                            <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Trắc nghiệm 4 đáp án
+                                        </button>
+                                    </div>
+                                    <p id="choiceDisabledHint" class="hidden text-[11px] font-bold text-amber-700">
+                                        Cần ít nhất 4 từ đã học (Cấp 1–5) để bật chế độ Trắc nghiệm.
+                                    </p>
                                 </div>
-                                <input type="number" id="sessionSizeInput" min="1" max="100" value="12" onchange="setSessionSize(this.value)" aria-label="Số từ mỗi phiên"
-                                    class="bento-input w-16 px-2.5 py-1 rounded-xl text-xs font-extrabold text-center">
+
+                                <div class="flex flex-wrap items-center justify-center gap-2">
+                                    <span class="text-xs font-extrabold text-neutral-500">Số từ:</span>
+                                    <div id="sessionSizeButtons" class="bento-pill inline-flex items-center gap-1 p-1 rounded-xl">
+                                        <button type="button" data-size="5" onclick="setSessionSize(5)" class="mode-pill px-2 py-0.5 rounded-lg text-xs font-extrabold">5</button>
+                                        <button type="button" data-size="10" onclick="setSessionSize(10)" class="mode-pill px-2 py-0.5 rounded-lg text-xs font-extrabold">10</button>
+                                        <button type="button" data-size="15" onclick="setSessionSize(15)" class="mode-pill px-2 py-0.5 rounded-lg text-xs font-extrabold">15</button>
+                                        <button type="button" data-size="20" onclick="setSessionSize(20)" class="mode-pill px-2 py-0.5 rounded-lg text-xs font-extrabold">20</button>
+                                        <button type="button" data-size="30" onclick="setSessionSize(30)" class="mode-pill px-2 py-0.5 rounded-lg text-xs font-extrabold">30</button>
+                                    </div>
+                                    <input type="number" id="sessionSizeInput" min="1" max="100" value="12" onchange="setSessionSize(this.value)" aria-label="Số từ mỗi phiên"
+                                        class="bento-input w-14 px-2 py-1 rounded-xl text-xs font-extrabold text-center">
+                                </div>
+
+                                <!-- Optional Notice when Level 0 New Words are waiting -->
+                                <div id="reviewNewWordsNotice" class="hidden text-center">
+                                    <button type="button" onclick="switchTab('learn')" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-[11px] font-extrabold transition-colors">
+                                        <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg>
+                                        <span id="reviewNewWordsText">Có từ mới (Cấp 0) chưa học — Chuyển sang Học từ mới →</span>
+                                    </button>
+                                </div>
                             </div>
 
-                            <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
-                                <button type="button" id="smartStartBtn" onclick="startQuizSession('smart')" class="btn-primary px-7 sm:px-9 py-3.5 rounded-full text-sm sm:text-base font-extrabold tracking-wide inline-flex items-center gap-2">
+                            <!-- Primary Action Row -->
+                            <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                                <button type="button" id="smartStartBtn" onclick="startQuizSession('smart')" class="btn-primary px-6 sm:px-8 py-3 text-sm font-extrabold tracking-wide inline-flex items-center gap-2">
                                     <svg class="ic" aria-hidden="true"><use href="#i-zap"/></svg> Bắt đầu ôn tập
                                 </button>
-                                <button type="button" onclick="startQuizSession('all')" class="btn-ghost px-5 py-3.5 rounded-full text-xs sm:text-sm font-bold">
+                                <button type="button" onclick="startQuizSession('all')" class="btn-ghost px-4 py-3 rounded-xl text-xs sm:text-sm font-extrabold">
                                     Ôn toàn bộ
                                 </button>
-                                <button type="button" id="btnReviewLeeches" onclick="startLeechReviewSession()" class="hidden leech-review-btn px-5 py-3.5 rounded-full text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all">
+                                <button type="button" id="btnReviewLeeches" onclick="startLeechReviewSession()" class="hidden leech-review-btn px-4 py-3 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition-all">
                                     🔥 Ôn từ hay nhầm (<span id="leechCountBadge">0</span>)
                                 </button>
                             </div>
                         </div>
 
-                        <!-- 5-Column Mastery Bar Chart -->
-                        <div>
-                            <div class="text-center text-xs font-bold text-neutral-400 mb-2">
-                                Bấm vào từng cột cấp độ (1–5) để ôn riêng nhóm đó
+                        <!-- Right (5 cols): 5-Level Mastery Chart + 7-Day Activity Chart -->
+                        <div class="lg:col-span-5 flex flex-col gap-4">
+                            <!-- 5-Column Mastery Bar Chart -->
+                            <div class="bento-card p-4 flex-1 flex flex-col justify-between">
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <span class="text-xs sm:text-sm font-extrabold">5 cấp thông thạo</span>
+                                    <span class="text-[11px] font-bold text-neutral-400">Bấm cột để ôn riêng</span>
+                                </div>
+                                <div class="grid grid-cols-5 gap-2.5 items-end h-48 px-1 pt-4 border-b-2 border-neutral-200">
+                                    <button type="button" onclick="startQuizSession('level', null, 1)" class="flex flex-col items-center justify-end h-full group rounded-xl">
+                                        <span id="barCount1" class="text-[11px] font-extrabold mb-1">0 từ</span>
+                                        <div id="barFill1" class="mastery-bar w-full max-w-[44px] bg-[#EF4444] rounded-t-lg" style="height: 10px;"></div>
+                                    </button>
+                                    <button type="button" onclick="startQuizSession('level', null, 2)" class="flex flex-col items-center justify-end h-full group rounded-xl">
+                                        <span id="barCount2" class="text-[11px] font-extrabold mb-1">0 từ</span>
+                                        <div id="barFill2" class="mastery-bar w-full max-w-[44px] bg-[#F59E0B] rounded-t-lg" style="height: 10px;"></div>
+                                    </button>
+                                    <button type="button" onclick="startQuizSession('level', null, 3)" class="flex flex-col items-center justify-end h-full group rounded-xl">
+                                        <span id="barCount3" class="text-[11px] font-extrabold mb-1">0 từ</span>
+                                        <div id="barFill3" class="mastery-bar w-full max-w-[44px] bg-[#38BDF8] rounded-t-lg" style="height: 10px;"></div>
+                                    </button>
+                                    <button type="button" onclick="startQuizSession('level', null, 4)" class="flex flex-col items-center justify-end h-full group rounded-xl">
+                                        <span id="barCount4" class="text-[11px] font-extrabold mb-1">0 từ</span>
+                                        <div id="barFill4" class="mastery-bar w-full max-w-[44px] bg-[#3B82F6] rounded-t-lg" style="height: 10px;"></div>
+                                    </button>
+                                    <button type="button" onclick="startQuizSession('level', null, 5)" class="flex flex-col items-center justify-end h-full group rounded-xl">
+                                        <span id="barCount5" class="text-[11px] font-extrabold mb-1">0 từ</span>
+                                        <div id="barFill5" class="mastery-bar w-full max-w-[44px] bg-[#1E3A8A] rounded-t-lg" style="height: 10px;"></div>
+                                    </button>
+                                </div>
+                                <div class="grid grid-cols-5 gap-2.5 px-1 pt-1.5 text-center">
+                                    <span class="text-[11px] font-extrabold">Cấp 1</span>
+                                    <span class="text-[11px] font-extrabold">Cấp 2</span>
+                                    <span class="text-[11px] font-extrabold">Cấp 3</span>
+                                    <span class="text-[11px] font-extrabold">Cấp 4</span>
+                                    <span class="text-[11px] font-extrabold">Cấp 5</span>
+                                </div>
                             </div>
-                            <div class="grid grid-cols-5 gap-3 sm:gap-5 items-end h-48 px-3 pt-5 border-b-2 border-neutral-200">
-                                <button type="button" onclick="startQuizSession('level', null, 1)" class="flex flex-col items-center justify-end h-full group rounded-xl">
-                                    <span id="barCount1" class="text-xs font-extrabold mb-1.5">0 từ</span>
-                                    <div id="barFill1" class="mastery-bar w-full max-w-[52px] bg-[#EF4444] rounded-t-xl" style="height: 10px;"></div>
-                                </button>
-                                <button type="button" onclick="startQuizSession('level', null, 2)" class="flex flex-col items-center justify-end h-full group rounded-xl">
-                                    <span id="barCount2" class="text-xs font-extrabold mb-1.5">0 từ</span>
-                                    <div id="barFill2" class="mastery-bar w-full max-w-[52px] bg-[#F59E0B] rounded-t-xl" style="height: 10px;"></div>
-                                </button>
-                                <button type="button" onclick="startQuizSession('level', null, 3)" class="flex flex-col items-center justify-end h-full group rounded-xl">
-                                    <span id="barCount3" class="text-xs font-extrabold mb-1.5">0 từ</span>
-                                    <div id="barFill3" class="mastery-bar w-full max-w-[52px] bg-[#38BDF8] rounded-t-xl" style="height: 10px;"></div>
-                                </button>
-                                <button type="button" onclick="startQuizSession('level', null, 4)" class="flex flex-col items-center justify-end h-full group rounded-xl">
-                                    <span id="barCount4" class="text-xs font-extrabold mb-1.5">0 từ</span>
-                                    <div id="barFill4" class="mastery-bar w-full max-w-[52px] bg-[#3B82F6] rounded-t-xl" style="height: 10px;"></div>
-                                </button>
-                                <button type="button" onclick="startQuizSession('level', null, 5)" class="flex flex-col items-center justify-end h-full group rounded-xl">
-                                    <span id="barCount5" class="text-xs font-extrabold mb-1.5">0 từ</span>
-                                    <div id="barFill5" class="mastery-bar w-full max-w-[52px] bg-[#1E3A8A] rounded-t-xl" style="height: 10px;"></div>
-                                </button>
-                            </div>
-                            <div class="grid grid-cols-5 gap-3 sm:gap-5 px-3 pt-2 text-center">
-                                <span class="text-xs font-extrabold">Cấp 1</span>
-                                <span class="text-xs font-extrabold">Cấp 2</span>
-                                <span class="text-xs font-extrabold">Cấp 3</span>
-                                <span class="text-xs font-extrabold">Cấp 4</span>
-                                <span class="text-xs font-extrabold">Cấp 5</span>
-                            </div>
-                        </div>
-                    </div>
 
-                    <!-- 7-Day Activity Chart -->
-                    <div class="bento-card p-5 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="flex items-center gap-2">
-                                <svg class="ic ic-lg text-[#ff9600]" aria-hidden="true"><use href="#i-bar-chart"/></svg>
-                                <span class="text-sm font-extrabold">Tiến độ 7 ngày gần nhất</span>
-                            </div>
-                            <div class="flex items-center gap-4 text-[11px] font-bold text-neutral-500">
-                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#ffcb08]/60 inline-block"></span>Tổng lượt ôn</span>
-                                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-[#58cc02] inline-block"></span>Trả lời đúng</span>
+                            <!-- 7-Day Activity Chart -->
+                            <div class="bento-card p-4 space-y-2">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div class="flex items-center gap-1.5">
+                                        <svg class="ic text-primary-token" aria-hidden="true"><use href="#i-bar-chart"/></svg>
+                                        <span class="text-xs sm:text-sm font-extrabold">7 ngày gần nhất</span>
+                                    </div>
+                                    <div class="flex items-center gap-3 text-[10px] font-bold text-neutral-500">
+                                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-[#ffcb08]/70 inline-block"></span>Lượt ôn</span>
+                                        <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-xs bg-[#16A34A] inline-block"></span>Đúng</span>
+                                    </div>
+                                </div>
+                                <div id="weekChart" class="grid grid-cols-7 gap-2 items-end h-24 pt-2"></div>
                             </div>
                         </div>
-                        <div id="weekChart" class="grid grid-cols-7 gap-2 sm:gap-4 items-end h-32 pt-4"></div>
                     </div>
                 </div>
 
