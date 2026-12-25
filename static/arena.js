@@ -718,6 +718,235 @@
         updateMatchProgressUI();
     }
 
+    function stopProgressPolling() {
+        if (state.progressHandle) {
+            clearInterval(state.progressHandle);
+            state.progressHandle = null;
+        }
+    }
+
+    function stopQueuePolling() {
+        if (state.queueHandle) {
+            clearInterval(state.queueHandle);
+            state.queueHandle = null;
+        }
+    }
+
+    function setQueueUI(active, waitSec = 0) {
+        const btn = document.getElementById('btnArenaQuickMatch');
+        const panel = document.getElementById('arenaQueuePanel');
+        const timerEl = document.getElementById('arenaQueueTimer');
+        const subEl = document.getElementById('arenaQueueSubtext');
+        if (btn) btn.classList.toggle('hidden', active);
+        if (panel) panel.classList.toggle('hidden', !active);
+        if (timerEl) timerEl.textContent = formatClock(waitSec);
+        if (subEl) {
+            if (waitSec < 15) subEl.textContent = 'Đang tìm đối thủ cùng bậc Rank...';
+            else if (waitSec < 35) subEl.textContent = 'Đang mở rộng phạm vi tìm đối thủ (±1 bậc)...';
+            else subEl.textContent = 'Đang mở rộng tìm kiếm toàn sảnh (±2 bậc)...';
+        }
+    }
+
+    function setReadyModalUI(visible, info = {}) {
+        const modal = document.getElementById('arenaReadyModal');
+        if (!modal) return;
+        modal.classList.toggle('hidden', !visible);
+        if (!visible) return;
+        const rem = Math.max(0, Number(info.remainingSec ?? 15));
+        const cdEl = document.getElementById('arenaReadyCountdown');
+        const barEl = document.getElementById('arenaReadyBar');
+        const meSt = document.getElementById('arenaReadyMeStatus');
+        const oppSt = document.getElementById('arenaReadyOppStatus');
+        const meSlot = document.getElementById('arenaReadyMeSlot');
+        const oppSlot = document.getElementById('arenaReadyOppSlot');
+        const accBtn = document.getElementById('btnArenaReadyAccept');
+
+        if (cdEl) cdEl.textContent = `${rem}s`;
+        if (barEl) barEl.style.width = `${Math.min(100, Math.round((rem / 15) * 100))}%`;
+        if (meSt) {
+            meSt.textContent = info.myReady ? '✓ Đã sẵn sàng' : 'Chưa xác nhận';
+            meSt.className = `text-[11px] font-extrabold ${info.myReady ? 'text-emerald-700' : 'text-[#557470]'}`;
+        }
+        if (oppSt) {
+            oppSt.textContent = info.opponentReady ? '✓ Đã sẵn sàng' : 'Đang chờ...';
+            oppSt.className = `text-[11px] font-extrabold ${info.opponentReady ? 'text-emerald-700' : 'text-[#557470]'}`;
+        }
+        if (meSlot) meSlot.classList.toggle('border-emerald-400', Boolean(info.myReady));
+        if (oppSlot) oppSlot.classList.toggle('border-emerald-400', Boolean(info.opponentReady));
+        if (accBtn) {
+            accBtn.disabled = Boolean(info.myReady);
+            accBtn.textContent = info.myReady ? 'ĐÃ SẴN SÀNG ✓' : 'SẴN SÀNG';
+        }
+    }
+
+    async function joinQueue(opts = {}) {
+        stopQueuePolling();
+        try {
+            const res = await fetch('/api/arena/queue/join', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: opts.mode || 'ranked' }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                toast(data.error || 'Không thể vào hàng chờ tìm trận.', 'error');
+                return;
+            }
+            state.queueRoomId = null;
+            setQueueUI(true, data.waitSec || 0);
+            state.queueHandle = setInterval(pollQueueStatus, 1200);
+            pollQueueStatus();
+        } catch (e) {
+            toast('Lỗi kết nối khi tìm trận.', 'error');
+        }
+    }
+
+    async function cancelQueue() {
+        stopQueuePolling();
+        setQueueUI(false);
+        setReadyModalUI(false);
+        state.queueRoomId = null;
+        try {
+            await fetch('/api/arena/queue/cancel', { method: 'POST', credentials: 'same-origin' });
+        } catch (e) {}
+    }
+
+    async function pollQueueStatus() {
+        try {
+            const res = await fetch('/api/arena/queue/status', { credentials: 'same-origin', cache: 'no-store' });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.state === 'queued') {
+                state.queueRoomId = null;
+                setReadyModalUI(false);
+                setQueueUI(true, data.waitSec || 0);
+            } else if (data.state === 'ready_check') {
+                state.queueRoomId = data.roomId;
+                setReadyModalUI(true, data);
+            } else if (data.state === 'matched' && data.matchPayload) {
+                stopQueuePolling();
+                setQueueUI(false);
+                setReadyModalUI(false);
+                state.queueRoomId = null;
+                enterMatchFromPayload(data.matchPayload);
+            } else {
+                stopQueuePolling();
+                setQueueUI(false);
+                setReadyModalUI(false);
+            }
+        } catch (e) {}
+    }
+
+    async function respondReady(accept) {
+        if (!state.queueRoomId) return;
+        try {
+            const res = await fetch('/api/arena/ready', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ roomId: state.queueRoomId, accept: Boolean(accept) }),
+            });
+            const data = await res.json();
+            if (!accept) {
+                stopQueuePolling();
+                setQueueUI(false);
+                setReadyModalUI(false);
+                state.queueRoomId = null;
+                toast('Bạn đã hủy trận đấu.', 'info');
+                return;
+            }
+            if (data.state === 'matched' && data.matchPayload) {
+                stopQueuePolling();
+                setQueueUI(false);
+                setReadyModalUI(false);
+                state.queueRoomId = null;
+                enterMatchFromPayload(data.matchPayload);
+            } else if (data.state === 'ready_check') {
+                setReadyModalUI(true, data);
+            }
+        } catch (e) {
+            toast('Lỗi kết nối khi xác nhận sẵn sàng.', 'error');
+        }
+    }
+
+    async function pollOpponentProgress() {
+        if (!state.matchId) return;
+        const answered = Object.values(state.answers || {}).filter((v) => String(v || '').trim() !== '').length;
+        try {
+            const res = await fetch('/api/arena/match/progress', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ matchId: state.matchId, answeredCount: answered }),
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!data.tracked) return;
+            const pill = document.getElementById('arenaOppProgressPill');
+            if (pill) {
+                pill.classList.remove('hidden');
+                pill.textContent = data.opponentSubmitted
+                    ? `${data.opponentName}: Đã nộp bài`
+                    : `${data.opponentName}: ${data.opponentAnswered}/${data.totalQuestions}`;
+            }
+            if (state.pendingOpponent && data.finalized && data.finalResult) {
+                state.pendingOpponent = false;
+                stopProgressPolling();
+                renderResultScreen(data.finalResult);
+                loadProfile();
+                toast('Đối thủ đã hoàn thành! Đã cập nhật kết quả & điểm RP.', 'success');
+            } else if (state.pendingOpponent && !data.finalized) {
+                const oppScoreEl = document.getElementById('arenaDuelOppScore');
+                if (oppScoreEl) oppScoreEl.textContent = `Đang làm (${data.opponentAnswered}/${data.totalQuestions})`;
+            }
+        } catch (e) {}
+    }
+
+    function enterMatchFromPayload(data) {
+        stopTimer();
+        stopProgressPolling();
+        state.matchId = data.matchId;
+        state.isRanked = Boolean(data.isRanked);
+        state.exam = data.exam;
+        state.opponent = data.opponent || { name: data.opponentName || 'Đối thủ' };
+        state.answers = {};
+        state.timeLeftSec = Number(data.timeLimitSec) || 1200;
+        state.tabSwitches = 0;
+        state.submitting = false;
+        state.pendingOpponent = false;
+        state.activeQuestionNum = 1;
+        state.highlights = [];
+        state.nextHighlightSeq = 1;
+        hideSelectionPopover();
+        renderNotesPanel();
+
+        const pill = document.getElementById('arenaOppProgressPill');
+        if (pill) {
+            pill.textContent = `${state.opponent.name}: 0/${data.exam?.totalQuestions || 13}`;
+            pill.classList.remove('hidden');
+        }
+
+        if (data.practiceReason) toast(data.practiceReason, 'info');
+        renderMatchScreen();
+        setView('arenaMatchView');
+
+        state.progressHandle = setInterval(pollOpponentProgress, 4000);
+        state.timerHandle = setInterval(() => {
+            state.timeLeftSec = Math.max(0, state.timeLeftSec - 1);
+            const el = document.getElementById('arenaTimerText');
+            if (el) {
+                el.textContent = formatClock(state.timeLeftSec);
+                el.classList.toggle('text-rose-600', state.timeLeftSec <= 120);
+            }
+            if (state.timeLeftSec <= 0) {
+                stopTimer();
+                toast('Hết 20 phút — Hệ thống đang tự động nộp bài!', 'info');
+                submitMatch(true);
+            }
+        }, 1000);
+    }
+
     async function startMatch(opts = {}) {
         try {
             const res = await fetch('/api/arena/start', {
@@ -735,38 +964,7 @@
                 toast(data.error || 'Không thể bắt đầu trận đấu.', 'error');
                 return;
             }
-            stopTimer();
-            state.matchId = data.matchId;
-            state.isRanked = Boolean(data.isRanked);
-            state.exam = data.exam;
-            state.opponent = data.opponent || { name: 'Ghost' };
-            state.answers = {};
-            state.timeLeftSec = Number(data.timeLimitSec) || 1200;
-            state.tabSwitches = 0;
-            state.submitting = false;
-            state.activeQuestionNum = 1;
-            state.highlights = [];
-            state.nextHighlightSeq = 1;
-            hideSelectionPopover();
-            renderNotesPanel();
-
-            if (data.practiceReason) toast(data.practiceReason, 'info');
-            renderMatchScreen();
-            setView('arenaMatchView');
-
-            state.timerHandle = setInterval(() => {
-                state.timeLeftSec = Math.max(0, state.timeLeftSec - 1);
-                const el = document.getElementById('arenaTimerText');
-                if (el) {
-                    el.textContent = formatClock(state.timeLeftSec);
-                    el.classList.toggle('text-rose-600', state.timeLeftSec <= 120);
-                }
-                if (state.timeLeftSec <= 0) {
-                    stopTimer();
-                    toast('Hết 20 phút — Hệ thống đang tự động nộp bài!', 'info');
-                    submitMatch(true);
-                }
-            }, 1000);
+            enterMatchFromPayload(data);
         } catch (e) {
             toast('Lỗi kết nối khi tìm trận Đấu trường.', 'error');
         }
@@ -1018,11 +1216,19 @@
 
         const outcomeMeta = {
             win: { title: 'CHIẾN THẮNG!', cls: 'text-emerald-700' },
-            tie_win: { title: 'THẮNG HÒA NHỜ TỐC ĐỘ!', cls: 'text-cyan-400' },
-            draw: { title: 'HÒA TUYỆT ĐỐI', cls: 'text-amber-800' },
+            tie_win: { title: 'THẮNG HÒA NHỜ TỐC ĐỘ!', cls: 'text-[#0F766E]' },
+            draw: { title: 'HÒA TUYỆT ĐỐI', cls: 'text-amber-700' },
             tie_loss: { title: 'THUA HÒA DO THỜI GIAN', cls: 'text-orange-700' },
             loss: { title: 'THẤT BẠI', cls: 'text-rose-700' },
+            pending: { title: 'ĐÃ NỘP BÀI · ĐANG CHỜ ĐỐI THỦ...', cls: 'text-[#0D9488]' },
         }[out.outcome] || { title: 'HOÀN THÀNH', cls: 'text-[#0F2926]' };
+
+        state.pendingOpponent = Boolean(data.pendingOpponent);
+        if (!state.pendingOpponent) {
+            stopProgressPolling();
+        } else if (!state.progressHandle) {
+            state.progressHandle = setInterval(pollOpponentProgress, 3000);
+        }
 
         const prevRankKey = state.rank ? state.rank.key : 'bronze';
         const prevDiv = state.rank ? (state.rank.division || '') : 'III';
@@ -1072,8 +1278,12 @@
         document.getElementById('arenaDuelYouScore').textContent = `${g.correctCount}/${g.totalQuestions} câu (${g.scorePct}%)`;
         document.getElementById('arenaDuelYouTime').textContent = `Thời gian: ${formatClock(match.durationSec)}`;
         document.getElementById('arenaDuelOppName').textContent = opp.name;
-        document.getElementById('arenaDuelOppScore').textContent = `${opp.correctCount}/${g.totalQuestions} câu`;
-        document.getElementById('arenaDuelOppTime').textContent = `Thời gian: ${formatClock(opp.durationSec)}`;
+        document.getElementById('arenaDuelOppScore').textContent = data.pendingOpponent
+            ? `Đang làm (${opp.answeredCount || 0}/${g.totalQuestions})`
+            : `${opp.correctCount}/${g.totalQuestions} câu`;
+        document.getElementById('arenaDuelOppTime').textContent = data.pendingOpponent
+            ? 'Tự cập nhật RP ngay khi đối thủ nộp bài'
+            : `Thời gian: ${formatClock(opp.durationSec)}`;
 
         renderReviewPassage(exam, null, '');
         renderReviewDetailsList();
@@ -1567,6 +1777,9 @@
         setReviewFilter,
         jumpToEvidence,
         toggleFullMode,
+        joinQueue,
+        cancelQueue,
+        respondReady,
         openRulesModal() {
             const m = document.getElementById('arenaRulesModal');
             if (m) m.classList.remove('hidden');
@@ -1660,8 +1873,13 @@
                 if (!window.confirm('Bạn đang trong trận Đấu trường. Thoát ra sẽ hủy lượt này — bạn có chắc muốn thoát?')) return;
             }
             stopTimer();
+            stopProgressPolling();
+            stopQueuePolling();
+            setQueueUI(false);
+            setReadyModalUI(false);
             state.matchId = null;
             state.submitting = false;
+            state.pendingOpponent = false;
             toggleFullMode(false);
             setView('arenaLobbyView');
             loadProfile();
