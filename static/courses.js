@@ -110,19 +110,19 @@
                 const isSelected = state.activeCourseId === c.id;
                 const recWpd = Math.ceil(c.totalWords / c.recommendedDays);
                 const freePill = c.id === 'b45'
-                    ? '<span class="px-2 py-0.5 rounded-md bg-[#16A34A] border border-[#111111] text-white text-[10px] font-extrabold">MIỄN PHÍ TRỌN BỘ</span>'
-                    : '<span class="px-2 py-0.5 rounded-md bg-[#FACC15] border border-[#111111] text-[#111111] text-[10px] font-extrabold">MIỄN PHÍ BETA</span>';
+                    ? '<span class="px-2 py-0.5 rounded-md bg-[#16A34A] border border-[#CBE5DF] text-white text-[10px] font-extrabold">MIỄN PHÍ TRỌN BỘ</span>'
+                    : '<span class="px-2 py-0.5 rounded-md bg-[#CCFBF1] border border-[#CBE5DF] text-[#111111] text-[10px] font-extrabold">MIỄN PHÍ BETA</span>';
                 return `
                     <article class="bento-card p-5 flex flex-col justify-between gap-4 ${isSelected ? 'ring-2 ring-[#C84310]' : ''}">
                         <div class="space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="px-2.5 py-0.5 rounded-md border-2 border-[#111111] text-[11px] font-extrabold text-white" style="background:${esc(c.accentColor)}">${esc(c.band)}</span>
+                                <span class="px-2.5 py-0.5 rounded-md border-2 border-[#CBE5DF] text-[11px] font-extrabold text-white" style="background:${esc(c.accentColor)}">${esc(c.band)}</span>
                                 ${freePill}
                             </div>
                             <h3 class="text-base sm:text-lg font-extrabold text-neutral-900 leading-snug">${esc(c.title)}</h3>
                             <p class="text-xs font-semibold text-neutral-600 leading-relaxed">${esc(c.tagline)}</p>
                             <div class="rounded-xl bg-[#F8F7F2] border border-neutral-300 p-2.5 text-[11px] font-bold text-neutral-700 leading-relaxed">
-                                <span class="text-[#C84310] font-extrabold">Chiến lược:</span> ${esc(c.strategy)}
+                                <span class="text-[#0F766E] font-extrabold">Chiến lược:</span> ${esc(c.strategy)}
                             </div>
                         </div>
 
@@ -148,7 +148,7 @@
                                         <span>Tiến độ: Ngày ${doneCount}/${plan.totalDays}</span>
                                         <span>${pct}%</span>
                                     </div>
-                                    <div class="h-2 rounded-full bg-neutral-200 border border-[#111111] overflow-hidden">
+                                    <div class="h-2 rounded-full bg-neutral-200 border border-[#CBE5DF] overflow-hidden">
                                         <div class="h-full bg-[#16A34A]" style="width:${pct}%"></div>
                                     </div>
                                 </div>
@@ -173,7 +173,7 @@
             grid.parentElement.appendChild(noteEl);
         }
         if (noteEl) {
-            noteEl.className = 'rounded-2xl bg-[#F8F7F2] border-2 border-[#111111] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+            noteEl.className = 'rounded-2xl bg-[#F8F7F2] border-2 border-[#CBE5DF] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
             noteEl.innerHTML = `
                 <div class="space-y-0.5">
                     <div class="text-xs font-extrabold text-neutral-900">Chính sách trải nghiệm hiện tại</div>
@@ -181,7 +181,7 @@
                         <b>Band 4.5–5.0 miễn phí trọn đời.</b> Các khóa Band 6.0 / 7.0 / 8.0+ đang mở miễn phí toàn bộ trong giai đoạn thử nghiệm để lắng nghe góp ý (gói Pro dự kiến sau này: 59k/tháng · 139k/3 tháng · 399k/năm).
                     </p>
                 </div>
-                <button type="button" onclick="typeof openSupportCenter==='function' && openSupportCenter()" class="shrink-0 px-4 py-2 rounded-xl bg-white hover:bg-[#FACC15] border-2 border-[#111111] text-[#111111] text-xs font-extrabold whitespace-nowrap">
+                <button type="button" onclick="typeof openSupportCenter==='function' && openSupportCenter()" class="shrink-0 px-4 py-2 rounded-xl bg-white hover:bg-[#CCFBF1] border-2 border-[#CBE5DF] text-[#111111] text-xs font-extrabold whitespace-nowrap">
                     Góp ý khóa học
                 </button>
             `;
@@ -237,10 +237,10 @@
             const isCur = d === plan.currentDay;
             const isDone = doneSet.has(d);
             const cls = isCur
-                ? 'bg-[#C84310] text-white border-[#111111]'
+                ? 'bg-[#0D9488] text-white border-[#CBE5DF]'
                 : isDone
                     ? 'bg-emerald-100 text-emerald-900 border-emerald-600'
-                    : 'bg-white text-neutral-800 border-neutral-300 hover:border-[#111111]';
+                    : 'bg-white text-neutral-800 border-neutral-300 hover:border-[#CBE5DF]';
             dayButtons.push(`<button type="button" onclick="window.VocabCourses.selectDay(${d})" class="py-2 px-2 rounded-xl border-2 text-xs font-extrabold transition-colors ${cls}">Ngày ${d}${isDone ? ' ✓' : ''}</button>`);
         }
 
@@ -250,7 +250,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-xs font-extrabold text-neutral-800">Chọn chủ đề muốn luyện (${plan.topics.length}/${course.topicCount} chủ đề · ${totalWords.toLocaleString('vi-VN')} từ):</span>
                         <div class="flex items-center gap-2">
-                            <button type="button" onclick="window.VocabCourses.selectAllTopics()" class="text-[11px] font-extrabold text-[#C84310] hover:underline">Chọn tất cả</button>
+                            <button type="button" onclick="window.VocabCourses.selectAllTopics()" class="text-[11px] font-extrabold text-[#0F766E] hover:underline">Chọn tất cả</button>
                             <button type="button" onclick="window.VocabCourses.clearTopics()" class="text-[11px] font-bold text-neutral-600 hover:underline">Bỏ chọn</button>
                         </div>
                     </div>
@@ -258,8 +258,8 @@
                         ${course.topics.map((t) => {
                             const on = plan.topics.includes(t.name);
                             const cls = on
-                                ? 'bg-[#FACC15] text-[#111111] border-[#111111]'
-                                : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#111111]';
+                                ? 'bg-[#CCFBF1] text-[#111111] border-[#CBE5DF]'
+                                : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#CBE5DF]';
                             return `<button type="button" onclick="window.VocabCourses.toggleTopic('${esc(t.name)}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition-colors ${cls}">${esc(t.name)} <span class="opacity-70">(${t.count})</span></button>`;
                         }).join('')}
                     </div>
@@ -271,21 +271,21 @@
             <div class="bento-card p-5 sm:p-6 space-y-5">
                 <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b-2 border-neutral-200">
                     <div>
-                        <span class="px-2.5 py-0.5 rounded-md border border-[#111111] text-[11px] font-extrabold text-white" style="background:${esc(course.accentColor)}">${esc(course.band)}</span>
+                        <span class="px-2.5 py-0.5 rounded-md border border-[#CBE5DF] text-[11px] font-extrabold text-white" style="background:${esc(course.accentColor)}">${esc(course.band)}</span>
                         <h3 class="text-lg sm:text-xl font-extrabold text-neutral-900 mt-1.5">${esc(course.title)}</h3>
                         <p class="text-xs font-semibold text-neutral-600 mt-0.5">${esc(course.strategy)}</p>
                     </div>
-                    <button type="button" onclick="window.VocabCourses.closeCourseDetail()" aria-label="Đóng thiết lập khóa học" class="px-3 py-1.5 rounded-xl border-2 border-[#111111] bg-white hover:bg-neutral-100 text-xs font-extrabold">Đóng ✕</button>
+                    <button type="button" onclick="window.VocabCourses.closeCourseDetail()" aria-label="Đóng thiết lập khóa học" class="px-3 py-1.5 rounded-xl border-2 border-[#CBE5DF] bg-white hover:bg-neutral-100 text-xs font-extrabold">Đóng ✕</button>
                 </div>
 
                 <!-- Step 1: Full vs Custom Topics -->
                 <div class="space-y-2">
                     <div class="text-xs font-extrabold text-neutral-800">1. Phạm vi học:</div>
                     <div class="inline-flex flex-wrap gap-2">
-                        <button type="button" onclick="window.VocabCourses.setMode('full')" class="px-4 py-2 rounded-xl border-2 text-xs font-extrabold ${plan.mode === 'full' ? 'bg-[#FACC15] border-[#111111] text-[#111111]' : 'bg-white border-neutral-300 text-neutral-700'}">
+                        <button type="button" onclick="window.VocabCourses.setMode('full')" class="px-4 py-2 rounded-xl border-2 text-xs font-extrabold ${plan.mode === 'full' ? 'bg-[#CCFBF1] border-[#CBE5DF] text-[#111111]' : 'bg-white border-neutral-300 text-neutral-700'}">
                             Học trọn khóa (${course.totalWords.toLocaleString('vi-VN')} từ)
                         </button>
-                        <button type="button" onclick="window.VocabCourses.setMode('topics')" class="px-4 py-2 rounded-xl border-2 text-xs font-extrabold ${plan.mode === 'topics' ? 'bg-[#FACC15] border-[#111111] text-[#111111]' : 'bg-white border-neutral-300 text-neutral-700'}">
+                        <button type="button" onclick="window.VocabCourses.setMode('topics')" class="px-4 py-2 rounded-xl border-2 text-xs font-extrabold ${plan.mode === 'topics' ? 'bg-[#CCFBF1] border-[#CBE5DF] text-[#111111]' : 'bg-white border-neutral-300 text-neutral-700'}">
                             Chọn chủ đề muốn luyện (${course.topicCount} chủ đề)
                         </button>
                     </div>
@@ -300,8 +300,8 @@
                             const isRec = d === smartRecDays;
                             const isActive = Number(plan.totalDays) === d;
                             const cls = isActive
-                                ? 'bg-[#111111] text-[#FACC15] border-[#111111]'
-                                : 'bg-white text-neutral-800 border-neutral-300 hover:border-[#111111]';
+                                ? 'bg-[#111111] text-[#FACC15] border-[#CBE5DF]'
+                                : 'bg-white text-neutral-800 border-neutral-300 hover:border-[#CBE5DF]';
                             return `<button type="button" onclick="window.VocabCourses.setDays(${d})" class="px-3.5 py-2 rounded-xl border-2 text-xs font-extrabold transition-colors ${cls}">${d} ngày${isRec ? ' ★ Khuyến nghị' : ''}</button>`;
                         }).join('')}
                         <label class="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-700 ml-1">

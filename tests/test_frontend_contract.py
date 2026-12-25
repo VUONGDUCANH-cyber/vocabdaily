@@ -178,9 +178,9 @@ class TestFrontendContract(unittest.TestCase):
         for line in self.html.splitlines():
             if "🆕" in line:
                 self.assertIn("🆕 Từ mới", line)
-        self.assertIn("#ff9600", self.html)
-        self.assertIn("#ffcb08", self.html)
-        self.assertIn("#58cc02", self.html)
+        self.assertIn("#0D9488", self.html)
+        self.assertIn("#D97706", self.html)
+        self.assertIn("#15803D", self.html)
         self.assertIn('id="appThreeColShell"', self.html)
         self.assertIn("quiz-progress-mascot", self.html)
         self.assertIn("canUseChoiceMode", self.html)
@@ -190,7 +190,7 @@ class TestFrontendContract(unittest.TestCase):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         for marker in (
             '<link rel="manifest" href="/static/manifest.json">',
-            '<meta name="theme-color" content="#ff9600">',
+            '<meta name="theme-color" content="#0D9488">',
             '<meta name="apple-mobile-web-app-capable" content="yes">',
             '<link rel="apple-touch-icon" href="/static/mascot/mascot_logo.png">',
             '<script src="/static/audio_fallback.js"></script>',
