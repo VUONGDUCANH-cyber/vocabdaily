@@ -1,0 +1,42 @@
+/* VocabDaily Design Tokens — Synchronized with static/app.css & static/arena.css */
+:root,
+:root[data-theme="light"] {
+  --color-primary: #E04F16;
+  --color-primary-hover: #C2410C;
+  --color-on-primary: #FFFFFF;
+  --color-secondary: #FACC15;
+  --color-on-secondary: #111111;
+  --color-accent: #16A34A;
+  --color-danger: #DC2626;
+  --color-bg: #F8F7F2;
+  --color-surface: #EFECE4;
+  --color-card: #FFFFFF;
+  --color-fg: #18181B;
+  --color-fg-strong: #111111;
+  --color-muted-fg: #52525B;
+  --color-border: #111111;
+  --color-ring: #111111;
+  --shadow-card: 4px 4px 0 #111111;
+  --radius-card: 12px;
+  --font-heading: "Bricolage Grotesque", "Plus Jakarta Sans", sans-serif;
+  --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root[data-theme="dark"] {
+  --color-primary: #F97316;
+  --color-primary-hover: #EA580C;
+  --color-on-primary: #111111;
+  --color-secondary: #FACC15;
+  --color-accent: #22C55E;
+  --color-danger: #EF4444;
+  --color-bg: #111113;
+  --color-surface: #18181B;
+  --color-card: #1F1F23;
+  --color-fg: #F4F4F5;
+  --color-fg-strong: #FFFFFF;
+  --color-muted-fg: #A1A1AA;
+  --color-border: #3F3F46;
+  --color-ring: #FACC15;
+  --shadow-card: 4px 4px 0 #000000;
+}
