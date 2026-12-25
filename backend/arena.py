@@ -1,0 +1,288 @@
+"""IELTS Reading Solo Rank Arena engine.
+
+Implements:
+- 8 Rank Tiers including dynamic Top-100 Immortal (RP >= 2000 & global rank <= 100)
+- 20-minute (1200s) standard matches with Async Ghost Duel opponents
+- Strict server-side grading (answers never sent to client before submit)
+- Fair RP formula:
+  * Score decides Win/Loss (speed NEVER overrides accuracy)
+  * Early-submit Speed Bonus applies ONLY on clean Wins (up to +6 RP)
+  * Tie on score breaks by completion time with reduced RP (+8..+12 RP)
+  * Anti-farm cap when playing below current Rank tier + tab-switch penalty
+"""
+
+import json
+import os
+import random
+import re
+from typing import Any, Optional
+
+MATCH_TIME_LIMIT_SEC = 1200  # 20 minutes
+SUBMIT_GRACE_SEC = 20
+
+RANK_TIERS = [
+    {"key": "bronze", "tier": 1, "label": "🥉 Đồng", "minRp": 0, "maxRp": 199, "band": "4.5–5.0", "color": "#b45309"},
+    {"key": "silver", "tier": 2, "label": "🥈 Bạc", "minRp": 200, "maxRp": 449, "band": "5.5", "color": "#64748b"},
+    {"key": "gold", "tier": 3, "label": "🥇 Vàng", "minRp": 450, "maxRp": 749, "band": "6.0", "color": "#d97706"},
+    {"key": "platinum", "tier": 4, "label": "💠 Bạch Kim", "minRp": 750, "maxRp": 1099, "band": "6.5", "color": "#0284c7"},
+    {"key": "diamond", "tier": 5, "label": "💎 Kim Cương", "minRp": 1100, "maxRp": 1499, "band": "7.0", "color": "#4f46e5"},
+    {"key": "master", "tier": 6, "label": "👑 Cao Thủ", "minRp": 1500, "maxRp": 1999, "band": "7.5", "color": "#9333ea"},
+    {"key": "grandmaster", "tier": 7, "label": "🔥 Đại Kiện Tướng", "minRp": 2000, "maxRp": None, "band": "8.0–8.5", "color": "#dc2626"},
+    {"key": "immortal", "tier": 8, "label": "🌌 Immortal", "minRp": 2000, "maxRp": None, "band": "8.5–9.0", "color": "#0f172a"},
+]
+
+_GHOST_BENCHMARKS = {
+    1: (7, 9, 840, 1060),   # Bronze: 7-9/13, 14-17.5m
+    2: (8, 9, 820, 1020),   # Silver
+    3: (8, 10, 800, 990),   # Gold
+    4: (9, 10, 780, 960),   # Platinum
+    5: (9, 11, 760, 940),   # Diamond
+    6: (10, 11, 740, 920),  # Master
+    7: (10, 12, 720, 900),  # Grandmaster
+    8: (11, 12, 680, 860),  # Immortal
+}
+
+_GHOST_BOT_NAMES = [
+    "Minh Anh (Ghost)", "Gia Huy (Ghost)", "Khánh Linh (Ghost)", "Quốc Bảo (Ghost)",
+    "Thảo Vy (Ghost)", "Đức Thịnh (Ghost)", "Ngọc Hân (Ghost)", "Tuấn Kiệt (Ghost)",
+]
+
+_BANK_CACHE: Optional[dict[str, Any]] = None
+
+
+def load_reading_bank(base_dir: Optional[str] = None) -> dict[str, Any]:
+    global _BANK_CACHE
+    if _BANK_CACHE is not None:
+        return _BANK_CACHE
+    root = base_dir or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    bank_path = os.path.join(root, "backend", "ielts_reading_bank.json")
+    if not os.path.isfile(bank_path):
+        return {"version": 1, "exams": []}
+    with open(bank_path, "r", encoding="utf-8") as f:
+        _BANK_CACHE = json.load(f)
+    return _BANK_CACHE
+
+
+def get_exam_by_id(exam_id: str, base_dir: Optional[str] = None) -> Optional[dict[str, Any]]:
+    bank = load_reading_bank(base_dir)
+    for ex in bank.get("exams", []):
+        if ex.get("id") == exam_id:
+            return ex
+    return None
+
+
+def compute_rank_tier(rp: int, global_rank_pos: Optional[int] = None) -> dict[str, Any]:
+    score = max(0, int(rp or 0))
+    if score >= 2000 and global_rank_pos is not None and 1 <= int(global_rank_pos) <= 100:
+        return dict(RANK_TIERS[7])  # Immortal (Top 100 with RP >= 2000)
+    if score >= 2000:
+        return dict(RANK_TIERS[6])  # Grandmaster
+    for info in RANK_TIERS[:6]:
+        if info["minRp"] <= score <= (info["maxRp"] if info["maxRp"] is not None else 10**9):
+            return dict(info)
+    return dict(RANK_TIERS[0])
+
+
+def strip_answers_for_client(exam: dict[str, Any]) -> dict[str, Any]:
+    """Return a client-safe copy of an exam WITHOUT the answer key or explanations."""
+    return {
+        "id": exam["id"],
+        "number": exam["number"],
+        "rankKey": exam["rankKey"],
+        "rankLabel": exam["rankLabel"],
+        "rankTier": exam["rankTier"],
+        "bandTarget": exam["bandTarget"],
+        "title": exam["title"],
+        "topic": exam["topic"],
+        "wordCount": exam["wordCount"],
+        "timeLimitSec": MATCH_TIME_LIMIT_SEC,
+        "totalQuestions": exam["totalQuestions"],
+        "paragraphs": exam["paragraphs"],
+        "questionGroups": exam["questionGroups"],
+    }
+
+
+def list_exam_catalog(played_ranked_ids: set[str], base_dir: Optional[str] = None) -> list[dict[str, Any]]:
+    bank = load_reading_bank(base_dir)
+    out = []
+    for ex in bank.get("exams", []):
+        out.append({
+            "id": ex["id"],
+            "number": ex["number"],
+            "rankKey": ex["rankKey"],
+            "rankLabel": ex["rankLabel"],
+            "rankTier": ex["rankTier"],
+            "bandTarget": ex["bandTarget"],
+            "title": ex["title"],
+            "topic": ex["topic"],
+            "wordCount": ex["wordCount"],
+            "timeLimitSec": MATCH_TIME_LIMIT_SEC,
+            "totalQuestions": ex["totalQuestions"],
+            "playedRanked": ex["id"] in played_ranked_ids,
+        })
+    return out
+
+
+def pick_recommended_exam(
+    player_tier: int,
+    played_ranked_ids: set[str],
+    preferred_rank_key: str = "",
+    base_dir: Optional[str] = None,
+) -> Optional[dict[str, Any]]:
+    bank = load_reading_bank(base_dir)
+    exams = bank.get("exams", [])
+    if not exams:
+        return None
+
+    if preferred_rank_key:
+        matching = [e for e in exams if e["rankKey"] == preferred_rank_key]
+        unplayed = [e for e in matching if e["id"] not in played_ranked_ids]
+        if unplayed:
+            return random.choice(unplayed)
+        if matching:
+            return random.choice(matching)
+
+    # Prefer unplayed exams at exact player tier, then closest tier
+    unplayed_all = [e for e in exams if e["id"] not in played_ranked_ids]
+    pool = unplayed_all if unplayed_all else exams
+    pool_sorted = sorted(pool, key=lambda e: (abs(int(e["rankTier"]) - int(player_tier)), random.random()))
+    return pool_sorted[0]
+
+
+def build_benchmark_ghost(rank_tier: int, seed_key: str = "") -> dict[str, Any]:
+    tier = max(1, min(8, int(rank_tier or 1)))
+    lo_c, hi_c, lo_t, hi_t = _GHOST_BENCHMARKS[tier]
+    rng = random.Random(seed_key or None)
+    return {
+        "name": rng.choice(_GHOST_BOT_NAMES),
+        "correct": rng.randint(lo_c, hi_c),
+        "durationSec": rng.randint(lo_t, hi_t),
+        "isBenchmark": True,
+    }
+
+
+def _normalize_answer(val: Any) -> str:
+    s = str(val or "").strip().lower()
+    s = re.sub(r"\s+", " ", s)
+    s = s.strip(".,;:!?\"'`()[]")
+    # Common IELTS shorthand normalization
+    aliases = {"t": "true", "f": "false", "ng": "not given", "y": "yes", "n": "no"}
+    return aliases.get(s, s)
+
+
+def grade_exam_submission(exam: dict[str, Any], user_answers: dict[str, Any]) -> dict[str, Any]:
+    answer_key = exam.get("answers") or {}
+    details = []
+    correct_count = 0
+    total = int(exam.get("totalQuestions") or len(answer_key) or 13)
+
+    for qnum in range(1, total + 1):
+        key_str = str(qnum)
+        meta = answer_key.get(key_str) or {}
+        accepted_raw = meta.get("accepted") or ([meta.get("answer")] if meta.get("answer") else [])
+        accepted_norm = {_normalize_answer(a) for a in accepted_raw if a}
+        raw_user = user_answers.get(key_str, user_answers.get(qnum, ""))
+        user_norm = _normalize_answer(raw_user)
+        is_ok = bool(user_norm and user_norm in accepted_norm)
+        if is_ok:
+            correct_count += 1
+        details.append({
+            "num": qnum,
+            "userAnswer": str(raw_user or "").strip(),
+            "correctAnswer": str(meta.get("answer") or ""),
+            "isCorrect": is_ok,
+            "explanationVi": str(meta.get("explanationVi") or ""),
+        })
+
+    score_pct = round((correct_count / total) * 100, 1) if total > 0 else 0.0
+    return {
+        "correctCount": correct_count,
+        "totalQuestions": total,
+        "scorePct": score_pct,
+        "details": details,
+    }
+
+
+def compute_match_outcome_and_rp(
+    *,
+    correct_count: int,
+    total_questions: int,
+    duration_sec: int,
+    ghost_correct: int,
+    ghost_duration_sec: int,
+    exam_tier: int,
+    player_tier: int,
+    current_win_streak: int,
+    is_ranked: bool,
+    tab_switches: int = 0,
+) -> dict[str, Any]:
+    """Compute Win/Tie-Break/Draw/Loss and RP delta strictly following the approved rules."""
+    clamped_dur = max(1, min(MATCH_TIME_LIMIT_SEC, int(duration_sec or MATCH_TIME_LIMIT_SEC)))
+    ghost_dur = max(1, min(MATCH_TIME_LIMIT_SEC, int(ghost_duration_sec or 900)))
+
+    speed_bonus = 0
+    streak_bonus = 0
+    tab_penalty = False
+    anti_farm_capped = False
+
+    if correct_count > ghost_correct:
+        outcome = "win"
+        base_rp = 22 + min(10, exam_tier * 2)  # +24 .. +32
+        streak_bonus = min(12, max(0, int(current_win_streak)) * 3)
+        # Early-submit speed bonus applies ONLY on a clean Win (min 4 min played to prevent spam)
+        if 240 <= clamped_dur < MATCH_TIME_LIMIT_SEC:
+            remaining_sec = MATCH_TIME_LIMIT_SEC - clamped_dur
+            speed_bonus = min(6, remaining_sec // 120)
+        raw_rp = base_rp + streak_bonus + speed_bonus
+    elif correct_count == ghost_correct:
+        if clamped_dur < ghost_dur:
+            outcome = "tie_win"
+            # Reduced RP when winning solely by time tie-breaker (no double speed bonus!)
+            raw_rp = 8 + min(4, exam_tier // 2)  # +8 .. +12
+        elif clamped_dur == ghost_dur:
+            outcome = "draw"
+            raw_rp = 3
+        else:
+            outcome = "tie_loss"
+            raw_rp = 0 if player_tier <= 2 else -5
+    else:
+        outcome = "loss"
+        raw_rp = -(12 + min(12, exam_tier * 2))  # -14 .. -24
+
+    if not is_ranked:
+        return {
+            "outcome": outcome,
+            "rpDelta": 0,
+            "speedBonus": 0,
+            "streakBonus": 0,
+            "tabPenaltyApplied": False,
+            "antiFarmCapped": False,
+        }
+
+    # Anti-farm cap: playing an exam 2+ tiers below current rank caps positive RP at +8
+    if raw_rp > 8 and exam_tier <= (player_tier - 2):
+        raw_rp = 8
+        anti_farm_capped = True
+
+    # Tab-switch penalty: > 3 tab switches cuts positive RP gain in half
+    if raw_rp > 0 and int(tab_switches or 0) > 3:
+        raw_rp = max(1, raw_rp // 2)
+        tab_penalty = True
+
+    return {
+        "outcome": outcome,
+        "rpDelta": int(raw_rp),
+        "speedBonus": int(speed_bonus) if not anti_farm_capped else 0,
+        "streakBonus": int(streak_bonus) if not anti_farm_capped else 0,
+        "tabPenaltyApplied": tab_penalty,
+        "antiFarmCapped": anti_farm_capped,
+    }
+
+
+def estimate_match_band(correct_count: int, total_questions: int, exam_tier: int) -> float:
+    ratio = (correct_count / total_questions) if total_questions > 0 else 0.0
+    # Base band ceiling scales with exam tier (Bronze ~6.0 max, Immortal ~9.0 max)
+    tier_anchor = 4.5 + (exam_tier * 0.5)  # 5.0 .. 8.5
+    band = tier_anchor + (ratio - 0.65) * 3.0
+    band = max(4.0, min(9.0, band))
+    return round(band * 2) / 2  # Round to nearest 0.5 IELTS band

@@ -8,6 +8,7 @@ import json
 import os
 import re
 import secrets
+import time
 import urllib.parse
 from typing import Any, Callable, Optional
 
@@ -39,6 +40,20 @@ from backend.auth import (
     verify_guest_token,
     verify_password,
 )
+from backend.arena import (
+    MATCH_TIME_LIMIT_SEC,
+    RANK_TIERS,
+    SUBMIT_GRACE_SEC,
+    build_benchmark_ghost,
+    compute_match_outcome_and_rp,
+    compute_rank_tier,
+    estimate_match_band,
+    get_exam_by_id,
+    grade_exam_submission,
+    list_exam_catalog,
+    pick_recommended_exam,
+    strip_answers_for_client,
+)
 from backend.db import AccountConflictError, Database, DuplicateEmailError, merge_vocab_states, open_database
 
 MAX_BODY_BYTES = 524_288  # 512 KiB
@@ -49,6 +64,7 @@ STATIC_FILES: dict[str, tuple[str, str]] = {
     "/static/audio_fallback.js": ("static/audio_fallback.js", "application/javascript; charset=utf-8"),
     "/static/manifest.json": ("static/manifest.json", "application/manifest+json; charset=utf-8"),
     "/static/sw.js": ("static/sw.js", "application/javascript; charset=utf-8"),
+    "/static/arena.js": ("static/arena.js", "application/javascript; charset=utf-8"),
     "/static/starter_decks.json": ("static/starter_decks.json", "application/json; charset=utf-8"),
     "/static/mascot/mascot_logo.png": ("static/mascot/mascot_logo.png", "image/png"),
     "/static/mascot/mascot_study.jpg": ("static/mascot/mascot_study.jpg", "image/jpeg"),
@@ -60,6 +76,7 @@ _CACHE_BUSTED_ASSETS: tuple[tuple[str, str], ...] = (
     ("/static/app.css", "static/app.css"),
     ("/static/app.js", "static/app.js"),
     ("/static/audio_fallback.js", "static/audio_fallback.js"),
+    ("/static/arena.js", "static/arena.js"),
 )
 _ASSET_HASH_CACHE: dict[str, tuple[int, int, str]] = {}
 
@@ -564,6 +581,48 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True, "tickets": tickets})
             return
 
+        if parsed_path == "/api/arena/profile":
+            user, _ = self._get_authenticated_user()
+            if user:
+                prof = self.server.db.get_arena_profile(user["id"])
+                rank_info = compute_rank_tier(prof["rp"], prof.get("globalRank"))
+                played_set = set(prof.get("playedRankedIds") or [])
+            else:
+                prof = {
+                    "rp": 0,
+                    "bandEstimate": 5.0,
+                    "matchesPlayed": 0,
+                    "wins": 0,
+                    "winStreak": 0,
+                    "bestRp": 0,
+                    "globalRank": None,
+                    "playedRankedIds": [],
+                    "recentMatches": [],
+                }
+                rank_info = compute_rank_tier(0, None)
+                played_set = set()
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "loggedIn": bool(user),
+                    "profile": prof,
+                    "rank": rank_info,
+                    "tiers": RANK_TIERS,
+                    "exams": list_exam_catalog(played_set, base_dir=self.server.config.static_root),
+                },
+            )
+            return
+
+        if parsed_path == "/api/arena/leaderboard":
+            rows = self.server.db.get_arena_leaderboard(limit=100)
+            enriched = []
+            for r in rows:
+                r_info = compute_rank_tier(r["rp"], r["rankPos"])
+                enriched.append({**r, "rankKey": r_info["key"], "rankLabel": r_info["label"], "rankColor": r_info["color"]})
+            self._send_json(200, {"ok": True, "leaderboard": enriched})
+            return
+
         if parsed_path == "/api/admin/me":
             user, _ = self._get_authenticated_user()
             if not user or user.get("role") != "admin" or user.get("isBanned"):
@@ -963,6 +1022,189 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(404, {"error": "Không tìm thấy yêu cầu hỗ trợ.", "code": "TICKET_NOT_FOUND"})
                 return
             self._send_json(200, {"ok": True, "ticket": updated})
+            return
+
+        if parsed_path == "/api/arena/start":
+            body = self._read_json_body()
+            if body is None:
+                return
+            user, _ = self._get_authenticated_user()
+            cookies_out: list[str] = []
+            cookies = parse_cookies(self.headers.get("Cookie"))
+            guest_id = verify_guest_token(cookies.get(GUEST_COOKIE_NAME), self.server.config.secret_salt)
+            if not guest_id:
+                guest_id = secrets.token_hex(12)
+                signed = sign_guest_token(guest_id, self.server.config.secret_salt)
+                cookies_out.append(format_cookie(GUEST_COOKIE_NAME, signed, max_age=GUEST_TTL_SECONDS, secure=self._is_https()))
+
+            req_mode = str(body.get("mode") or "ranked").strip().lower()
+            req_exam_id = str(body.get("examId") or "").strip()
+            req_rank_key = str(body.get("rankKey") or "").strip().lower()
+
+            if user:
+                prof = self.server.db.get_arena_profile(user["id"])
+                player_rank = compute_rank_tier(prof["rp"], prof.get("globalRank"))
+                played_set = set(prof.get("playedRankedIds") or [])
+            else:
+                player_rank = compute_rank_tier(0, None)
+                played_set = set()
+
+            if req_exam_id:
+                exam = get_exam_by_id(req_exam_id, base_dir=self.server.config.static_root)
+            else:
+                exam = pick_recommended_exam(
+                    player_rank["tier"],
+                    played_set,
+                    preferred_rank_key=req_rank_key,
+                    base_dir=self.server.config.static_root,
+                )
+            if not exam:
+                self._send_json(404, {"error": "Không tìm thấy đề Reading phù hợp.", "code": "EXAM_NOT_FOUND"}, cookies=cookies_out)
+                return
+
+            is_ranked = bool(user and req_mode == "ranked" and exam["id"] not in played_set)
+            real_ghost = self.server.db.pick_real_ghost_match(exam["id"], exclude_user_id=user["id"] if user else None)
+            ghost = real_ghost or build_benchmark_ghost(exam["rankTier"], seed_key=f"{exam['id']}:{int(time.time()) // 300}")
+
+            match = self.server.db.create_arena_match(
+                user_id=user["id"] if user else None,
+                guest_key=guest_id,
+                exam_id=exam["id"],
+                exam_tier=exam["rankTier"],
+                is_ranked=is_ranked,
+                total_questions=exam["totalQuestions"],
+                ghost_name=ghost["name"],
+                ghost_correct=ghost["correct"],
+                ghost_duration_sec=ghost["durationSec"],
+            )
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "matchId": match["id"],
+                    "isRanked": is_ranked,
+                    "practiceReason": (
+                        "Đăng nhập để tính điểm Rank & lên Bảng xếp hạng."
+                        if not user and req_mode == "ranked"
+                        else ("Bạn đã đánh Rank đề này trước đó — lượt này tính Luyện tập (0 RP)." if user and req_mode == "ranked" and not is_ranked else "")
+                    ),
+                    "timeLimitSec": MATCH_TIME_LIMIT_SEC,
+                    "opponent": {"name": ghost["name"], "isBenchmark": bool(ghost.get("isBenchmark"))},
+                    "exam": strip_answers_for_client(exam),
+                },
+                cookies=cookies_out,
+            )
+            return
+
+        if parsed_path == "/api/arena/submit":
+            body = self._read_json_body()
+            if body is None:
+                return
+            try:
+                match_id = int(body.get("matchId") or 0)
+            except (TypeError, ValueError):
+                match_id = 0
+            if match_id <= 0:
+                self._send_json(400, {"error": "Mã trận đấu không hợp lệ.", "code": "INVALID_MATCH_ID"})
+                return
+            match = self.server.db.get_arena_match(match_id)
+            if not match:
+                self._send_json(404, {"error": "Không tìm thấy trận đấu.", "code": "MATCH_NOT_FOUND"})
+                return
+            if match["submittedAt"] > 0:
+                self._send_json(409, {"error": "Trận đấu này đã được nộp bài trước đó.", "code": "ALREADY_SUBMITTED"})
+                return
+
+            user, _ = self._get_authenticated_user()
+            cookies = parse_cookies(self.headers.get("Cookie"))
+            guest_id = verify_guest_token(cookies.get(GUEST_COOKIE_NAME), self.server.config.secret_salt) or ""
+            if match["userId"] is not None:
+                if not user or user["id"] != match["userId"]:
+                    self._send_json(403, {"error": "Bạn không có quyền nộp bài cho trận đấu này.", "code": "FORBIDDEN"})
+                    return
+            elif match["guestKey"] and match["guestKey"] != guest_id:
+                self._send_json(403, {"error": "Phiên trận đấu không khớp.", "code": "FORBIDDEN"})
+                return
+
+            exam = get_exam_by_id(match["examId"], base_dir=self.server.config.static_root)
+            if not exam:
+                self._send_json(404, {"error": "Không tìm thấy dữ liệu đề thi.", "code": "EXAM_NOT_FOUND"})
+                return
+
+            now_ts = int(time.time())
+            elapsed_sec = max(1, now_ts - int(match["startedAt"]))
+            if elapsed_sec > MATCH_TIME_LIMIT_SEC + SUBMIT_GRACE_SEC:
+                elapsed_sec = MATCH_TIME_LIMIT_SEC
+
+            raw_answers = body.get("answers") if isinstance(body.get("answers"), dict) else {}
+            try:
+                tab_switches = max(0, min(999, int(body.get("tabSwitches") or 0)))
+            except (TypeError, ValueError):
+                tab_switches = 0
+
+            graded = grade_exam_submission(exam, raw_answers)
+            match_band = estimate_match_band(graded["correctCount"], graded["totalQuestions"], exam["rankTier"])
+
+            if user:
+                prof_before = self.server.db.get_arena_profile(user["id"])
+                p_tier = compute_rank_tier(prof_before["rp"], prof_before.get("globalRank"))["tier"]
+                win_streak_before = prof_before["winStreak"]
+            else:
+                p_tier = 1
+                win_streak_before = 0
+
+            outcome_info = compute_match_outcome_and_rp(
+                correct_count=graded["correctCount"],
+                total_questions=graded["totalQuestions"],
+                duration_sec=elapsed_sec,
+                ghost_correct=match["ghostCorrect"],
+                ghost_duration_sec=match["ghostDurationSec"],
+                exam_tier=exam["rankTier"],
+                player_tier=p_tier,
+                current_win_streak=win_streak_before,
+                is_ranked=match["isRanked"],
+                tab_switches=tab_switches,
+            )
+
+            completed = self.server.db.complete_arena_match(
+                match_id,
+                duration_sec=elapsed_sec,
+                correct_count=graded["correctCount"],
+                score_pct=graded["scorePct"],
+                outcome=outcome_info["outcome"],
+                rp_delta=outcome_info["rpDelta"],
+                match_band=match_band,
+                tab_switches=tab_switches,
+                answers_obj=raw_answers,
+            )
+            if not completed:
+                self._send_json(409, {"error": "Trận đấu đã được nộp trước đó.", "code": "ALREADY_SUBMITTED"})
+                return
+
+            if user:
+                prof_after = self.server.db.get_arena_profile(user["id"])
+                rank_after = compute_rank_tier(prof_after["rp"], prof_after.get("globalRank"))
+            else:
+                prof_after = None
+                rank_after = compute_rank_tier(0, None)
+
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "match": completed,
+                    "grading": graded,
+                    "matchBand": match_band,
+                    "outcome": outcome_info,
+                    "opponent": {
+                        "name": match["ghostName"],
+                        "correctCount": match["ghostCorrect"],
+                        "durationSec": match["ghostDurationSec"],
+                    },
+                    "profile": prof_after,
+                    "rank": rank_after,
+                },
+            )
             return
 
         self._send_json(404, {"error": "Không tìm thấy API này.", "code": "NOT_FOUND"})

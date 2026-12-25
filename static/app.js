@@ -1754,6 +1754,7 @@
             scanner: 'study',
             review: 'practice',
             writing: 'practice',
+            arena: 'practice',
             notebook: 'notebook'
         };
         const GROUP_DEFAULT_TAB = {
@@ -1814,6 +1815,9 @@
                 restoreWritingConfig();
                 if (writingSelectedWords.length === 0) pickWritingWords();
                 renderWritingHistory();
+            }
+            if (tabName === 'arena' && window.IeltsArena) {
+                window.IeltsArena.onEnterTab();
             }
         }
 

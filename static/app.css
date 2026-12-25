@@ -1018,6 +1018,10 @@ body.is-focus-mode #appThreeColShell > main {
     flex-direction: column;
     justify-content: center;
 }
+body.is-focus-mode.is-arena-focus #appThreeColShell > main {
+    max-width: 1280px;
+    justify-content: flex-start;
+}
 body.is-focus-mode #quizScreen {
     max-width: 680px;
     width: 100%;

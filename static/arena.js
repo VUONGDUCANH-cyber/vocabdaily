@@ -1,0 +1,620 @@
+/**
+ * VocabDaily — IELTS Reading Solo Rank Arena (36 Standardized Exams, 8 Rank Tiers incl. Top-100 Immortal)
+ * Zero inline scripts; all dynamic text escaped via esc().
+ */
+(function () {
+    'use strict';
+
+    const state = {
+        profile: null,
+        rank: null,
+        tiers: [],
+        exams: [],
+        loggedIn: false,
+        leaderboard: [],
+        selectedRankFilter: 'ALL',
+        lobbySubView: 'exams', // 'exams' | 'leaderboard'
+        // Active match
+        matchId: null,
+        isRanked: false,
+        exam: null,
+        opponent: null,
+        answers: {},
+        timeLeftSec: 1200,
+        timerHandle: null,
+        tabSwitches: 0,
+        submitting: false,
+    };
+
+    function esc(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function formatClock(sec) {
+        const s = Math.max(0, Math.floor(Number(sec) || 0));
+        const mm = String(Math.floor(s / 60)).padStart(2, '0');
+        const ss = String(s % 60).padStart(2, '0');
+        return `${mm}:${ss}`;
+    }
+
+    function toast(msg, type = 'info') {
+        if (typeof window.showToast === 'function') window.showToast(msg, type);
+    }
+
+    function setView(viewName) {
+        ['arenaLobbyView', 'arenaMatchView', 'arenaResultView'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) el.classList.toggle('hidden', id !== viewName);
+        });
+        const inMatch = viewName === 'arenaMatchView';
+        document.body.classList.toggle('is-arena-focus', inMatch);
+        if (typeof window.setFocusMode === 'function') {
+            window.setFocusMode(inMatch, false);
+        }
+        const subBar = document.getElementById('practiceSubTabs');
+        if (subBar) subBar.classList.toggle('hidden', inMatch);
+    }
+
+    async function loadProfile() {
+        try {
+            const res = await fetch('/api/arena/profile', { credentials: 'same-origin', cache: 'no-store' });
+            if (!res.ok) return;
+            const data = await res.json();
+            state.loggedIn = Boolean(data.loggedIn);
+            state.profile = data.profile || {};
+            state.rank = data.rank || { key: 'bronze', label: '🥉 Đồng', tier: 1, band: '4.5–5.0', minRp: 0, maxRp: 199 };
+            state.tiers = Array.isArray(data.tiers) ? data.tiers : [];
+            state.exams = Array.isArray(data.exams) ? data.exams : [];
+            renderLobby();
+        } catch (e) {
+            toast('Không thể tải dữ liệu Đấu trường IELTS.', 'error');
+        }
+    }
+
+    async function loadLeaderboard() {
+        try {
+            const res = await fetch('/api/arena/leaderboard', { credentials: 'same-origin', cache: 'no-store' });
+            if (!res.ok) return;
+            const data = await res.json();
+            state.leaderboard = Array.isArray(data.leaderboard) ? data.leaderboard : [];
+            renderLeaderboard();
+        } catch (e) {}
+    }
+
+    function renderLobby() {
+        const prof = state.profile || { rp: 0, bandEstimate: 5.0, matchesPlayed: 0, wins: 0, winStreak: 0, globalRank: null };
+        const rank = state.rank || { label: '🥉 Đồng', band: '4.5–5.0', minRp: 0, maxRp: 199, key: 'bronze' };
+
+        const elLabel = document.getElementById('arenaRankLabel');
+        const elRp = document.getElementById('arenaRankRp');
+        const elBand = document.getElementById('arenaBandEst');
+        const elStats = document.getElementById('arenaStatsText');
+        const elBar = document.getElementById('arenaRpBar');
+        const elNext = document.getElementById('arenaNextTierText');
+        const elGuestNotice = document.getElementById('arenaGuestNotice');
+
+        if (elLabel) elLabel.textContent = rank.label;
+        if (elRp) elRp.textContent = `${prof.rp} RP`;
+        if (elBand) elBand.textContent = `Band ${Number(prof.bandEstimate || 5.0).toFixed(1)}`;
+        if (elStats) {
+            const rankPosText = prof.globalRank ? `Hạng #${prof.globalRank}` : 'Chưa xếp hạng';
+            elStats.textContent = `${rankPosText} · ${prof.matchesPlayed} trận · ${prof.wins} thắng · Chuỗi thắng ${prof.winStreak}`;
+        }
+        if (elGuestNotice) elGuestNotice.classList.toggle('hidden', state.loggedIn);
+
+        if (elBar && elNext) {
+            if (rank.key === 'immortal') {
+                elBar.style.width = '100%';
+                elNext.textContent = '🌌 Bạn đang ở Top 100 Immortal toàn server!';
+            } else if (rank.maxRp == null) {
+                elBar.style.width = '100%';
+                elNext.textContent = 'Đạt Top 100 điểm cao nhất toàn server để lên bậc 🌌 Immortal';
+            } else {
+                const span = Math.max(1, (rank.maxRp + 1) - rank.minRp);
+                const pct = Math.min(100, Math.max(0, Math.round(((prof.rp - rank.minRp) / span) * 100)));
+                elBar.style.width = `${pct}%`;
+                elNext.textContent = `Còn ${Math.max(0, (rank.maxRp + 1) - prof.rp)} RP để lên bậc tiếp theo`;
+            }
+        }
+
+        // Render rank filter pills
+        const filterBox = document.getElementById('arenaRankFilters');
+        if (filterBox) {
+            const pills = [{ key: 'ALL', label: `Tất cả (${state.exams.length})` }].concat(
+                state.tiers.map((t) => ({
+                    key: t.key,
+                    label: `${t.label} (${state.exams.filter((e) => e.rankKey === t.key).length})`,
+                }))
+            );
+            filterBox.innerHTML = pills
+                .map((p) => {
+                    const active = state.selectedRankFilter === p.key;
+                    const cls = active
+                        ? 'bg-[#ff9600] text-white border-[#ff9600]'
+                        : 'bg-white text-neutral-600 border-neutral-200 hover:border-[#ff9600]';
+                    return `<button type="button" onclick="window.IeltsArena.setRankFilter('${esc(p.key)}')" class="px-3 py-1.5 rounded-full border text-xs font-extrabold whitespace-nowrap transition-colors ${cls}">${esc(p.label)}</button>`;
+                })
+                .join('');
+        }
+
+        renderExamGrid();
+    }
+
+    function renderExamGrid() {
+        const grid = document.getElementById('arenaExamGrid');
+        if (!grid) return;
+        const list =
+            state.selectedRankFilter === 'ALL'
+                ? state.exams
+                : state.exams.filter((e) => e.rankKey === state.selectedRankFilter);
+        if (!list.length) {
+            grid.innerHTML = '<div class="col-span-full text-center py-8 text-sm font-bold text-neutral-400">Chưa có đề nào trong bậc này.</div>';
+            return;
+        }
+        grid.innerHTML = list
+            .map((ex) => {
+                const playedBadge = ex.playedRanked
+                    ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">Đã đánh Rank</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">Chưa đánh · Tính RP</span>';
+                const btnLabel = ex.playedRanked ? 'Luyện lại (0 RP)' : 'Vào trận Rank (20p)';
+                const modeArg = ex.playedRanked ? 'practice' : 'ranked';
+                return `
+                    <article class="bento-card p-4 flex flex-col justify-between gap-3">
+                        <div class="space-y-1.5">
+                            <div class="flex flex-wrap items-center justify-between gap-1.5">
+                                <span class="text-xs font-extrabold text-neutral-800">${esc(ex.rankLabel)} · Band ${esc(ex.bandTarget)}</span>
+                                ${playedBadge}
+                            </div>
+                            <h4 class="text-sm font-extrabold text-neutral-900 leading-snug">Đề ${String(ex.number).padStart(2, '0')}: ${esc(ex.title)}</h4>
+                            <p class="text-[11px] font-semibold text-neutral-500">${esc(ex.topic)} · ${ex.wordCount} từ · ${ex.totalQuestions} câu · 20 phút</p>
+                        </div>
+                        <div class="flex items-center gap-2 pt-1">
+                            <button type="button" onclick="window.IeltsArena.startMatch({ examId: '${esc(ex.id)}', mode: '${modeArg}' })"
+                                class="flex-1 py-2 px-3 rounded-xl ${ex.playedRanked ? 'bg-neutral-100 hover:bg-neutral-200 text-neutral-800' : 'bg-[#ff9600] hover:bg-[#e58500] text-white'} text-xs font-extrabold transition-colors">
+                                ${btnLabel}
+                            </button>
+                        </div>
+                    </article>
+                `;
+            })
+            .join('');
+    }
+
+    function renderLeaderboard() {
+        const box = document.getElementById('arenaLeaderboardBody');
+        if (!box) return;
+        if (!state.leaderboard.length) {
+            box.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-xs font-bold text-neutral-400">Chưa có tuyển thủ nào hoàn thành trận Rank. Hãy là người đầu tiên!</td></tr>';
+            return;
+        }
+        box.innerHTML = state.leaderboard
+            .map((r) => {
+                const isImmortal = r.rankKey === 'immortal';
+                const rowBg = isImmortal ? 'bg-amber-50/60' : '';
+                return `
+                    <tr class="border-t border-neutral-100 ${rowBg}">
+                        <td class="py-2.5 px-3 text-xs font-extrabold text-neutral-700">#${r.rankPos}</td>
+                        <td class="py-2.5 px-3 text-xs sm:text-sm font-extrabold text-neutral-900">${esc(r.displayName)}</td>
+                        <td class="py-2.5 px-3 text-xs font-extrabold">${esc(r.rankLabel)}</td>
+                        <td class="py-2.5 px-3 text-xs font-extrabold text-[#ff9600]">${r.rp} RP</td>
+                        <td class="py-2.5 px-3 text-xs font-bold text-neutral-600">Band ${Number(r.bandEstimate).toFixed(1)} · ${r.wins}/${r.matchesPlayed} thắng</td>
+                    </tr>
+                `;
+            })
+            .join('');
+    }
+
+    function switchLobbySubView(sub) {
+        state.lobbySubView = sub === 'leaderboard' ? 'leaderboard' : 'exams';
+        const exWrap = document.getElementById('arenaExamsSection');
+        const lbWrap = document.getElementById('arenaLeaderboardSection');
+        if (exWrap) exWrap.classList.toggle('hidden', state.lobbySubView !== 'exams');
+        if (lbWrap) lbWrap.classList.toggle('hidden', state.lobbySubView !== 'leaderboard');
+        document.querySelectorAll('[data-arena-sub]').forEach((b) => {
+            const active = b.dataset.arenaSub === state.lobbySubView;
+            b.classList.toggle('bg-[#ff9600]', active);
+            b.classList.toggle('text-white', active);
+            b.classList.toggle('bg-white', !active);
+            b.classList.toggle('text-neutral-600', !active);
+        });
+        if (state.lobbySubView === 'leaderboard') loadLeaderboard();
+    }
+
+    function stopTimer() {
+        if (state.timerHandle) {
+            clearInterval(state.timerHandle);
+            state.timerHandle = null;
+        }
+    }
+
+    function updateMatchProgressUI() {
+        const answered = Object.values(state.answers).filter((v) => String(v || '').trim() !== '').length;
+        const total = state.exam ? state.exam.totalQuestions : 13;
+        const cntEl = document.getElementById('arenaAnsweredCount');
+        if (cntEl) cntEl.textContent = `${answered}/${total} câu`;
+        for (let i = 1; i <= total; i++) {
+            const pill = document.getElementById(`arenaNavQ_${i}`);
+            if (pill) {
+                const done = String(state.answers[i] || '').trim() !== '';
+                pill.classList.toggle('bg-[#ff9600]', done);
+                pill.classList.toggle('text-white', done);
+                pill.classList.toggle('bg-neutral-100', !done);
+                pill.classList.toggle('text-neutral-600', !done);
+            }
+        }
+    }
+
+    function renderGapBody(bodyMarkdown) {
+        // Safely escape first, then replace **N** ________ with live <input> controls
+        const escaped = esc(bodyMarkdown || '');
+        const withInputs = escaped.replace(/\*\*(\d{1,2})\*\*\s*_+/g, (_, numStr) => {
+            const n = Number(numStr);
+            return `<span class="inline-flex items-center gap-1 mx-0.5 align-baseline"><span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[11px] font-extrabold">${n}</span><input type="text" id="arenaInput_${n}" data-qnum="${n}" oninput="window.IeltsArena.setAnswer(${n}, this.value)" autocomplete="off" spellcheck="false" placeholder="..." class="w-28 sm:w-32 px-2 py-0.5 rounded-lg border-2 border-amber-300 bg-white text-xs sm:text-sm font-extrabold text-neutral-900 focus:outline-none focus:border-[#ff9600]"></span>`;
+        });
+        const formatted = withInputs
+            .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+            .replace(/\*(.+?)\*/g, '<i>$1</i>')
+            .split('\n')
+            .map((line) => {
+                const t = line.trim();
+                if (!t) return '<div class="h-2"></div>';
+                if (t.startsWith('- ')) return `<div class="pl-3 py-1 leading-7">• ${t.slice(2)}</div>`;
+                return `<p class="leading-7 py-0.5">${t}</p>`;
+            })
+            .join('');
+        return formatted;
+    }
+
+    function renderMatchScreen() {
+        const ex = state.exam;
+        if (!ex) return;
+
+        document.getElementById('arenaMatchTitle').textContent = `Đề ${String(ex.number).padStart(2, '0')}: ${ex.title}`;
+        document.getElementById('arenaMatchMeta').textContent = `${ex.rankLabel} · Band ${ex.bandTarget} · ${state.isRanked ? '⚔️ Đấu Rank' : '🎯 Luyện tập (0 RP)'} · Đối thủ: ${state.opponent?.name || 'Ghost'}`;
+        document.getElementById('arenaTimerText').textContent = formatClock(state.timeLeftSec);
+
+        // Render Reading Passage (Left Pane)
+        const passageEl = document.getElementById('arenaPassageBody');
+        passageEl.innerHTML = ex.paragraphs
+            .map((p) => {
+                const safe = esc(p).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+                return `<p class="mb-4 text-sm sm:text-[15px] leading-7 text-neutral-800">${safe}</p>`;
+            })
+            .join('');
+
+        // Render Question Navigator (1..13)
+        const navEl = document.getElementById('arenaQuestionNav');
+        navEl.innerHTML = Array.from({ length: ex.totalQuestions }, (_, idx) => {
+            const n = idx + 1;
+            return `<button type="button" id="arenaNavQ_${n}" onclick="window.IeltsArena.scrollToQuestion(${n})" class="w-7 h-7 rounded-lg bg-neutral-100 text-neutral-600 text-xs font-extrabold transition-colors">${n}</button>`;
+        }).join('');
+
+        // Render Question Groups (Right Pane)
+        const qBox = document.getElementById('arenaQuestionsBody');
+        qBox.innerHTML = ex.questionGroups
+            .map((g) => {
+                let inner = '';
+                if (g.type === 'gap') {
+                    inner = `<div id="arenaQGroup_${g.questions[0]?.num || 1}" class="text-xs sm:text-sm text-neutral-800 bg-neutral-50 rounded-2xl p-3.5 border border-neutral-200">${renderGapBody(g.bodyMarkdown)}</div>`;
+                } else if (g.type === 'tfng' || g.type === 'ynng') {
+                    const opts = g.options || ['TRUE', 'FALSE', 'NOT GIVEN'];
+                    inner = g.questions
+                        .map(
+                            (q) => `
+                            <div id="arenaQItem_${q.num}" class="p-3 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-2">
+                                <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#ff9600] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)}</div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    ${opts
+                                        .map(
+                                            (opt) => `<button type="button" data-qopt="${q.num}" data-val="${esc(opt)}" onclick="window.IeltsArena.pickOption(${q.num}, '${esc(opt)}')" class="px-3 py-1.5 rounded-xl border border-neutral-200 bg-white text-xs font-extrabold text-neutral-700 hover:border-[#ff9600] transition-colors">${esc(opt)}</button>`
+                                        )
+                                        .join('')}
+                                </div>
+                            </div>`
+                        )
+                        .join('');
+                } else if (g.type === 'mcq') {
+                    inner = g.questions
+                        .map(
+                            (q) => `
+                            <div id="arenaQItem_${q.num}" class="p-3 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-2">
+                                <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#ff9600] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)}</div>
+                                <div class="space-y-1.5">
+                                    ${(q.options || [])
+                                        .map(
+                                            (o) => `<button type="button" data-qopt="${q.num}" data-val="${esc(o.key)}" onclick="window.IeltsArena.pickOption(${q.num}, '${esc(o.key)}')" class="w-full text-left px-3 py-2 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-700 hover:border-[#ff9600] transition-colors"><b class="mr-1.5">${esc(o.key)}.</b>${esc(o.text)}</button>`
+                                        )
+                                        .join('')}
+                                </div>
+                            </div>`
+                        )
+                        .join('');
+                } else if (g.type === 'matching') {
+                    const shared = g.sharedOptions || [];
+                    const refBox = shared.length
+                        ? `<div class="p-3 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-1 text-xs font-semibold text-neutral-800">
+                               ${shared.map((o) => `<div><b class="text-amber-900">${esc(o.key)}.</b> ${esc(o.text)}</div>`).join('')}
+                           </div>`
+                        : '';
+                    const qRows = g.questions
+                        .map(
+                            (q) => `
+                            <div id="arenaQItem_${q.num}" class="p-3 rounded-2xl bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#ff9600] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)}</div>
+                                <select onchange="window.IeltsArena.setAnswer(${q.num}, this.value)" class="shrink-0 px-3 py-1.5 rounded-xl border-2 border-amber-200 bg-white text-xs font-extrabold text-neutral-800 focus:outline-none focus:border-[#ff9600]">
+                                    <option value="">-- Chọn --</option>
+                                    ${shared.map((o) => `<option value="${esc(o.key)}">${esc(o.key)}</option>`).join('')}
+                                </select>
+                            </div>`
+                        )
+                        .join('');
+                    inner = refBox + qRows;
+                }
+                return `
+                    <div class="space-y-2.5">
+                        <div class="border-l-4 border-[#ff9600] pl-2.5">
+                            <h4 class="text-xs sm:text-sm font-extrabold text-neutral-900">${esc(g.heading)}</h4>
+                            ${g.instruction ? `<p class="text-[11px] font-semibold text-neutral-500 mt-0.5">${esc(g.instruction)}</p>` : ''}
+                        </div>
+                        <div class="space-y-2">${inner}</div>
+                    </div>
+                `;
+            })
+            .join('');
+
+        updateMatchProgressUI();
+    }
+
+    async function startMatch(opts = {}) {
+        try {
+            const res = await fetch('/api/arena/start', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    examId: opts.examId || '',
+                    rankKey: opts.rankKey || '',
+                    mode: opts.mode || 'ranked',
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                toast(data.error || 'Không thể bắt đầu trận đấu.', 'error');
+                return;
+            }
+            stopTimer();
+            state.matchId = data.matchId;
+            state.isRanked = Boolean(data.isRanked);
+            state.exam = data.exam;
+            state.opponent = data.opponent || { name: 'Ghost' };
+            state.answers = {};
+            state.timeLeftSec = Number(data.timeLimitSec) || 1200;
+            state.tabSwitches = 0;
+            state.submitting = false;
+
+            if (data.practiceReason) toast(data.practiceReason, 'info');
+            renderMatchScreen();
+            setView('arenaMatchView');
+
+            state.timerHandle = setInterval(() => {
+                state.timeLeftSec = Math.max(0, state.timeLeftSec - 1);
+                const el = document.getElementById('arenaTimerText');
+                if (el) {
+                    el.textContent = formatClock(state.timeLeftSec);
+                    el.classList.toggle('text-rose-600', state.timeLeftSec <= 120);
+                }
+                if (state.timeLeftSec <= 0) {
+                    stopTimer();
+                    toast('Hết 20 phút — Hệ thống đang tự động nộp bài!', 'info');
+                    submitMatch(true);
+                }
+            }, 1000);
+        } catch (e) {
+            toast('Lỗi kết nối khi tìm trận Đấu trường.', 'error');
+        }
+    }
+
+    async function submitMatch(isAuto = false) {
+        if (!state.matchId || state.submitting) return;
+        if (!isAuto) {
+            const answered = Object.values(state.answers).filter((v) => String(v || '').trim() !== '').length;
+            const total = state.exam ? state.exam.totalQuestions : 13;
+            const ok = window.confirm(
+                answered < total
+                    ? `Bạn mới làm ${answered}/${total} câu. Bạn có chắc chắn muốn nộp bài ngay không?`
+                    : 'Xác nhận nộp bài và chấm điểm trận Đấu trường?'
+            );
+            if (!ok) return;
+        }
+        state.submitting = true;
+        stopTimer();
+        try {
+            const res = await fetch('/api/arena/submit', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    matchId: state.matchId,
+                    answers: state.answers,
+                    tabSwitches: state.tabSwitches,
+                }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                toast(data.error || 'Không thể nộp bài.', 'error');
+                state.submitting = false;
+                return;
+            }
+            renderResultScreen(data);
+            setView('arenaResultView');
+            loadProfile();
+        } catch (e) {
+            toast('Lỗi kết nối khi nộp bài.', 'error');
+            state.submitting = false;
+        }
+    }
+
+    function renderResultScreen(data) {
+        const g = data.grading || { correctCount: 0, totalQuestions: 13, scorePct: 0, details: [] };
+        const out = data.outcome || { outcome: 'draw', rpDelta: 0, speedBonus: 0, streakBonus: 0 };
+        const opp = data.opponent || { name: 'Ghost', correctCount: 0, durationSec: 900 };
+        const match = data.match || { durationSec: 0, isRanked: false };
+        const rank = data.rank || { label: '🥉 Đồng' };
+
+        const outcomeMeta = {
+            win: { title: 'CHIẾN THẮNG!', cls: 'text-emerald-600' },
+            tie_win: { title: 'THẮNG HÒA NHỜ TỐC ĐỘ!', cls: 'text-sky-600' },
+            draw: { title: 'HÒA TUYỆT ĐỐI', cls: 'text-amber-600' },
+            tie_loss: { title: 'THUA HÒA DO THỜI GIAN', cls: 'text-amber-700' },
+            loss: { title: 'THẤT BẠI', cls: 'text-rose-600' },
+        }[out.outcome] || { title: 'HOÀN THÀNH', cls: 'text-neutral-800' };
+
+        const titleEl = document.getElementById('arenaResTitle');
+        if (titleEl) {
+            titleEl.textContent = outcomeMeta.title;
+            titleEl.className = `text-2xl sm:text-3xl font-extrabold ${outcomeMeta.cls}`;
+        }
+
+        const rpSign = out.rpDelta > 0 ? `+${out.rpDelta}` : String(out.rpDelta);
+        const rpParts = [];
+        if (match.isRanked) {
+            rpParts.push(`${rpSign} RP`);
+            if (out.speedBonus > 0) rpParts.push(`thưởng nộp sớm +${out.speedBonus}`);
+            if (out.streakBonus > 0) rpParts.push(`chuỗi thắng +${out.streakBonus}`);
+            if (out.antiFarmCapped) rpParts.push('giới hạn chống farm đề dưới bậc');
+            if (out.tabPenaltyApplied) rpParts.push('giảm 50% do chuyển tab nhiều');
+        } else {
+            rpParts.push('Chế độ Luyện tập (0 RP)');
+        }
+        document.getElementById('arenaResRpSummary').textContent = `${rpParts.join(' · ')} · Band trận này: ${Number(data.matchBand || 5.0).toFixed(1)} · Bậc hiện tại: ${rank.label}`;
+
+        document.getElementById('arenaDuelYouScore').textContent = `${g.correctCount}/${g.totalQuestions} câu (${g.scorePct}%)`;
+        document.getElementById('arenaDuelYouTime').textContent = `Thời gian: ${formatClock(match.durationSec)}`;
+        document.getElementById('arenaDuelOppName').textContent = opp.name;
+        document.getElementById('arenaDuelOppScore').textContent = `${opp.correctCount}/${g.totalQuestions} câu`;
+        document.getElementById('arenaDuelOppTime').textContent = `Thời gian: ${formatClock(opp.durationSec)}`;
+
+        const reviewEl = document.getElementById('arenaResReviewList');
+        reviewEl.innerHTML = (g.details || [])
+            .map((d) => {
+                const badge = d.isCorrect
+                    ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">Đúng</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold">Sai</span>';
+                return `
+                    <div class="p-3.5 rounded-2xl border ${d.isCorrect ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40'} space-y-1 text-left">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-extrabold text-neutral-900">Câu ${d.num}</span>
+                            ${badge}
+                        </div>
+                        <div class="text-xs font-bold text-neutral-700">
+                            Bạn chọn: <span class="${d.isCorrect ? 'text-emerald-700' : 'text-rose-700'}">${esc(d.userAnswer || '(bỏ trống)')}</span>
+                            ${!d.isCorrect ? ` · Đáp án đúng: <b class="text-emerald-700">${esc(d.correctAnswer)}</b>` : ''}
+                        </div>
+                        ${d.explanationVi ? `<p class="text-xs text-neutral-600 leading-relaxed">${esc(d.explanationVi)}</p>` : ''}
+                    </div>
+                `;
+            })
+            .join('');
+    }
+
+    function saveSelectedPassageWord() {
+        const sel = window.getSelection ? String(window.getSelection().toString() || '').trim() : '';
+        const clean = sel.replace(/[^a-zA-Z\s'-]/g, '').trim();
+        if (!clean || clean.length < 2 || clean.length > 50) {
+            toast('Hãy bôi đen 1 từ hoặc cụm từ tiếng Anh trong bài đọc trước.', 'info');
+            return;
+        }
+        if (typeof window.vocabDeck !== 'undefined' && Array.isArray(window.vocabDeck)) {
+            const exists = window.vocabDeck.some((w) => String(w.word || '').toLowerCase() === clean.toLowerCase());
+            if (exists) {
+                toast(`"${clean}" đã có trong sổ tay của bạn.`, 'info');
+                return;
+            }
+            const nextId = window.vocabDeck.reduce((m, w) => Math.max(m, Number(w.id) || 0), 0) + 1;
+            window.vocabDeck.unshift({
+                id: nextId,
+                word: clean,
+                pos: 'n',
+                phonetic: '',
+                meaning: `Từ lưu từ Đấu trường IELTS (${state.exam ? state.exam.title : 'Reading'})`,
+                example: '',
+                topic: 'Đấu trường IELTS',
+                mastery: 0,
+                masteryStreak: 0,
+                lastReviewedAt: 0,
+                nextReviewAt: 0,
+                wrongCount: 0,
+                reviewCount: 0,
+                addedAt: Date.now(),
+            });
+            if (typeof window.saveDeckToStorage === 'function') window.saveDeckToStorage();
+            toast(`Đã lưu "${clean}" vào Sổ tay (Cấp 0)!`, 'success');
+        }
+    }
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden && state.matchId && !state.submitting) {
+            state.tabSwitches += 1;
+            if (state.tabSwitches >= 3) {
+                toast(`Cảnh báo rời tab lần ${state.tabSwitches}: rời tab quá 3 lần sẽ bị giảm 50% RP trận này.`, 'error');
+            }
+        }
+    });
+
+    window.IeltsArena = {
+        onEnterTab() {
+            if (state.matchId && !state.submitting) {
+                setView('arenaMatchView');
+                return;
+            }
+            setView('arenaLobbyView');
+            loadProfile();
+        },
+        setRankFilter(key) {
+            state.selectedRankFilter = key || 'ALL';
+            renderLobby();
+        },
+        switchLobbySubView,
+        startMatch,
+        submitMatch,
+        setAnswer(num, val) {
+            state.answers[num] = String(val || '').trim();
+            updateMatchProgressUI();
+        },
+        pickOption(num, val) {
+            state.answers[num] = val;
+            document.querySelectorAll(`[data-qopt="${num}"]`).forEach((btn) => {
+                const active = btn.dataset.val === val;
+                btn.classList.toggle('bg-[#ff9600]', active);
+                btn.classList.toggle('text-white', active);
+                btn.classList.toggle('border-[#ff9600]', active);
+                btn.classList.toggle('bg-white', !active);
+                btn.classList.toggle('text-neutral-700', !active);
+            });
+            updateMatchProgressUI();
+        },
+        scrollToQuestion(num) {
+            const target = document.getElementById(`arenaQItem_${num}`) || document.getElementById(`arenaInput_${num}`);
+            if (target) {
+                target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                if (target.tagName === 'INPUT') target.focus();
+            }
+        },
+        exitMatchToLobby() {
+            if (state.matchId && !state.submitting) {
+                if (!window.confirm('Bạn đang trong trận Đấu trường. Thoát ra sẽ hủy lượt này — bạn có chắc muốn thoát?')) return;
+            }
+            stopTimer();
+            state.matchId = null;
+            state.submitting = false;
+            setView('arenaLobbyView');
+            loadProfile();
+        },
+        saveSelectedPassageWord,
+    };
+})();

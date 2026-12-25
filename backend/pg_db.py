@@ -126,6 +126,43 @@ class PostgresDatabase:
             "CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets(user_id)",
             "CREATE INDEX IF NOT EXISTS idx_support_tickets_guest ON support_tickets(guest_key)",
             "CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON support_tickets(status)",
+            """
+            CREATE TABLE IF NOT EXISTS ielts_rank_profiles (
+                user_id BIGINT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+                rp INTEGER NOT NULL DEFAULT 0,
+                band_estimate DOUBLE PRECISION NOT NULL DEFAULT 5.0,
+                matches_played INTEGER NOT NULL DEFAULT 0,
+                wins INTEGER NOT NULL DEFAULT 0,
+                win_streak INTEGER NOT NULL DEFAULT 0,
+                best_rp INTEGER NOT NULL DEFAULT 0,
+                updated_at BIGINT NOT NULL DEFAULT 0
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS ielts_matches (
+                id BIGSERIAL PRIMARY KEY,
+                user_id BIGINT,
+                guest_key TEXT NOT NULL DEFAULT '',
+                exam_id TEXT NOT NULL,
+                exam_tier INTEGER NOT NULL DEFAULT 1,
+                is_ranked INTEGER NOT NULL DEFAULT 0,
+                started_at BIGINT NOT NULL,
+                submitted_at BIGINT NOT NULL DEFAULT 0,
+                duration_sec INTEGER NOT NULL DEFAULT 0,
+                correct_count INTEGER NOT NULL DEFAULT 0,
+                total_questions INTEGER NOT NULL DEFAULT 13,
+                score_pct DOUBLE PRECISION NOT NULL DEFAULT 0,
+                ghost_name TEXT NOT NULL DEFAULT '',
+                ghost_correct INTEGER NOT NULL DEFAULT 0,
+                ghost_duration_sec INTEGER NOT NULL DEFAULT 900,
+                outcome TEXT NOT NULL DEFAULT '',
+                rp_delta INTEGER NOT NULL DEFAULT 0,
+                tab_switches INTEGER NOT NULL DEFAULT 0,
+                answers_json TEXT NOT NULL DEFAULT '{}'
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_ielts_matches_user ON ielts_matches(user_id, exam_id)",
+            "CREATE INDEX IF NOT EXISTS idx_ielts_matches_exam ON ielts_matches(exam_id, submitted_at)",
         ]
         for stmt in stmts:
             self._exec(stmt)
@@ -623,3 +660,255 @@ class PostgresDatabase:
                 (new_status, new_reply, now, int(ticket_id)),
             ).fetchone()
             return self._row_to_ticket(updated) if updated else None
+
+    def get_arena_global_rank(self, user_id: int) -> Optional[int]:
+        with self._lock:
+            row = self._exec("SELECT rp, band_estimate, wins FROM ielts_rank_profiles WHERE user_id = %s", (int(user_id),)).fetchone()
+            if not row:
+                return None
+            higher = self._exec(
+                """
+                SELECT COUNT(*) AS cnt FROM ielts_rank_profiles p
+                JOIN users u ON u.id = p.user_id
+                WHERE u.is_banned = 0
+                  AND (
+                    p.rp > %s
+                    OR (p.rp = %s AND p.band_estimate > %s)
+                    OR (p.rp = %s AND p.band_estimate = %s AND p.wins > %s)
+                  )
+                """,
+                (row["rp"], row["rp"], row["band_estimate"], row["rp"], row["band_estimate"], row["wins"]),
+            ).fetchone()
+            return int(higher["cnt"]) + 1 if higher else 1
+
+    def get_arena_profile(self, user_id: int) -> dict:
+        uid = int(user_id)
+        with self._lock:
+            row = self._exec("SELECT * FROM ielts_rank_profiles WHERE user_id = %s", (uid,)).fetchone()
+            played_rows = self._exec(
+                "SELECT DISTINCT exam_id FROM ielts_matches WHERE user_id = %s AND is_ranked = 1 AND submitted_at > 0",
+                (uid,),
+            ).fetchall()
+            recent_rows = self._exec(
+                """
+                SELECT id, exam_id, exam_tier, is_ranked, submitted_at, duration_sec,
+                       correct_count, total_questions, score_pct, ghost_name,
+                       ghost_correct, ghost_duration_sec, outcome, rp_delta
+                FROM ielts_matches
+                WHERE user_id = %s AND submitted_at > 0
+                ORDER BY submitted_at DESC, id DESC
+                LIMIT 10
+                """,
+                (uid,),
+            ).fetchall()
+        global_rank = self.get_arena_global_rank(uid) if row else None
+        return {
+            "rp": int(row["rp"]) if row else 0,
+            "bandEstimate": float(row["band_estimate"]) if row else 5.0,
+            "matchesPlayed": int(row["matches_played"]) if row else 0,
+            "wins": int(row["wins"]) if row else 0,
+            "winStreak": int(row["win_streak"]) if row else 0,
+            "bestRp": int(row["best_rp"]) if row else 0,
+            "globalRank": global_rank,
+            "playedRankedIds": [str(r["exam_id"]) for r in played_rows],
+            "recentMatches": [
+                {
+                    "id": int(r["id"]),
+                    "examId": str(r["exam_id"]),
+                    "examTier": int(r["exam_tier"]),
+                    "isRanked": bool(r["is_ranked"]),
+                    "submittedAt": int(r["submitted_at"]),
+                    "durationSec": int(r["duration_sec"]),
+                    "correctCount": int(r["correct_count"]),
+                    "totalQuestions": int(r["total_questions"]),
+                    "scorePct": float(r["score_pct"]),
+                    "ghostName": str(r["ghost_name"] or ""),
+                    "ghostCorrect": int(r["ghost_correct"]),
+                    "ghostDurationSec": int(r["ghost_duration_sec"]),
+                    "outcome": str(r["outcome"] or ""),
+                    "rpDelta": int(r["rp_delta"]),
+                }
+                for r in recent_rows
+            ],
+        }
+
+    def pick_real_ghost_match(self, exam_id: str, exclude_user_id: Optional[int] = None) -> Optional[dict]:
+        with self._lock:
+            if exclude_user_id is not None:
+                row = self._exec(
+                    """
+                    SELECT m.correct_count, m.duration_sec, u.display_name
+                    FROM ielts_matches m
+                    JOIN users u ON u.id = m.user_id
+                    WHERE m.exam_id = %s AND m.submitted_at > 0 AND m.duration_sec >= 120
+                      AND m.user_id != %s AND u.is_banned = 0
+                    ORDER BY RANDOM()
+                    LIMIT 1
+                    """,
+                    (exam_id, int(exclude_user_id)),
+                ).fetchone()
+            else:
+                row = self._exec(
+                    """
+                    SELECT m.correct_count, m.duration_sec, u.display_name
+                    FROM ielts_matches m
+                    JOIN users u ON u.id = m.user_id
+                    WHERE m.exam_id = %s AND m.submitted_at > 0 AND m.duration_sec >= 120
+                      AND u.is_banned = 0
+                    ORDER BY RANDOM()
+                    LIMIT 1
+                    """,
+                    (exam_id,),
+                ).fetchone()
+            if not row:
+                return None
+            return {
+                "name": str(row["display_name"] or "Học viên"),
+                "correct": int(row["correct_count"]),
+                "durationSec": int(row["duration_sec"]),
+                "isBenchmark": False,
+            }
+
+    def create_arena_match(
+        self,
+        *,
+        user_id: Optional[int],
+        guest_key: str,
+        exam_id: str,
+        exam_tier: int,
+        is_ranked: bool,
+        total_questions: int,
+        ghost_name: str,
+        ghost_correct: int,
+        ghost_duration_sec: int,
+    ) -> dict:
+        now = int(time.time())
+        with self._lock:
+            row = self._exec(
+                """
+                INSERT INTO ielts_matches (
+                    user_id, guest_key, exam_id, exam_tier, is_ranked, started_at,
+                    submitted_at, total_questions, ghost_name, ghost_correct, ghost_duration_sec
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, 0, %s, %s, %s, %s)
+                RETURNING id
+                """,
+                (user_id, guest_key[:120], exam_id[:40], int(exam_tier), 1 if is_ranked else 0, now, int(total_questions), ghost_name[:80], int(ghost_correct), int(ghost_duration_sec)),
+            ).fetchone()
+            return self.get_arena_match(int(row["id"]))
+
+    def get_arena_match(self, match_id: int) -> Optional[dict]:
+        with self._lock:
+            row = self._exec("SELECT * FROM ielts_matches WHERE id = %s", (int(match_id),)).fetchone()
+            if not row:
+                return None
+            return {
+                "id": int(row["id"]),
+                "userId": int(row["user_id"]) if row.get("user_id") is not None else None,
+                "guestKey": str(row.get("guest_key") or ""),
+                "examId": str(row["exam_id"]),
+                "examTier": int(row["exam_tier"]),
+                "isRanked": bool(row["is_ranked"]),
+                "startedAt": int(row["started_at"]),
+                "submittedAt": int(row["submitted_at"]),
+                "durationSec": int(row["duration_sec"]),
+                "correctCount": int(row["correct_count"]),
+                "totalQuestions": int(row["total_questions"]),
+                "scorePct": float(row["score_pct"]),
+                "ghostName": str(row.get("ghost_name") or ""),
+                "ghostCorrect": int(row["ghost_correct"]),
+                "ghostDurationSec": int(row["ghost_duration_sec"]),
+                "outcome": str(row.get("outcome") or ""),
+                "rpDelta": int(row["rp_delta"]),
+                "tabSwitches": int(row["tab_switches"]),
+            }
+
+    def complete_arena_match(
+        self,
+        match_id: int,
+        *,
+        duration_sec: int,
+        correct_count: int,
+        score_pct: float,
+        outcome: str,
+        rp_delta: int,
+        match_band: float,
+        tab_switches: int,
+        answers_obj: dict,
+    ) -> Optional[dict]:
+        now = int(time.time())
+        with self._lock:
+            cur = self._exec(
+                """
+                UPDATE ielts_matches
+                SET submitted_at = %s, duration_sec = %s, correct_count = %s, score_pct = %s,
+                    outcome = %s, rp_delta = %s, tab_switches = %s, answers_json = %s
+                WHERE id = %s AND submitted_at = 0
+                """,
+                (now, int(duration_sec), int(correct_count), float(score_pct), str(outcome), int(rp_delta), int(tab_switches), json.dumps(answers_obj, ensure_ascii=False)[:20000], int(match_id)),
+            )
+            if cur.rowcount != 1:
+                return None
+            m_row = self._exec("SELECT * FROM ielts_matches WHERE id = %s", (int(match_id),)).fetchone()
+            uid = m_row.get("user_id")
+            if uid is not None and bool(m_row["is_ranked"]):
+                prof = self._exec("SELECT * FROM ielts_rank_profiles WHERE user_id = %s", (int(uid),)).fetchone()
+                old_rp = int(prof["rp"]) if prof else 0
+                old_band = float(prof["band_estimate"]) if prof else 5.0
+                old_played = int(prof["matches_played"]) if prof else 0
+                old_wins = int(prof["wins"]) if prof else 0
+                old_streak = int(prof["win_streak"]) if prof else 0
+                old_best = int(prof["best_rp"]) if prof else 0
+                new_rp = max(0, old_rp + int(rp_delta))
+                new_played = old_played + 1
+                is_win = outcome in ("win", "tie_win")
+                new_wins = old_wins + (1 if is_win else 0)
+                new_streak = (old_streak + 1) if is_win else 0
+                new_best = max(old_best, new_rp)
+                new_band = float(match_band) if old_played == 0 else round(((old_band * 0.7 + float(match_band) * 0.3) * 2)) / 2
+                self._exec(
+                    """
+                    INSERT INTO ielts_rank_profiles (
+                        user_id, rp, band_estimate, matches_played, wins, win_streak, best_rp, updated_at
+                    )
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (user_id) DO UPDATE SET
+                        rp = EXCLUDED.rp,
+                        band_estimate = EXCLUDED.band_estimate,
+                        matches_played = EXCLUDED.matches_played,
+                        wins = EXCLUDED.wins,
+                        win_streak = EXCLUDED.win_streak,
+                        best_rp = EXCLUDED.best_rp,
+                        updated_at = EXCLUDED.updated_at
+                    """,
+                    (int(uid), new_rp, new_band, new_played, new_wins, new_streak, new_best, now),
+                )
+        return self.get_arena_match(match_id)
+
+    def get_arena_leaderboard(self, limit: int = 100) -> list[dict]:
+        max_rows = max(1, min(100, int(limit)))
+        with self._lock:
+            rows = self._exec(
+                """
+                SELECT p.user_id, u.display_name, p.rp, p.band_estimate, p.matches_played, p.wins, p.win_streak
+                FROM ielts_rank_profiles p
+                JOIN users u ON u.id = p.user_id
+                WHERE u.is_banned = 0 AND p.matches_played > 0
+                ORDER BY p.rp DESC, p.band_estimate DESC, p.wins DESC, p.updated_at ASC
+                LIMIT %s
+                """,
+                (max_rows,),
+            ).fetchall()
+        return [
+            {
+                "rankPos": idx,
+                "userId": int(r["user_id"]),
+                "displayName": str(r["display_name"] or "Học viên"),
+                "rp": int(r["rp"]),
+                "bandEstimate": float(r["band_estimate"]),
+                "matchesPlayed": int(r["matches_played"]),
+                "wins": int(r["wins"]),
+                "winStreak": int(r["win_streak"]),
+            }
+            for idx, r in enumerate(rows, start=1)
+        ]
