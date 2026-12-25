@@ -3,7 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IELTS Reading Arena — VocabDaily</title>
+    <title>IELTS Reading Arena — Đấu Hạng Reading 20 Phút | VocabDaily</title>
+    <meta name="description" content="Đấu hạng IELTS Reading Solo 20 phút với 8 bậc Rank từ Đồng đến Immortal. Đọc đề chuẩn IELTS, bôi highlight 4 màu, chấm điểm RP tức thì và kết bạn đấu Duo.">
+    <meta name="robots" content="index, follow">
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="vi_VN">
+    <meta property="og:site_name" content="VocabDaily">
+    <meta property="og:title" content="IELTS Reading Arena — Leo 8 Bậc Rank Reading Trong 20 Phút">
+    <meta property="og:description" content="Thử sức giải đề IELTS Reading 20 phút, tính điểm RP, highlight 4 màu và leo từ Đồng lên Immortal cùng bạn bè.">
+    <meta property="og:image" content="/static/mascot/mascot_logo.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="IELTS Reading Arena — VocabDaily">
+    <meta name="twitter:description" content="Đấu hạng IELTS Reading 20 phút từ Đồng đến Immortal. Vào trận ngay!">
+    <meta name="twitter:image" content="/static/mascot/mascot_logo.png">
     <link rel="icon" type="image/png" href="/static/mascot/mascot_logo.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -112,10 +124,17 @@
                             class="btn-play-rank w-full px-6 py-4 text-base sm:text-lg">
                             TÌM TRẬN RANK · 20:00
                         </button>
-                        <div class="flex items-center justify-center gap-3">
+                        <div class="flex flex-wrap items-center justify-center gap-3">
                             <span class="text-[11px] font-semibold text-slate-400">Ghép đối thủ đồng bậc · Đề ngẫu nhiên</span>
                             <button type="button" onclick="window.IeltsArena.downloadRankShareCard()" class="text-[11px] font-extrabold text-[#FACC15] hover:underline shrink-0">Tải ảnh Rank</button>
+                            <button type="button" id="btnCopyChallengeLink" onclick="window.IeltsArena.copyChallengeLink()" class="text-[11px] font-extrabold text-cyan-300 hover:underline shrink-0">Sao chép link thách đấu</button>
                         </div>
+                    </div>
+
+                    <!-- Friend Challenge Invite Banner (?invite=ID) -->
+                    <div id="arenaInviteBanner" class="hidden rounded-xl bg-cyan-500/10 border border-cyan-400/50 px-4 py-3 text-xs font-bold text-cyan-100 flex flex-wrap items-center justify-between gap-2 text-left">
+                        <span id="arenaInviteBannerText">Bạn nhận được lời mời thách đấu IELTS Reading!</span>
+                        <button type="button" id="btnAcceptChallengeInvite" onclick="window.IeltsArena.acceptChallengeInvite()" class="px-3.5 py-1.5 rounded-lg bg-[#FACC15] text-slate-950 text-xs font-extrabold shrink-0">Kết bạn ngay</button>
                     </div>
 
                     <!-- Guest Notice -->

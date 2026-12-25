@@ -536,6 +536,44 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
             self._send_json(200, {"ok": True})
             return
 
+        if parsed_path == "/robots.txt":
+            scheme = "https" if self._is_https() else "http"
+            host = (self.headers.get("Host") or "localhost:8080").strip()
+            body = (
+                "User-agent: *\n"
+                "Allow: /\n"
+                "Allow: /arena\n"
+                "Disallow: /admin\n"
+                "Disallow: /api/\n"
+                f"Sitemap: {scheme}://{host}/sitemap.xml\n"
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
+        if parsed_path == "/sitemap.xml":
+            scheme = "https" if self._is_https() else "http"
+            host = (self.headers.get("Host") or "localhost:8080").strip()
+            base_url = f"{scheme}://{host}"
+            body = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                f'  <url><loc>{base_url}/</loc><changefreq>daily</changefreq><priority>1.0</priority></url>\n'
+                f'  <url><loc>{base_url}/arena</loc><changefreq>daily</changefreq><priority>0.9</priority></url>\n'
+                "</urlset>\n"
+            ).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/xml; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "public, max-age=3600")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+
         if parsed_path == "/api/config":
             cfg = self.server.config
             user, _ = self._get_authenticated_user()

@@ -6050,7 +6050,28 @@
             return added;
         };
 
+        function captureUtmAttribution() {
+            try {
+                const params = new URLSearchParams(window.location.search || '');
+                const src = (params.get('utm_source') || params.get('ref') || '').trim();
+                const med = (params.get('utm_medium') || '').trim();
+                const cmp = (params.get('utm_campaign') || '').trim();
+                if (!src && !med && !cmp) return;
+                const key = 'vocabDaily_utm_v1';
+                if (!localStorage.getItem(key)) {
+                    localStorage.setItem(key, JSON.stringify({
+                        source: src || 'direct',
+                        medium: med,
+                        campaign: cmp,
+                        landingPath: window.location.pathname || '/',
+                        capturedAt: new Date().toISOString()
+                    }));
+                }
+            } catch (e) {}
+        }
+
         window.addEventListener('DOMContentLoaded', async () => {
+            captureUtmAttribution();
             initTheme();
             renderSfxIcon();
             activeReviewMode = getReviewMode();

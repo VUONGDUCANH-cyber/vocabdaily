@@ -1249,13 +1249,17 @@
 
         if (state.userId) {
             ctx.fillStyle = '#181E2E';
-            ctx.fillRect(540, 435, 390, 58);
+            ctx.fillRect(540, 435, 480, 58);
             ctx.strokeStyle = '#334155';
             ctx.lineWidth = 2;
-            ctx.strokeRect(540, 435, 390, 58);
+            ctx.strokeRect(540, 435, 480, 58);
             ctx.fillStyle = '#FACC15';
-            ctx.font = '800 24px monospace';
-            ctx.fillText(`MÃ KẾT BẠN DUO: #${state.userId}`, 566, 472);
+            ctx.font = '800 22px monospace';
+            ctx.fillText(`THÁCH ĐẤU · ID #${state.userId}`, 566, 472);
+
+            ctx.fillStyle = '#94A3B8';
+            ctx.font = '600 18px monospace';
+            ctx.fillText(`${window.location.host}/arena?invite=${state.userId}`, 540, 535);
         }
 
         // Draw SVG Rank Emblem onto left side
@@ -1280,8 +1284,55 @@
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
     }
 
+    function copyChallengeLink() {
+        const baseUrl = `${window.location.origin}/arena`;
+        const shareUrl = state.userId ? `${baseUrl}?invite=${state.userId}` : baseUrl;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(shareUrl)
+                .then(() => toast(state.userId ? `Đã sao chép link thách đấu (#${state.userId})!` : 'Đã sao chép link Đấu trường!', 'success'))
+                .catch(() => toast(shareUrl, 'info'));
+        } else {
+            toast(shareUrl, 'info');
+        }
+    }
+
+    function initChallengeInviteFromUrl() {
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const inviteId = String(params.get('invite') || '').replace(/[^0-9]/g, '');
+            if (!inviteId) return;
+            state.pendingInviteId = inviteId;
+            const input = document.getElementById('arenaFriendIdInput');
+            if (input && !input.value) input.value = inviteId;
+            const banner = document.getElementById('arenaInviteBanner');
+            const textEl = document.getElementById('arenaInviteBannerText');
+            if (banner && textEl) {
+                textEl.textContent = `Người chơi #${inviteId} gửi lời mời thách đấu IELTS Reading & kết bạn Duo!`;
+                banner.classList.remove('hidden');
+            }
+        } catch (e) {}
+    }
+
+    function acceptChallengeInvite() {
+        const inviteId = state.pendingInviteId || '';
+        if (!inviteId) return;
+        if (state.guest) {
+            window.location.href = `/?auth=login&next=${encodeURIComponent('/arena?invite=' + inviteId)}`;
+            return;
+        }
+        const input = document.getElementById('arenaFriendIdInput');
+        if (input) input.value = inviteId;
+        sendFriendRequest();
+        const banner = document.getElementById('arenaInviteBanner');
+        if (banner) banner.classList.add('hidden');
+    }
+
+    initChallengeInviteFromUrl();
+
     window.IeltsArena = {
         downloadRankShareCard,
+        copyChallengeLink,
+        acceptChallengeInvite,
         openRulesModal() {
             const m = document.getElementById('arenaRulesModal');
             if (m) m.classList.remove('hidden');
