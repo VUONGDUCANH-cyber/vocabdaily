@@ -638,6 +638,17 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 prof = self.server.db.get_arena_profile(user["id"])
                 rank_info = compute_rank_tier(prof["rp"], prof.get("globalRank"))
                 played_set = set(prof.get("playedRankedIds") or [])
+                enriched_recent = []
+                for rm in (prof.get("recentMatches") or []):
+                    ex = get_exam_by_id(rm.get("examId", ""), base_dir=self.server.config.static_root)
+                    enriched_recent.append({
+                        **rm,
+                        "examTitle": str(ex.get("title") or rm.get("examId") or "") if ex else str(rm.get("examId") or ""),
+                        "examNumber": int(ex.get("number") or 0) if ex else 0,
+                        "rankLabel": str(ex.get("rankLabel") or "") if ex else "",
+                        "bandTarget": str(ex.get("bandTarget") or "") if ex else "",
+                    })
+                prof["recentMatches"] = enriched_recent
             else:
                 prof = {
                     "rp": 0,
@@ -665,6 +676,71 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                     "rank": rank_info,
                     "tiers": RANK_TIERS,
                     "exams": list_exam_catalog(played_set, base_dir=self.server.config.static_root) if is_admin else [],
+                },
+            )
+            return
+
+        if parsed_path.startswith("/api/arena/history/"):
+            match_id_str = parsed_path[len("/api/arena/history/"):].strip("/")
+            try:
+                match_id = int(match_id_str)
+            except (TypeError, ValueError):
+                self._send_json(400, {"error": "Mã trận đấu không hợp lệ.", "code": "INVALID_MATCH_ID"})
+                return
+            match = self.server.db.get_arena_match(match_id)
+            if not match or match.get("submittedAt", 0) <= 0:
+                self._send_json(404, {"error": "Không tìm thấy trận đấu đã hoàn thành.", "code": "MATCH_NOT_FOUND"})
+                return
+            user, _ = self._get_authenticated_user()
+            cookies = parse_cookies(self.headers.get("Cookie"))
+            guest_id = verify_guest_token(cookies.get(GUEST_COOKIE_NAME), self.server.config.secret_salt) or ""
+            is_admin = bool(user and user.get("role") == "admin")
+            if not is_admin:
+                if match["userId"] is not None:
+                    if not user or user["id"] != match["userId"]:
+                        self._send_json(403, {"error": "Bạn không có quyền xem lại trận đấu này.", "code": "FORBIDDEN"})
+                        return
+                elif match["guestKey"] and match["guestKey"] != guest_id:
+                    self._send_json(403, {"error": "Phiên trận đấu không khớp.", "code": "FORBIDDEN"})
+                    return
+            exam = get_exam_by_id(match["examId"], base_dir=self.server.config.static_root)
+            if not exam:
+                self._send_json(404, {"error": "Không tìm thấy đề thi của trận này.", "code": "EXAM_NOT_FOUND"})
+                return
+            graded = grade_exam_submission(exam, match.get("answers") or {})
+            match_band = estimate_match_band(graded["correctCount"], graded["totalQuestions"], exam["rankTier"])
+            prof_after = self.server.db.get_arena_profile(user["id"]) if user else None
+            rank_after = compute_rank_tier(prof_after["rp"], prof_after.get("globalRank")) if prof_after else compute_rank_tier(0, None)
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "match": match,
+                    "exam": {
+                        "id": exam["id"],
+                        "number": exam.get("number"),
+                        "title": exam.get("title"),
+                        "topic": exam.get("topic"),
+                        "rankLabel": exam.get("rankLabel"),
+                        "bandTarget": exam.get("bandTarget"),
+                        "totalQuestions": exam.get("totalQuestions"),
+                        "paragraphs": exam.get("paragraphs") or [],
+                    },
+                    "grading": graded,
+                    "matchBand": match_band,
+                    "outcome": {
+                        "outcome": match.get("outcome") or "draw",
+                        "rpDelta": int(match.get("rpDelta") or 0),
+                        "speedBonus": 0,
+                        "streakBonus": 0,
+                    },
+                    "opponent": {
+                        "name": match.get("ghostName") or "Đối thủ",
+                        "correctCount": int(match.get("ghostCorrect") or 0),
+                        "durationSec": int(match.get("ghostDurationSec") or 0),
+                    },
+                    "profile": prof_after,
+                    "rank": rank_after,
                 },
             )
             return
@@ -1304,6 +1380,16 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 {
                     "ok": True,
                     "match": completed,
+                    "exam": {
+                        "id": exam["id"],
+                        "number": exam.get("number"),
+                        "title": exam.get("title"),
+                        "topic": exam.get("topic"),
+                        "rankLabel": exam.get("rankLabel"),
+                        "bandTarget": exam.get("bandTarget"),
+                        "totalQuestions": exam.get("totalQuestions"),
+                        "paragraphs": exam.get("paragraphs") or [],
+                    },
                     "grading": graded,
                     "matchBand": match_band,
                     "outcome": outcome_info,

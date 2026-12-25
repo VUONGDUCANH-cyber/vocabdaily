@@ -710,7 +710,7 @@ class PostgresDatabase:
                 FROM ielts_matches
                 WHERE user_id = %s AND submitted_at > 0
                 ORDER BY submitted_at DESC, id DESC
-                LIMIT 10
+                LIMIT 25
                 """,
                 (uid,),
             ).fetchall()
@@ -815,6 +815,13 @@ class PostgresDatabase:
             row = self._exec("SELECT * FROM ielts_matches WHERE id = %s", (int(match_id),)).fetchone()
             if not row:
                 return None
+            raw_answers_json = row.get("answers_json") or "{}"
+            try:
+                parsed_answers = json.loads(raw_answers_json) if isinstance(raw_answers_json, str) else raw_answers_json
+                if not isinstance(parsed_answers, dict):
+                    parsed_answers = {}
+            except Exception:
+                parsed_answers = {}
             return {
                 "id": int(row["id"]),
                 "userId": int(row["user_id"]) if row.get("user_id") is not None else None,
@@ -834,6 +841,7 @@ class PostgresDatabase:
                 "outcome": str(row.get("outcome") or ""),
                 "rpDelta": int(row["rp_delta"]),
                 "tabSwitches": int(row["tab_switches"]),
+                "answers": parsed_answers,
             }
 
     def complete_arena_match(

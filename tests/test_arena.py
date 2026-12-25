@@ -205,6 +205,19 @@ class TestIeltsArena(unittest.TestCase):
             st_f1, _, f1_data = req("GET", "/api/arena/friends", cookie=cookie)
             self.assertEqual(len(f1_data["friends"]), 1)
 
+            # Match history review endpoint returns full passage, detailed explanations & evidence, and blocks other users
+            st_hist, _, hist_data = req("GET", f"/api/arena/history/{match_id}", cookie=cookie)
+            self.assertEqual(st_hist, 200)
+            self.assertTrue(hist_data["ok"])
+            self.assertGreater(len(hist_data["exam"]["paragraphs"]), 0)
+            self.assertEqual(len(hist_data["grading"]["details"]), 13)
+            first_q = hist_data["grading"]["details"][0]
+            self.assertTrue(first_q["explanationVi"])
+            self.assertTrue(first_q["evidenceQuote"])
+            self.assertIsNotNone(first_q["evidenceParagraphIndex"])
+            st_hist_forbid, _, _ = req("GET", f"/api/arena/history/{match_id}", cookie=cookie2)
+            self.assertEqual(st_hist_forbid, 403)
+
             # Admin exam manager is strictly forbidden (403) for non-admin users
             st_adm_forbid, _, _ = req("GET", "/api/admin/arena/exams", cookie=cookie)
             self.assertEqual(st_adm_forbid, 403)

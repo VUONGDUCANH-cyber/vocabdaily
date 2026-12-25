@@ -198,6 +198,8 @@
                 .join('');
         }
 
+        renderHistoryList(prof.recentMatches || []);
+
         if (elBar && elNext) {
             if (rank.key === 'immortal') {
                 elBar.style.width = '100%';
@@ -810,20 +812,217 @@
         }
     }
 
-    function renderResultScreen(data) {
+    function formatDateShort(tsSec) {
+        if (!tsSec) return '';
+        try {
+            const d = new Date(Number(tsSec) * 1000);
+            const dd = String(d.getDate()).padStart(2, '0');
+            const mm = String(d.getMonth() + 1).padStart(2, '0');
+            const hh = String(d.getHours()).padStart(2, '0');
+            const mi = String(d.getMinutes()).padStart(2, '0');
+            return `${dd}/${mm} · ${hh}:${mi}`;
+        } catch (e) {
+            return '';
+        }
+    }
+
+    function renderHistoryList(matches) {
+        const listEl = document.getElementById('arenaHistoryList');
+        const countEl = document.getElementById('arenaHistoryCount');
+        if (!listEl) return;
+        const rows = Array.isArray(matches) ? matches : [];
+        if (countEl) countEl.textContent = `${rows.length} trận`;
+
+        if (!state.loggedIn) {
+            listEl.innerHTML = '<div class="text-center py-6 text-xs font-semibold text-slate-400">Đăng nhập để lưu lịch sử đấu và xem lại giải thích từng đề.</div>';
+            return;
+        }
+        if (!rows.length) {
+            listEl.innerHTML = '<div class="text-center py-6 text-xs font-semibold text-slate-400">Chưa có trận đấu nào. Bấm "TÌM TRẬN RANK" để bắt đầu!</div>';
+            return;
+        }
+
+        const outcomeStyles = {
+            win: { label: 'THẮNG', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40' },
+            tie_win: { label: 'THẮNG HÒA', cls: 'bg-cyan-500/15 text-cyan-300 border-cyan-400/40' },
+            draw: { label: 'HÒA', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/40' },
+            tie_loss: { label: 'THUA HÒA', cls: 'bg-orange-500/15 text-orange-300 border-orange-400/40' },
+            loss: { label: 'THUA', cls: 'bg-rose-500/15 text-rose-300 border-rose-400/40' },
+        };
+
+        listEl.innerHTML = rows.map((m) => {
+            const st = outcomeStyles[m.outcome] || { label: 'XONG', cls: 'bg-slate-700/40 text-slate-300 border-slate-600' };
+            const rpDelta = Number(m.rpDelta || 0);
+            const rpStr = m.isRanked ? `${rpDelta > 0 ? '+' : ''}${rpDelta} RP` : 'Luyện tập';
+            const rpCls = rpDelta > 0 ? 'text-emerald-400' : (rpDelta < 0 ? 'text-rose-400' : 'text-slate-400');
+            const title = m.examTitle || m.examId || 'Đề Reading';
+            return `
+                <div class="p-3 rounded-xl bg-[#0B0E16]/90 border border-[#253047] hover:border-[#475569] transition flex flex-wrap items-center justify-between gap-2.5 text-left">
+                    <div class="min-w-0 flex-1 space-y-1">
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${st.cls}">${st.label}</span>
+                            <span class="text-xs font-extrabold text-white truncate">${esc(title)}</span>
+                            ${m.bandTarget ? `<span class="text-[10px] font-bold text-cyan-300 font-mono">Band ${esc(m.bandTarget)}</span>` : ''}
+                        </div>
+                        <div class="text-[11px] font-semibold text-slate-400 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                            <span>Điểm: <b class="text-white font-mono">${m.correctCount}/${m.totalQuestions}</b> vs ${esc(m.ghostName || 'Đối thủ')} (${m.ghostCorrect}/${m.totalQuestions})</span>
+                            <span class="font-mono">${formatClock(m.durationSec)}</span>
+                            <span class="font-extrabold font-mono ${rpCls}">${rpStr}</span>
+                            <span>${formatDateShort(m.submittedAt)}</span>
+                        </div>
+                    </div>
+                    <button type="button" onclick="window.IeltsArena.openMatchReview(${Number(m.id)})"
+                        class="px-3 py-1.5 rounded-lg bg-[#181E2E] hover:bg-[#FACC15] text-[#FACC15] hover:text-slate-950 border border-[#334155] text-[11px] font-extrabold transition shrink-0">
+                        Xem lại &amp; Giải thích
+                    </button>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function openMatchReview(matchId) {
+        try {
+            const res = await fetch(`/api/arena/history/${encodeURIComponent(matchId)}`, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                toast(data.error || 'Không thể tải lịch sử trận đấu.', 'error');
+                return;
+            }
+            renderResultScreen(data, { fromHistory: true });
+            setView('arenaResultView');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        } catch (e) {
+            toast('Lỗi kết nối khi tải chi tiết trận đấu.', 'error');
+        }
+    }
+
+    function renderReviewPassage(exam, highlightParaIdx = null, highlightQuote = '') {
+        const titleEl = document.getElementById('arenaResPassageTitle');
+        const bodyEl = document.getElementById('arenaResPassageBody');
+        if (!bodyEl) return;
+        const paras = (exam && Array.isArray(exam.paragraphs)) ? exam.paragraphs : [];
+        if (titleEl) {
+            titleEl.textContent = exam && exam.title ? `Bài đọc: ${exam.title}` : 'Bài đọc gốc';
+        }
+        if (!paras.length) {
+            bodyEl.innerHTML = '<p class="text-xs text-slate-400">Không có dữ liệu bài đọc cho trận này.</p>';
+            return;
+        }
+        bodyEl.innerHTML = paras.map((p, idx) => {
+            const isTarget = highlightParaIdx === idx;
+            let htmlText = esc(p);
+            if (isTarget && highlightQuote) {
+                const escapedQuote = esc(highlightQuote);
+                if (escapedQuote && htmlText.includes(escapedQuote)) {
+                    htmlText = htmlText.replace(
+                        escapedQuote,
+                        `<mark class="bg-[#FACC15] text-slate-950 font-bold px-1 rounded">${escapedQuote}</mark>`
+                    );
+                }
+            }
+            return `
+                <div id="arenaResPara_${idx}" class="p-3.5 rounded-xl border transition ${isTarget ? 'border-[#FACC15] bg-amber-500/15 ring-2 ring-[#FACC15]/40' : 'border-[#253047] bg-[#0B0E16]/70'}">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider ${isTarget ? 'text-[#FACC15]' : 'text-slate-400'} mb-1">Đoạn ${idx + 1}</div>
+                    <p class="leading-relaxed">${htmlText}</p>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function renderReviewDetailsList() {
+        const reviewEl = document.getElementById('arenaResReviewList');
+        const headingEl = document.getElementById('arenaResReviewHeading');
+        if (!reviewEl) return;
+        const details = state.lastReviewDetails || [];
+        const filter = state.reviewFilter || 'all';
+        const filtered = details.filter((d) => {
+            if (filter === 'wrong') return !d.isCorrect;
+            if (filter === 'correct') return d.isCorrect;
+            return true;
+        });
+
+        const wrongCount = details.filter((d) => !d.isCorrect).length;
+        const okCount = details.length - wrongCount;
+        if (headingEl) {
+            headingEl.textContent = `Giải thích chi tiết (${okCount}/${details.length} đúng)`;
+        }
+
+        document.querySelectorAll('[data-review-filter]').forEach((btn) => {
+            const active = btn.getAttribute('data-review-filter') === filter;
+            btn.className = active
+                ? 'px-2.5 py-1 rounded-lg bg-[#FACC15] text-slate-950 text-[11px] font-extrabold'
+                : 'px-2.5 py-1 rounded-lg bg-[#181E2E] text-slate-300 border border-[#334155] text-[11px] font-extrabold';
+        });
+
+        if (!filtered.length) {
+            reviewEl.innerHTML = `<div class="text-center py-6 text-xs font-bold text-slate-400">${filter === 'wrong' ? 'Tuyệt vời! Bạn không sai câu nào trong đề này.' : 'Không có câu nào trong mục lọc này.'}</div>`;
+            return;
+        }
+
+        reviewEl.innerHTML = filtered.map((d) => {
+            const badge = d.isCorrect
+                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[11px] font-extrabold">✓ Đúng</span>'
+                : '<span class="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/50 text-rose-300 text-[11px] font-extrabold">✕ Sai</span>';
+            const hasEvidence = d.evidenceParagraphIndex !== null && d.evidenceParagraphIndex !== undefined;
+            const evidenceBtn = hasEvidence
+                ? `<button type="button" onclick="window.IeltsArena.jumpToEvidence(${Number(d.num)})" class="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-400/40 text-cyan-300 text-[11px] font-extrabold transition">Xem dẫn chứng (${esc(d.evidenceParagraphLabel || ('Đoạn ' + (Number(d.evidenceParagraphIndex) + 1)))})</button>`
+                : '';
+            return `
+                <div class="p-4 rounded-xl border ${d.isCorrect ? 'border-emerald-500/35 bg-emerald-500/5' : 'border-rose-500/40 bg-rose-500/5'} space-y-2 text-left">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-extrabold text-white font-mono">Câu ${d.num}</span>
+                            ${badge}
+                        </div>
+                        ${evidenceBtn}
+                    </div>
+                    ${d.questionPrompt ? `<div class="text-xs font-semibold text-slate-200 leading-snug">${esc(d.questionPrompt)}</div>` : ''}
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold bg-[#0B0E16]/80 border border-[#253047] rounded-lg px-3 py-2">
+                        <span class="text-slate-400">Bạn chọn: <b class="${d.isCorrect ? 'text-emerald-300' : 'text-rose-300'}">${esc(d.userAnswer || '(bỏ trống)')}</b></span>
+                        <span class="text-slate-400">Đáp án chuẩn: <b class="text-[#FACC15]">${esc(d.correctAnswer)}</b></span>
+                    </div>
+                    ${d.explanationVi ? `<div class="text-xs text-slate-200 leading-relaxed"><span class="font-extrabold text-[#FACC15]">Giải thích:</span> ${esc(d.explanationVi)}</div>` : ''}
+                    ${d.evidenceQuote ? `<div class="text-[11px] text-cyan-200/90 bg-cyan-950/30 border-l-2 border-cyan-400 px-3 py-1.5 rounded-r-lg italic">“${esc(d.evidenceQuote)}”</div>` : ''}
+                </div>
+            `;
+        }).join('');
+    }
+
+    function jumpToEvidence(questionNum) {
+        const d = (state.lastReviewDetails || []).find((x) => Number(x.num) === Number(questionNum));
+        if (!d || d.evidenceParagraphIndex === null || d.evidenceParagraphIndex === undefined) return;
+        renderReviewPassage(state.lastReviewExam, Number(d.evidenceParagraphIndex), d.evidenceQuote || '');
+        const el = document.getElementById(`arenaResPara_${Number(d.evidenceParagraphIndex)}`);
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function setReviewFilter(mode) {
+        state.reviewFilter = mode || 'all';
+        renderReviewDetailsList();
+    }
+
+    function renderResultScreen(data, opts = {}) {
         const g = data.grading || { correctCount: 0, totalQuestions: 13, scorePct: 0, details: [] };
         const out = data.outcome || { outcome: 'draw', rpDelta: 0, speedBonus: 0, streakBonus: 0 };
         const opp = data.opponent || { name: 'Ghost', correctCount: 0, durationSec: 900 };
         const match = data.match || { durationSec: 0, isRanked: false };
-        const rank = data.rank || { label: '🥉 Đồng' };
+        const rank = data.rank || state.rank || { label: 'Đồng', key: 'bronze' };
+        const exam = data.exam || state.exam || null;
+
+        state.lastReviewExam = exam;
+        state.lastReviewDetails = g.details || [];
+        state.reviewFilter = 'all';
 
         const outcomeMeta = {
-            win: { title: 'CHIẾN THẮNG!', cls: 'text-emerald-600' },
-            tie_win: { title: 'THẮNG HÒA NHỜ TỐC ĐỘ!', cls: 'text-sky-600' },
-            draw: { title: 'HÒA TUYỆT ĐỐI', cls: 'text-amber-600' },
-            tie_loss: { title: 'THUA HÒA DO THỜI GIAN', cls: 'text-amber-700' },
-            loss: { title: 'THẤT BẠI', cls: 'text-rose-600' },
-        }[out.outcome] || { title: 'HOÀN THÀNH', cls: 'text-neutral-800' };
+            win: { title: 'CHIẾN THẮNG!', cls: 'text-emerald-400' },
+            tie_win: { title: 'THẮNG HÒA NHỜ TỐC ĐỘ!', cls: 'text-cyan-400' },
+            draw: { title: 'HÒA TUYỆT ĐỐI', cls: 'text-amber-300' },
+            tie_loss: { title: 'THUA HÒA DO THỜI GIAN', cls: 'text-orange-400' },
+            loss: { title: 'THẤT BẠI', cls: 'text-rose-400' },
+        }[out.outcome] || { title: 'HOÀN THÀNH', cls: 'text-white' };
 
         const prevRankKey = state.rank ? state.rank.key : 'bronze';
         const prevDiv = state.rank ? (state.rank.division || '') : 'III';
@@ -831,7 +1030,7 @@
 
         const rankUpEl = document.getElementById('arenaRankUpBanner');
         if (rankUpEl) {
-            const promoted = match.isRanked && out.rpDelta > 0 && (rank.key !== prevRankKey || (rank.division || '') !== prevDiv);
+            const promoted = !opts.fromHistory && match.isRanked && out.rpDelta > 0 && (rank.key !== prevRankKey || (rank.division || '') !== prevDiv);
             if (promoted) {
                 const newLabel = rank.divisionLabel || rank.label;
                 rankUpEl.textContent = `THĂNG HẠNG: ${prevLabel.toUpperCase()} → ${newLabel.toUpperCase()}!`;
@@ -842,12 +1041,19 @@
         }
 
         const resEmblem = document.getElementById('arenaResEmblem');
-        if (resEmblem) resEmblem.innerHTML = emblemSvg(rank.key || 'bronze', 108);
+        if (resEmblem) resEmblem.innerHTML = emblemSvg(rank.key || 'bronze', 92);
 
         const titleEl = document.getElementById('arenaResTitle');
         if (titleEl) {
-            titleEl.textContent = outcomeMeta.title;
-            titleEl.className = `text-3xl sm:text-4xl font-extrabold ${outcomeMeta.cls}`;
+            titleEl.textContent = opts.fromHistory ? `XEM LẠI · ${outcomeMeta.title}` : outcomeMeta.title;
+            titleEl.className = `text-2xl sm:text-3xl font-extrabold ${outcomeMeta.cls}`;
+        }
+
+        const examMetaEl = document.getElementById('arenaResExamMeta');
+        if (examMetaEl) {
+            examMetaEl.textContent = exam && exam.title
+                ? `${exam.title}${exam.bandTarget ? ' · Band ' + exam.bandTarget : ''}`
+                : '';
         }
 
         const rpSign = out.rpDelta > 0 ? `+${out.rpDelta}` : String(out.rpDelta);
@@ -861,7 +1067,7 @@
         } else {
             rpParts.push('Chế độ Luyện tập (0 RP)');
         }
-        document.getElementById('arenaResRpSummary').textContent = `${rpParts.join(' · ')} · Band trận này: ${Number(data.matchBand || 5.0).toFixed(1)} · Bậc hiện tại: ${rank.label}`;
+        document.getElementById('arenaResRpSummary').textContent = `${rpParts.join(' · ')} · Band trận này: ${Number(data.matchBand || 5.0).toFixed(1)} · Bậc hiện tại: ${rank.divisionLabel || rank.label}`;
 
         document.getElementById('arenaDuelYouScore').textContent = `${g.correctCount}/${g.totalQuestions} câu (${g.scorePct}%)`;
         document.getElementById('arenaDuelYouTime').textContent = `Thời gian: ${formatClock(match.durationSec)}`;
@@ -869,27 +1075,8 @@
         document.getElementById('arenaDuelOppScore').textContent = `${opp.correctCount}/${g.totalQuestions} câu`;
         document.getElementById('arenaDuelOppTime').textContent = `Thời gian: ${formatClock(opp.durationSec)}`;
 
-        const reviewEl = document.getElementById('arenaResReviewList');
-        reviewEl.innerHTML = (g.details || [])
-            .map((d) => {
-                const badge = d.isCorrect
-                    ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">Đúng</span>'
-                    : '<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[11px] font-extrabold">Sai</span>';
-                return `
-                    <div class="p-3.5 rounded-2xl border ${d.isCorrect ? 'border-emerald-200 bg-emerald-50/40' : 'border-rose-200 bg-rose-50/40'} space-y-1 text-left">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <span class="text-xs font-extrabold text-neutral-900">Câu ${d.num}</span>
-                            ${badge}
-                        </div>
-                        <div class="text-xs font-bold text-neutral-700">
-                            Bạn chọn: <span class="${d.isCorrect ? 'text-emerald-700' : 'text-rose-700'}">${esc(d.userAnswer || '(bỏ trống)')}</span>
-                            ${!d.isCorrect ? ` · Đáp án đúng: <b class="text-emerald-700">${esc(d.correctAnswer)}</b>` : ''}
-                        </div>
-                        ${d.explanationVi ? `<p class="text-xs text-neutral-600 leading-relaxed">${esc(d.explanationVi)}</p>` : ''}
-                    </div>
-                `;
-            })
-            .join('');
+        renderReviewPassage(exam, null, '');
+        renderReviewDetailsList();
     }
 
     function hideSelectionPopover() {
@@ -1333,6 +1520,9 @@
         downloadRankShareCard,
         copyChallengeLink,
         acceptChallengeInvite,
+        openMatchReview,
+        setReviewFilter,
+        jumpToEvidence,
         openRulesModal() {
             const m = document.getElementById('arenaRulesModal');
             if (m) m.classList.remove('hidden');

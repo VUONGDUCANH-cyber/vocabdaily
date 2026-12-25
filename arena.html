@@ -152,6 +152,17 @@
                     </div>
                     <div id="arenaTierLadder" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
                 </div>
+
+                <!-- Match History Panel -->
+                <div id="arenaHistoryPanel" class="arena-panel p-4 sm:p-5 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <h2 class="text-xs sm:text-sm font-extrabold text-white">Lịch sử đấu gần đây</h2>
+                        <span id="arenaHistoryCount" class="text-[11px] font-bold text-slate-400 font-mono">0 trận</span>
+                    </div>
+                    <div id="arenaHistoryList" class="space-y-2 max-h-80 overflow-y-auto pr-1">
+                        <div class="text-center py-6 text-xs font-semibold text-slate-400">Hoàn thành trận đầu tiên để lưu lịch sử và xem lại giải thích chi tiết.</div>
+                    </div>
+                </div>
             </div>
 
             <!-- RIGHT COLUMN (3 cols): BẠN BÈ & CHUẨN BỊ CHẾ ĐỘ DUO -->
@@ -262,19 +273,20 @@
             </div>
         </section>
 
-        <!-- 3. POST-MATCH RESULT VIEW -->
-        <section id="arenaResultView" class="hidden space-y-5 max-w-4xl mx-auto">
-            <div class="arena-hero-stage p-6 sm:p-8 text-center space-y-5">
+        <!-- 3. POST-MATCH RESULT & FULL SPLIT-SCREEN REVIEW VIEW -->
+        <section id="arenaResultView" class="hidden space-y-5 max-w-[1400px] mx-auto">
+            <div class="arena-hero-stage p-5 sm:p-7 text-center space-y-4">
                 <div id="arenaRankUpBanner" class="hidden inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FACC15] text-slate-950 text-xs sm:text-sm font-extrabold shadow-lg">
                     THĂNG HẠNG MỚI!
                 </div>
                 <div id="arenaResEmblem" class="flex justify-center"></div>
                 <div class="space-y-1">
-                    <h2 id="arenaResTitle" class="text-3xl sm:text-4xl font-extrabold text-emerald-400">CHIẾN THẮNG!</h2>
+                    <h2 id="arenaResTitle" class="text-2xl sm:text-3xl font-extrabold text-emerald-400">CHIẾN THẮNG!</h2>
+                    <p id="arenaResExamMeta" class="text-xs font-extrabold text-[#FACC15]"></p>
                     <p id="arenaResRpSummary" class="text-xs sm:text-sm font-bold text-slate-300"></p>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left max-w-2xl mx-auto">
                     <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-400/50 space-y-1">
                         <div class="text-[11px] font-extrabold text-[#FACC15]">BẠN</div>
                         <div id="arenaDuelYouScore" class="text-2xl font-extrabold text-white font-mono">0/13 câu</div>
@@ -288,21 +300,41 @@
                 </div>
 
                 <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
-                    <button type="button" onclick="window.IeltsArena.startMatch({ mode: 'ranked' })" class="btn-play-rank px-7 py-3 text-sm">
+                    <button type="button" onclick="window.IeltsArena.startMatch({ mode: 'ranked' })" class="btn-play-rank px-6 py-2.5 text-sm">
                         ĐÁNH TRẬN TIẾP THEO
                     </button>
-                    <button type="button" onclick="window.IeltsArena.downloadRankShareCard()" class="px-5 py-3 rounded-xl bg-[#FACC15] hover:bg-amber-300 text-slate-950 text-sm font-extrabold">
+                    <button type="button" onclick="window.IeltsArena.downloadRankShareCard()" class="px-5 py-2.5 rounded-xl bg-[#FACC15] hover:bg-amber-300 text-slate-950 text-sm font-extrabold">
                         Tải ảnh khoe Rank (PNG)
                     </button>
-                    <button type="button" onclick="window.IeltsArena.exitMatchToLobby()" class="arena-back-btn px-6 py-3 rounded-xl text-sm font-extrabold">
-                        Về sảnh Đấu trường
+                    <button type="button" onclick="window.IeltsArena.exitMatchToLobby()" class="arena-back-btn px-5 py-2.5 rounded-xl text-sm font-extrabold">
+                        ← Về sảnh Đấu trường
                     </button>
                 </div>
             </div>
 
-            <div class="arena-panel p-5 space-y-3">
-                <h3 class="text-sm sm:text-base font-extrabold text-white">Đáp án &amp; giải thích chi tiết (13 câu)</h3>
-                <div id="arenaResReviewList" class="space-y-2.5"></div>
+            <!-- Split-Screen Review: Passage (Left) + Detailed Explanations (Right) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                <div class="lg:col-span-6 arena-panel p-5 space-y-3 lg:sticky lg:top-20 lg:max-h-[78vh] lg:overflow-y-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#253047]">
+                        <div>
+                            <h3 id="arenaResPassageTitle" class="text-sm sm:text-base font-extrabold text-white">Bài đọc gốc</h3>
+                            <p class="text-[11px] font-semibold text-slate-400">Bấm "Xem dẫn chứng" ở từng câu bên phải để định vị đoạn &amp; câu chứa đáp án.</p>
+                        </div>
+                    </div>
+                    <div id="arenaResPassageBody" class="space-y-3.5 text-sm leading-relaxed text-slate-200"></div>
+                </div>
+
+                <div class="lg:col-span-6 arena-panel p-5 space-y-3.5 lg:max-h-[78vh] lg:overflow-y-auto">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#253047] sticky top-0 bg-[#131826]/95 backdrop-blur-xs z-10 -mx-1 px-1 py-1">
+                        <h3 id="arenaResReviewHeading" class="text-sm sm:text-base font-extrabold text-white">Đáp án &amp; giải thích chi tiết</h3>
+                        <div class="inline-flex items-center gap-1.5">
+                            <button type="button" data-review-filter="all" onclick="window.IeltsArena.setReviewFilter('all')" class="px-2.5 py-1 rounded-lg bg-[#FACC15] text-slate-950 text-[11px] font-extrabold">Tất cả</button>
+                            <button type="button" data-review-filter="wrong" onclick="window.IeltsArena.setReviewFilter('wrong')" class="px-2.5 py-1 rounded-lg bg-[#181E2E] text-slate-300 border border-[#334155] text-[11px] font-extrabold">Câu sai</button>
+                            <button type="button" data-review-filter="correct" onclick="window.IeltsArena.setReviewFilter('correct')" class="px-2.5 py-1 rounded-lg bg-[#181E2E] text-slate-300 border border-[#334155] text-[11px] font-extrabold">Câu đúng</button>
+                        </div>
+                    </div>
+                    <div id="arenaResReviewList" class="space-y-3"></div>
+                </div>
             </div>
         </section>
     </main>

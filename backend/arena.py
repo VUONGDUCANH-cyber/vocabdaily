@@ -287,8 +287,160 @@ def _normalize_answer(val: Any) -> str:
     return aliases.get(s, s)
 
 
+def _extract_question_meta_map(exam: dict[str, Any]) -> dict[int, dict[str, Any]]:
+    """Map question number -> {prompt, type, heading} from exam questionGroups."""
+    qmap: dict[int, dict[str, Any]] = {}
+    for grp in exam.get("questionGroups") or []:
+        gtype = str(grp.get("type") or "")
+        heading = str(grp.get("heading") or "")
+        body_md = str(grp.get("bodyMarkdown") or "")
+        body_lines = [ln.strip() for ln in body_md.splitlines() if ln.strip()]
+        for q in grp.get("questions") or []:
+            try:
+                num = int(q.get("num") or 0)
+            except (TypeError, ValueError):
+                continue
+            if num <= 0:
+                continue
+            prompt = str(q.get("prompt") or "").strip()
+            if not prompt and body_lines:
+                pat = re.compile(rf"(?:\*\*{num}\*\*|\b{num}\b)\s*_+")
+                for ln in body_lines:
+                    if pat.search(ln):
+                        prompt = re.sub(r"^[-*•]\s*", "", ln)
+                        prompt = re.sub(r"\*\*([^*]+)\*\*", r"\1", prompt).strip()
+                        break
+            qmap[num] = {
+                "prompt": prompt,
+                "type": gtype,
+                "heading": heading,
+            }
+    return qmap
+
+
+def _find_evidence_in_paragraphs(
+    paragraphs: list[str],
+    explanation_vi: str,
+    correct_answer: str,
+    question_prompt: str,
+) -> tuple[Optional[int], str, str]:
+    """Locate the best-matching paragraph index, label, and exact sentence in the passage."""
+    if not paragraphs:
+        return None, "", ""
+
+    # 1. Extract quoted English phrases from explanationVi (e.g. *"a retired postman"* or "rubber seal")
+    raw_quotes = re.findall(r'["“]([^"”]{3,140})["”]', explanation_vi or "")
+    candidates: list[str] = [q.strip() for q in raw_quotes if len(q.strip()) >= 3]
+    ans_clean = str(correct_answer or "").strip()
+    if ans_clean and ans_clean.upper() not in ("TRUE", "FALSE", "NOT GIVEN", "YES", "NO", "A", "B", "C", "D"):
+        candidates.append(ans_clean)
+
+    best_idx: Optional[int] = None
+    best_phrase = ""
+    best_score = 0
+
+    for idx, para in enumerate(paragraphs):
+        p_low = para.lower()
+        for phrase in candidates:
+            ph_low = phrase.lower().strip(".,;:!? ")
+            if not ph_low:
+                continue
+            if ph_low in p_low:
+                sc = len(ph_low) + 50
+                if sc > best_score:
+                    best_score = sc
+                    best_idx = idx
+                    best_phrase = phrase
+            else:
+                words = [w for w in re.findall(r"[a-z]{4,}", ph_low)]
+                if len(words) >= 2:
+                    hits = sum(1 for w in words if w in p_low)
+                    if hits >= max(2, int(len(words) * 0.6)):
+                        sc = hits * 10
+                        if sc > best_score:
+                            best_score = sc
+                            best_idx = idx
+                            best_phrase = words[0]
+
+    # 2. Fallback: match content keywords from question_prompt (useful for NOT GIVEN / MCQ)
+    if best_idx is None and question_prompt:
+        stop = {"that", "this", "with", "from", "have", "were", "been", "they", "their", "about", "which", "when", "what", "most", "more", "than", "into", "some", "only", "also", "other"}
+        q_words = [w for w in re.findall(r"[a-z]{4,}", question_prompt.lower()) if w not in stop]
+        for idx, para in enumerate(paragraphs):
+            p_low = para.lower()
+            hits = sum(1 for w in q_words if w in p_low)
+            if hits > best_score:
+                best_score = hits
+                best_idx = idx
+                best_phrase = next((w for w in q_words if w in p_low), "")
+
+    if best_idx is None:
+        return None, "", ""
+
+    para_text = paragraphs[best_idx]
+    m_lbl = re.match(r"^\*{0,2}([A-H])\s*[.:)\-]\*{0,2}\s+", para_text.strip())
+    para_label = f"Đoạn {m_lbl.group(1)}" if m_lbl else f"Đoạn {best_idx + 1}"
+
+    # Extract the specific sentence containing best_phrase
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", para_text) if s.strip()]
+    quote_sentence = ""
+    if best_phrase:
+        bp_low = best_phrase.lower().strip(".,;:!? ")
+        for s in sentences:
+            if bp_low in s.lower():
+                quote_sentence = s
+                break
+    if not quote_sentence and sentences:
+        quote_sentence = sentences[0]
+
+    return best_idx, para_label, quote_sentence
+
+
+def _build_detailed_rationale(
+    *,
+    qtype: str,
+    correct_answer: str,
+    user_answer: str,
+    is_ok: bool,
+    explanation_vi: str,
+    para_label: str,
+) -> str:
+    """Clean raw markdown asterisks and produce a clear, well-reasoned Vietnamese rationale."""
+    cleaned = re.sub(r"\*+([^*]+)\*+", r"«\1»", str(explanation_vi or "").strip())
+    cleaned = cleaned.replace("«", '"').replace("»", '"')
+    cleaned = re.sub(r'"{2,}', '"', cleaned).strip()
+
+    ans_up = str(correct_answer or "").strip().upper()
+    prefix = ""
+    if qtype == "tfng" or ans_up in ("TRUE", "FALSE", "NOT GIVEN", "YES", "NO"):
+        if ans_up in ("TRUE", "YES"):
+            prefix = "Thông tin trong câu hỏi hoàn toàn khớp với nội dung bài đọc"
+        elif ans_up in ("FALSE", "NO"):
+            prefix = "Thông tin trong câu hỏi mâu thuẫn trực tiếp với bài đọc"
+        elif ans_up == "NOT GIVEN":
+            prefix = "Bài đọc không cung cấp đủ dữ kiện để xác nhận hay bác bỏ phát biểu này"
+    elif qtype == "gap":
+        prefix = f'Điền "{correct_answer}" để đảm bảo đúng nghĩa và ngữ pháp theo nguyên văn bài đọc'
+    elif qtype in ("mcq", "matching"):
+        prefix = f'Phương án {correct_answer} là đáp án chính xác nhất theo lập luận của tác giả'
+
+    loc = f" (xem {para_label})" if para_label else ""
+    parts = []
+    if prefix:
+        parts.append(f"{prefix}{loc}.")
+    if cleaned:
+        parts.append(cleaned)
+    if not is_ok and user_answer:
+        parts.append(f'Bạn đã chọn "{user_answer}" — hãy đối chiếu lại từ khóa paraphrase trong dẫn chứng bên dưới.')
+    elif not is_ok and not user_answer:
+        parts.append("Bạn đã bỏ trống câu này — hãy xem dẫn chứng bên dưới để nắm cách định vị từ khóa nhanh hơn.")
+    return " ".join(parts).strip()
+
+
 def grade_exam_submission(exam: dict[str, Any], user_answers: dict[str, Any]) -> dict[str, Any]:
     answer_key = exam.get("answers") or {}
+    paragraphs = [str(p) for p in (exam.get("paragraphs") or [])]
+    qmeta_map = _extract_question_meta_map(exam)
     details = []
     correct_count = 0
     total = int(exam.get("totalQuestions") or len(answer_key) or 13)
@@ -303,12 +455,33 @@ def grade_exam_submission(exam: dict[str, Any], user_answers: dict[str, Any]) ->
         is_ok = bool(user_norm and user_norm in accepted_norm)
         if is_ok:
             correct_count += 1
+
+        qinfo = qmeta_map.get(qnum) or {}
+        qprompt = str(qinfo.get("prompt") or "")
+        qtype = str(qinfo.get("type") or "")
+        raw_exp = str(meta.get("explanationVi") or "")
+        corr_ans = str(meta.get("answer") or "")
+        p_idx, p_label, p_quote = _find_evidence_in_paragraphs(paragraphs, raw_exp, corr_ans, qprompt)
+        detailed_exp = _build_detailed_rationale(
+            qtype=qtype,
+            correct_answer=corr_ans,
+            user_answer=str(raw_user or "").strip(),
+            is_ok=is_ok,
+            explanation_vi=raw_exp,
+            para_label=p_label,
+        )
+
         details.append({
             "num": qnum,
             "userAnswer": str(raw_user or "").strip(),
-            "correctAnswer": str(meta.get("answer") or ""),
+            "correctAnswer": corr_ans,
             "isCorrect": is_ok,
-            "explanationVi": str(meta.get("explanationVi") or ""),
+            "explanationVi": detailed_exp,
+            "questionPrompt": qprompt,
+            "questionType": qtype,
+            "evidenceParagraphIndex": p_idx,
+            "evidenceParagraphLabel": p_label,
+            "evidenceQuote": p_quote,
         })
 
     score_pct = round((correct_count / total) * 100, 1) if total > 0 else 0.0
