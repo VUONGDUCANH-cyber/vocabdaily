@@ -293,7 +293,7 @@
         if (!box) return;
         const rows = state.lbTab === 'tier' ? state.tierLeaderboard : state.leaderboard;
         if (!rows.length) {
-            box.innerHTML = `<div class="text-center py-8 px-2 text-xs font-bold text-slate-400">${state.lbTab === 'tier' ? 'Chưa có người chơi nào ở bậc này.' : 'Chưa có người chơi nào hoàn thành trận Rank.'}</div>`;
+            box.innerHTML = `<div class="text-center py-8 px-2 text-xs font-bold text-slate-400">${state.lbTab === 'tier' ? 'Ghế Top 1 bậc này đang trống — đánh 1 trận để ghi tên đầu tiên!' : 'Ghế Top 1 đang trống — đánh 1 trận Rank để mở màn mùa giải!'}</div>`;
             return;
         }
         box.innerHTML = rows
@@ -825,6 +825,22 @@
             loss: { title: 'THẤT BẠI', cls: 'text-rose-600' },
         }[out.outcome] || { title: 'HOÀN THÀNH', cls: 'text-neutral-800' };
 
+        const prevRankKey = state.rank ? state.rank.key : 'bronze';
+        const prevDiv = state.rank ? (state.rank.division || '') : 'III';
+        const prevLabel = state.rank ? (state.rank.divisionLabel || state.rank.label) : 'Đồng III';
+
+        const rankUpEl = document.getElementById('arenaRankUpBanner');
+        if (rankUpEl) {
+            const promoted = match.isRanked && out.rpDelta > 0 && (rank.key !== prevRankKey || (rank.division || '') !== prevDiv);
+            if (promoted) {
+                const newLabel = rank.divisionLabel || rank.label;
+                rankUpEl.textContent = `THĂNG HẠNG: ${prevLabel.toUpperCase()} → ${newLabel.toUpperCase()}!`;
+                rankUpEl.classList.remove('hidden');
+            } else {
+                rankUpEl.classList.add('hidden');
+            }
+        }
+
         const resEmblem = document.getElementById('arenaResEmblem');
         if (resEmblem) resEmblem.innerHTML = emblemSvg(rank.key || 'bronze', 108);
 
@@ -1188,7 +1204,84 @@
         }
     });
 
+    function downloadRankShareCard() {
+        const rank = state.rank || { key: 'bronze', divisionLabel: 'Đồng III', tier: 1 };
+        const prof = state.profile || { rp: 0, bandEstimate: 5.0, wins: 0, matchesPlayed: 0 };
+        const meta = window.RankEmblems ? window.RankEmblems.meta(rank.key) : { name: 'ĐỒNG', color: '#FACC15' };
+        const fullRankName = `${meta.name}${rank.division ? ' ' + rank.division : ''}`;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = 1200;
+        canvas.height = 630;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // Tactical dark backdrop
+        ctx.fillStyle = '#080A0F';
+        ctx.fillRect(0, 0, 1200, 630);
+        const grad = ctx.createRadialGradient(310, 315, 20, 310, 315, 360);
+        grad.addColorStop(0, meta.glow || 'rgba(250, 204, 21, 0.35)');
+        grad.addColorStop(1, 'rgba(8, 10, 15, 0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 1200, 630);
+
+        // Border frame
+        ctx.strokeStyle = meta.color || '#FACC15';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(24, 24, 1152, 582);
+
+        // Right-side typography
+        ctx.fillStyle = '#FACC15';
+        ctx.font = '800 24px sans-serif';
+        ctx.fillText('VOCABDAILY · IELTS READING ARENA', 540, 140);
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '800 72px sans-serif';
+        ctx.fillText(fullRankName, 540, 235);
+
+        ctx.fillStyle = meta.color || '#FACC15';
+        ctx.font = '800 42px monospace';
+        ctx.fillText(`${prof.rp || 0} RP   ·   BAND ${Number(prof.bandEstimate || 5.0).toFixed(1)}`, 540, 310);
+
+        ctx.fillStyle = '#CBD5E1';
+        ctx.font = '700 26px sans-serif';
+        ctx.fillText(`Thắng ${prof.wins || 0}/${prof.matchesPlayed || 0} trận · Chuỗi thắng ${prof.winStreak || 0}`, 540, 385);
+
+        if (state.userId) {
+            ctx.fillStyle = '#181E2E';
+            ctx.fillRect(540, 435, 390, 58);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(540, 435, 390, 58);
+            ctx.fillStyle = '#FACC15';
+            ctx.font = '800 24px monospace';
+            ctx.fillText(`MÃ KẾT BẠN DUO: #${state.userId}`, 566, 472);
+        }
+
+        // Draw SVG Rank Emblem onto left side
+        const rawSvg = emblemSvg(rank.key, 320);
+        const svgStr = rawSvg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+        const img = new Image();
+        img.onload = () => {
+            ctx.drawImage(img, 145, 155, 320, 320);
+            const a = document.createElement('a');
+            a.download = `vocabdaily-rank-${rank.key}.png`;
+            a.href = canvas.toDataURL('image/png');
+            a.click();
+            toast('Đã tải ảnh khoe Rank (PNG)!', 'success');
+        };
+        img.onerror = () => {
+            const a = document.createElement('a');
+            a.download = `vocabdaily-rank-${rank.key}.png`;
+            a.href = canvas.toDataURL('image/png');
+            a.click();
+            toast('Đã tải ảnh khoe Rank (PNG)!', 'success');
+        };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+    }
+
     window.IeltsArena = {
+        downloadRankShareCard,
         openRulesModal() {
             const m = document.getElementById('arenaRulesModal');
             if (m) m.classList.remove('hidden');

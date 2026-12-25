@@ -112,9 +112,10 @@
                             class="btn-play-rank w-full px-6 py-4 text-base sm:text-lg">
                             TÌM TRẬN RANK · 20:00
                         </button>
-                        <p class="text-[11px] font-semibold text-slate-400">
-                            Ghép đối thủ đồng bậc và chọn đề ngẫu nhiên chưa thi.
-                        </p>
+                        <div class="flex items-center justify-center gap-3">
+                            <span class="text-[11px] font-semibold text-slate-400">Ghép đối thủ đồng bậc · Đề ngẫu nhiên</span>
+                            <button type="button" onclick="window.IeltsArena.downloadRankShareCard()" class="text-[11px] font-extrabold text-[#FACC15] hover:underline shrink-0">Tải ảnh Rank</button>
+                        </div>
                     </div>
 
                     <!-- Guest Notice -->
@@ -245,6 +246,9 @@
         <!-- 3. POST-MATCH RESULT VIEW -->
         <section id="arenaResultView" class="hidden space-y-5 max-w-4xl mx-auto">
             <div class="arena-hero-stage p-6 sm:p-8 text-center space-y-5">
+                <div id="arenaRankUpBanner" class="hidden inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FACC15] text-slate-950 text-xs sm:text-sm font-extrabold shadow-lg">
+                    THĂNG HẠNG MỚI!
+                </div>
                 <div id="arenaResEmblem" class="flex justify-center"></div>
                 <div class="space-y-1">
                     <h2 id="arenaResTitle" class="text-3xl sm:text-4xl font-extrabold text-emerald-400">CHIẾN THẮNG!</h2>
@@ -267,6 +271,9 @@
                 <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
                     <button type="button" onclick="window.IeltsArena.startMatch({ mode: 'ranked' })" class="btn-play-rank px-7 py-3 text-sm">
                         ĐÁNH TRẬN TIẾP THEO
+                    </button>
+                    <button type="button" onclick="window.IeltsArena.downloadRankShareCard()" class="px-5 py-3 rounded-xl bg-[#FACC15] hover:bg-amber-300 text-slate-950 text-sm font-extrabold">
+                        Tải ảnh khoe Rank (PNG)
                     </button>
                     <button type="button" onclick="window.IeltsArena.exitMatchToLobby()" class="arena-back-btn px-6 py-3 rounded-xl text-sm font-extrabold">
                         Về sảnh Đấu trường

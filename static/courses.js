@@ -6,6 +6,8 @@
     'use strict';
 
     const STORAGE_KEY = 'vocabDaily_courses_v1';
+    const ONBOARD_KEY = 'vocabDaily_onboarded_v1';
+    const ACTIVE_COURSE_KEY = 'vocabDaily_active_course_v1';
 
     const state = {
         courses: [],
@@ -107,12 +109,15 @@
                 const pct = Math.min(100, Math.round((doneCount / Math.max(1, plan.totalDays)) * 100));
                 const isSelected = state.activeCourseId === c.id;
                 const recWpd = Math.ceil(c.totalWords / c.recommendedDays);
+                const freePill = c.id === 'b45'
+                    ? '<span class="px-2 py-0.5 rounded-md bg-[#16A34A] border border-[#111111] text-white text-[10px] font-extrabold">MIỄN PHÍ TRỌN BỘ</span>'
+                    : '<span class="px-2 py-0.5 rounded-md bg-[#FACC15] border border-[#111111] text-[#111111] text-[10px] font-extrabold">MIỄN PHÍ BETA</span>';
                 return `
                     <article class="bento-card p-5 flex flex-col justify-between gap-4 ${isSelected ? 'ring-2 ring-[#C84310]' : ''}">
                         <div class="space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="px-2.5 py-0.5 rounded-md border-2 border-[#111111] text-[11px] font-extrabold text-white" style="background:${esc(c.accentColor)}">${esc(c.band)}</span>
-                                <span class="px-2 py-0.5 rounded-md bg-[#FACC15] border border-[#111111] text-[#111111] text-[10px] font-extrabold">${esc(c.badge)}</span>
+                                ${freePill}
                             </div>
                             <h3 class="text-base sm:text-lg font-extrabold text-neutral-900 leading-snug">${esc(c.title)}</h3>
                             <p class="text-xs font-semibold text-neutral-600 leading-relaxed">${esc(c.tagline)}</p>
@@ -159,6 +164,28 @@
             .join('');
 
         if (state.activeCourseId) renderDetailPanel();
+
+        // Render transparent Beta Pricing Preview note below grid (non-blocking, collecting feedback)
+        let noteEl = document.getElementById('coursesBetaPricingNote');
+        if (!noteEl && grid.parentElement) {
+            noteEl = document.createElement('div');
+            noteEl.id = 'coursesBetaPricingNote';
+            grid.parentElement.appendChild(noteEl);
+        }
+        if (noteEl) {
+            noteEl.className = 'rounded-2xl bg-[#F8F7F2] border-2 border-[#111111] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+            noteEl.innerHTML = `
+                <div class="space-y-0.5">
+                    <div class="text-xs font-extrabold text-neutral-900">Chính sách trải nghiệm hiện tại</div>
+                    <p class="text-[11px] font-semibold text-neutral-600 leading-relaxed">
+                        <b>Band 4.5–5.0 miễn phí trọn đời.</b> Các khóa Band 6.0 / 7.0 / 8.0+ đang mở miễn phí toàn bộ trong giai đoạn thử nghiệm để lắng nghe góp ý (gói Pro dự kiến sau này: 59k/tháng · 139k/3 tháng · 399k/năm).
+                    </p>
+                </div>
+                <button type="button" onclick="typeof openSupportCenter==='function' && openSupportCenter()" class="shrink-0 px-4 py-2 rounded-xl bg-white hover:bg-[#FACC15] border-2 border-[#111111] text-[#111111] text-xs font-extrabold whitespace-nowrap">
+                    Góp ý khóa học
+                </button>
+            `;
+        }
     }
 
     function openCourse(courseId) {
@@ -345,7 +372,9 @@
             if (!Array.isArray(plan.completedDays)) plan.completedDays = [];
             if (!plan.completedDays.includes(plan.currentDay)) plan.completedDays.push(plan.currentDay);
             if (plan.currentDay < plan.totalDays) plan.currentDay += 1;
+            try { localStorage.setItem(ACTIVE_COURSE_KEY, course.id); } catch (e) {}
             savePlans();
+            updateDailyCourseNudge();
 
             if (typeof window.showToast === 'function') {
                 window.showToast(`Đã nạp ${added} từ mới (${courseTopicTag}) vào Flashcard!`, 'success');
@@ -370,10 +399,73 @@
         }
     }
 
+    function updateDailyCourseNudge() {
+        loadPlans();
+        const banner = document.getElementById('courseDailyNudgeBanner');
+        if (!banner) return;
+        let cid = '';
+        try { cid = localStorage.getItem(ACTIVE_COURSE_KEY) || ''; } catch (e) {}
+        const plan = cid && state.plans[cid] ? state.plans[cid] : null;
+        if (!plan) {
+            banner.classList.add('hidden');
+            return;
+        }
+        const bandNames = { b45: 'Band 4.5–5.0', b6: 'Band 6.0', b7: 'Band 7.0', b8: 'Band 8.0+' };
+        const titleEl = document.getElementById('courseDailyNudgeTitle');
+        const subEl = document.getElementById('courseDailyNudgeSub');
+        const doneCount = Array.isArray(plan.completedDays) ? plan.completedDays.length : 0;
+        if (titleEl) titleEl.textContent = `Lộ trình ${bandNames[cid] || cid} · Bài Ngày ${plan.currentDay}/${plan.totalDays} sẵn sàng`;
+        if (subEl) subEl.textContent = `Đã hoàn thành ${doneCount} ngày · Bấm để nạp từ hôm nay vào Flashcard.`;
+        banner.classList.remove('hidden');
+    }
+
+    function pickOnboardingBand(courseId) {
+        try {
+            localStorage.setItem(ONBOARD_KEY, '1');
+            localStorage.setItem(ACTIVE_COURSE_KEY, courseId);
+        } catch (e) {}
+        const modal = document.getElementById('bandOnboardingModal');
+        if (modal) modal.classList.add('hidden');
+        if (typeof window.switchPrimaryTab === 'function') window.switchPrimaryTab('courses');
+        loadCatalog().then(() => {
+            openCourse(courseId);
+            updateDailyCourseNudge();
+        });
+    }
+
+    function dismissOnboarding() {
+        try { localStorage.setItem(ONBOARD_KEY, '1'); } catch (e) {}
+        const modal = document.getElementById('bandOnboardingModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function openActiveOrFirst() {
+        let cid = 'b45';
+        try { cid = localStorage.getItem(ACTIVE_COURSE_KEY) || 'b45'; } catch (e) {}
+        if (typeof window.switchPrimaryTab === 'function') window.switchPrimaryTab('courses');
+        loadCatalog().then(() => openCourse(cid));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        updateDailyCourseNudge();
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const already = localStorage.getItem(ONBOARD_KEY);
+            if (!already && !params.get('auth')) {
+                const modal = document.getElementById('bandOnboardingModal');
+                if (modal) setTimeout(() => modal.classList.remove('hidden'), 450);
+            }
+        } catch (e) {}
+    });
+
     window.VocabCourses = {
         onEnterTab: loadCatalog,
         openCourse,
         closeCourseDetail,
+        pickOnboardingBand,
+        dismissOnboarding,
+        openActiveOrFirst,
+        updateDailyCourseNudge,
         setMode(mode) {
             const c = getCourse(state.activeCourseId);
             if (!c) return;
