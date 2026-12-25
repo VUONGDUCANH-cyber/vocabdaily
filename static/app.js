@@ -2402,11 +2402,9 @@
             const deckLen = vocabDeck.length;
             const step1Stage = shuffleArray(batch).map(w => {
                 const hasEx = Boolean(matchWordInExample(w.example, w.word));
-                let step1Type = 'word_bank';
-                if (hasEx) {
-                    step1Type = (deckLen >= 4 && Math.random() < 0.6) ? 'context_mcq' : 'word_bank';
-                } else if (deckLen >= 4) {
-                    step1Type = 'meaning_to_word_mcq';
+                let step1Type = 'meaning_ghost_easy';
+                if (deckLen >= 4) {
+                    step1Type = (hasEx && Math.random() < 0.45) ? 'context_mcq' : 'meaning_to_word_mcq';
                 }
                 return { wordObj: w, stage: 'learn_level1', forcedType: step1Type, isRetry: false, retryTier: 1, avoidType: null };
             });
@@ -2741,27 +2739,24 @@
 
             let candidates = [];
             if (level === 1) {
-                if (exMatch) {
-                    if (deckLen >= 4) candidates.push({ type: 'context_mcq', weight: 60 });
-                    candidates.push({ type: 'word_bank', weight: 40 });
-                } else {
-                    if (deckLen >= 4) candidates.push({ type: 'meaning_to_word_mcq', weight: 65 });
-                    candidates.push({ type: 'meaning_ghost_easy', weight: 35 });
-                }
+                if (deckLen >= 4) candidates.push({ type: 'meaning_to_word_mcq', weight: 45 });
+                if (exMatch && deckLen >= 4) candidates.push({ type: 'context_mcq', weight: 35 });
+                if (deckLen >= 3) candidates.push({ type: 'audio_to_meaning', weight: 20 });
+                if (candidates.length === 0) candidates.push({ type: 'meaning_ghost_easy', weight: 100 });
             } else if (level === 2) {
-                if (deckLen >= 4) candidates.push({ type: 'meaning_to_word_mcq', weight: 35 });
-                candidates.push({ type: 'meaning_ghost_easy', weight: 50 });
-                if (deckLen >= 3) candidates.push({ type: 'audio_to_meaning', weight: 15 });
+                candidates.push({ type: 'meaning_ghost_easy', weight: 45 });
+                if (wordLen >= 3) candidates.push({ type: 'scramble_letters', weight: 30 });
+                if (exMatch) candidates.push({ type: 'word_bank', weight: 25 });
             } else if (level === 3) {
-                if (exMatch && deckLen >= 4) candidates.push({ type: 'context_word_mcq', weight: 30 });
-                if (wordLen >= 3) candidates.push({ type: 'scramble_letters', weight: 25 });
+                if (exMatch && deckLen >= 4) candidates.push({ type: 'context_word_mcq', weight: 35 });
                 candidates.push({ type: 'meaning_ghost_hard', weight: 35 });
-                if (deckLen >= 3) candidates.push({ type: 'meaning_to_audio', weight: 10 });
+                if (exMatch) candidates.push({ type: 'word_bank', weight: 15 });
+                if (deckLen >= 3) candidates.push({ type: 'meaning_to_audio', weight: 15 });
             } else if (level === 4) {
-                if (exWords >= 5) candidates.push({ type: 'sentence_order', weight: 15 });
+                if (exWords >= 5) candidates.push({ type: 'sentence_order', weight: 20 });
                 if (exMatch) {
                     candidates.push({ type: 'context_ghost', weight: 35 });
-                    if (deckLen >= 4) candidates.push({ type: 'context_word_mcq', weight: 30 });
+                    if (deckLen >= 4) candidates.push({ type: 'context_word_mcq', weight: 25 });
                     if (deckLen >= 3) candidates.push({ type: 'context_to_audio', weight: 20 });
                 } else {
                     candidates.push({ type: 'meaning_blank', weight: 60 });
@@ -3246,7 +3241,9 @@
                 if (tileWrap) tileWrap.classList.remove('hidden');
 
                 if (exType === 'word_bank') {
-                    meaningEl.textContent = 'Ghép thẻ từ đúng vào chỗ trống';
+                    meaningEl.textContent = effectiveLvl <= 2
+                        ? `Ghép thẻ từ đúng với nghĩa "${currentWordObj.meaning}" (${currentWordObj.pos})`
+                        : 'Ghép thẻ từ đúng vào chỗ trống';
                     renderBlankSentence();
                 } else if (exType === 'scramble_letters') {
                     meaningEl.textContent = `${currentWordObj.meaning} (${currentWordObj.pos})`;
