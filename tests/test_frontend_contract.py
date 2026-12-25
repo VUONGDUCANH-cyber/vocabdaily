@@ -225,6 +225,11 @@ class TestFrontendContract(unittest.TestCase):
             'onchange="onWritingConfigChange(false)"',
             'id="writingDifficultySelect"',
             'id="writingPromptMeta"',
+            'id="btnToggleWritingPicker"',
+            'id="writingWordPickerPanel"',
+            'id="writingWordPickerList"',
+            'id="writingWordSearch"',
+            '<option value="ALL">Tất cả chủ đề</option>',
             '<option value="3">3 từ</option>',
             '<option value="5" selected>5 từ</option>',
             '<option value="7">7 từ</option>',
@@ -243,6 +248,9 @@ class TestFrontendContract(unittest.TestCase):
             "function getWritingConfig(",
             "function restoreWritingConfig(",
             "function onWritingConfigChange(",
+            "function toggleWritingWordPicker(",
+            "function toggleWritingWordSelection(",
+            "function renderWritingWordPicker(",
             "metaEl.textContent =",
         ):
             self.assertIn(js_sym, self.html, f"Missing writing config JS symbol: {js_sym}")

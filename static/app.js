@@ -1864,7 +1864,7 @@
             const configs = [
                 { id: 'reviewTopicSelect', allLabel: 'Tất cả chủ đề' },
                 { id: 'learnTopicSelect', allLabel: 'Tất cả chủ đề' },
-                { id: 'writingTopicSelect', allLabel: 'Tự chọn từ cần luyện' },
+                { id: 'writingTopicSelect', allLabel: 'Tất cả chủ đề' },
                 { id: 'notebookTopicFilter', allLabel: 'Tất cả chủ đề' }
             ];
             configs.forEach(cfg => {
@@ -4977,33 +4977,34 @@
         // 11. TAB LUYỆN VIẾT & AI CHẤM LỖI NGỮ PHÁP / TỪ VỰNG
         // =========================================================================
         const WRITING_WORD_COUNTS = new Set([3, 5, 7, 10]);
+        const WRITING_MAX_MANUAL_WORDS = 15;
         const WRITING_LENGTH_SPECS = {
             short: {
-                label: 'Ngắn (50–80 từ)',
+                label: 'Ngắn',
                 prompt: '50–80 Vietnamese words (3–4 concise sentences)'
             },
             medium: {
-                label: 'Trung bình (90–140 từ)',
+                label: 'Trung bình',
                 prompt: '90–140 Vietnamese words (5–6 coherent sentences)'
             },
             long: {
-                label: 'Dài (150–220 từ)',
+                label: 'Dài',
                 prompt: '150–220 Vietnamese words (7–9 well-developed sentences)'
             }
         };
         const WRITING_DIFFICULTY_SPECS = {
             basic: {
-                label: 'Cơ bản (A2–B1)',
+                label: 'Cơ bản',
                 cefr: 'A2–B1',
                 prompt: 'CEFR A2–B1 level (simple, clear sentences in everyday communication contexts, easy to express in English)'
             },
             intermediate: {
-                label: 'Trung cấp (B2)',
+                label: 'Trung cấp',
                 cefr: 'B2',
                 prompt: 'CEFR B2 level (natural compound sentences in study/workplace contexts with clear flow and coherence)'
             },
             advanced: {
-                label: 'Học thuật / IELTS (C1)',
+                label: 'Học thuật / IELTS',
                 cefr: 'C1 IELTS',
                 prompt: 'CEFR C1 / IELTS Academic level (formal academic tone, sharp argumentation, complex sentence structures and advanced collocations)'
             }
@@ -5054,27 +5055,132 @@
             }
         }
 
+        function getWritingTopicPool() {
+            const topicVal = document.getElementById('writingTopicSelect')?.value || 'ALL';
+            return topicVal === 'ALL'
+                ? [...vocabDeck]
+                : vocabDeck.filter(w => (w.topic || 'Chưa phân loại') === topicVal);
+        }
+
+        function isWritingWordSelected(wordObj) {
+            const targetKey = String(wordObj.word || '').trim().toLowerCase();
+            return writingSelectedWords.some(w =>
+                (w.id !== undefined && wordObj.id !== undefined && String(w.id) === String(wordObj.id)) ||
+                String(w.word || '').trim().toLowerCase() === targetKey
+            );
+        }
+
         function renderWritingTargetChips() {
             const chipsEl = document.getElementById('writingTargetChips');
+            const countEl = document.getElementById('writingSelectedCount');
+            if (countEl) countEl.textContent = String(writingSelectedWords.length);
             if (!chipsEl) return;
-            chipsEl.innerHTML = writingSelectedWords.map(w => `
-                <span class="px-3 py-1 rounded-full bg-white border border-amber-300 text-xs font-extrabold text-neutral-800">
-                    ${escapeHtml(w.word)} <span class="font-bold text-amber-700">(${escapeHtml(w.meaning)})</span>
+            if (writingSelectedWords.length === 0) {
+                chipsEl.innerHTML = `<span class="text-xs font-semibold text-neutral-500">Chưa chọn từ nào — bấm "Chọn từ" hoặc "Đổi nhóm từ".</span>`;
+                return;
+            }
+            chipsEl.innerHTML = writingSelectedWords.map((w, idx) => `
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-amber-300 text-xs font-extrabold text-neutral-800">
+                    <span>${escapeHtml(w.word)} <span class="font-bold text-amber-700">(${escapeHtml(w.meaning)})</span></span>
+                    <button type="button" data-remove-writing-idx="${idx}" aria-label="Bỏ từ ${escapeHtml(w.word)}" class="text-neutral-400 hover:text-rose-600 font-black leading-none px-0.5">×</button>
                 </span>
             `).join('');
         }
 
-        function pickWritingWords() {
+        function renderWritingWordPicker() {
+            const panel = document.getElementById('writingWordPickerPanel');
+            const listEl = document.getElementById('writingWordPickerList');
+            const headingEl = document.getElementById('writingPickerHeading');
+            if (!panel || !listEl || panel.classList.contains('hidden')) return;
+
             const topicVal = document.getElementById('writingTopicSelect')?.value || 'ALL';
-            const pool = topicVal === 'ALL'
-                ? [...vocabDeck]
-                : vocabDeck.filter(w => (w.topic || 'Chưa phân loại') === topicVal);
+            const pool = getWritingTopicPool();
+            const q = String(document.getElementById('writingWordSearch')?.value || '').trim().toLowerCase();
+            const filtered = q
+                ? pool.filter(w =>
+                    String(w.word || '').toLowerCase().includes(q) ||
+                    String(w.meaning || '').toLowerCase().includes(q)
+                )
+                : pool;
+
+            if (headingEl) {
+                const topicTitle = topicVal === 'ALL' ? 'Tất cả chủ đề' : topicVal;
+                headingEl.textContent = `${topicTitle} · ${pool.length} từ (chọn tối đa ${WRITING_MAX_MANUAL_WORDS})`;
+            }
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `<span class="text-xs font-semibold text-neutral-500">Không có từ nào phù hợp trong chủ đề này.</span>`;
+                return;
+            }
+
+            listEl.innerHTML = filtered.slice(0, 120).map(w => {
+                const selected = isWritingWordSelected(w);
+                const cls = selected
+                    ? 'bg-[#FACC15] border-[#111111] text-[#111111]'
+                    : 'bg-white border-neutral-300 text-neutral-700 hover:border-[#111111]';
+                return `
+                    <button type="button" data-pick-writing-id="${escapeHtml(String(w.id))}" class="px-2.5 py-1.5 rounded-xl border text-xs font-bold transition ${cls}">
+                        ${selected ? '✓ ' : ''}${escapeHtml(w.word)} <span class="opacity-75 font-semibold">· ${escapeHtml(w.meaning)}</span>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function toggleWritingWordPicker(forceOpen = null) {
+            const panel = document.getElementById('writingWordPickerPanel');
+            const btn = document.getElementById('btnToggleWritingPicker');
+            if (!panel) return;
+            const willOpen = forceOpen !== null ? Boolean(forceOpen) : panel.classList.contains('hidden');
+            panel.classList.toggle('hidden', !willOpen);
+            if (btn) btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+            if (willOpen) renderWritingWordPicker();
+            playSfx('click');
+        }
+
+        function toggleWritingWordSelection(wordId) {
+            const wordObj = vocabDeck.find(w => String(w.id) === String(wordId));
+            if (!wordObj) return;
+            const idx = writingSelectedWords.findIndex(w =>
+                (w.id !== undefined && String(w.id) === String(wordObj.id)) ||
+                String(w.word || '').trim().toLowerCase() === String(wordObj.word || '').trim().toLowerCase()
+            );
+            if (idx >= 0) {
+                writingSelectedWords.splice(idx, 1);
+            } else {
+                if (writingSelectedWords.length >= WRITING_MAX_MANUAL_WORDS) {
+                    showToast(`Chỉ nên chọn tối đa ${WRITING_MAX_MANUAL_WORDS} từ mỗi đoạn văn.`, 'warning');
+                    return;
+                }
+                writingSelectedWords.push(wordObj);
+            }
+            playSfx('click');
+            renderWritingTargetChips();
+            renderWritingWordPicker();
+        }
+
+        function clearWritingSelectedWords() {
+            writingSelectedWords = [];
+            playSfx('click');
+            renderWritingTargetChips();
+            renderWritingWordPicker();
+        }
+
+        function onWritingTopicChange() {
+            const searchEl = document.getElementById('writingWordSearch');
+            if (searchEl) searchEl.value = '';
+            pickWritingWords();
+            renderWritingWordPicker();
+        }
+
+        function pickWritingWords() {
+            const pool = getWritingTopicPool();
             const config = getWritingConfig();
             const targetCount = Math.min(pool.length, config.wordCount);
 
             if (targetCount <= 0) {
                 writingSelectedWords = [];
                 renderWritingTargetChips();
+                renderWritingWordPicker();
                 return;
             }
 
@@ -5090,7 +5196,27 @@
             }
             writingSelectedWords = picked.slice(0, targetCount);
             renderWritingTargetChips();
+            renderWritingWordPicker();
         }
+
+        document.addEventListener('click', (e) => {
+            const removeBtn = e.target.closest('[data-remove-writing-idx]');
+            if (removeBtn) {
+                const idx = Number(removeBtn.getAttribute('data-remove-writing-idx'));
+                if (!Number.isNaN(idx) && idx >= 0 && idx < writingSelectedWords.length) {
+                    writingSelectedWords.splice(idx, 1);
+                    playSfx('click');
+                    renderWritingTargetChips();
+                    renderWritingWordPicker();
+                }
+                return;
+            }
+            const pickBtn = e.target.closest('[data-pick-writing-id]');
+            if (pickBtn) {
+                const wordId = pickBtn.getAttribute('data-pick-writing-id');
+                if (wordId) toggleWritingWordSelection(wordId);
+            }
+        });
 
         async function generateVietnamesePrompt() {
             if (writingSelectedWords.length === 0) pickWritingWords();
