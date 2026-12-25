@@ -388,10 +388,10 @@
                                 <div id="reviewModeSelector" class="text-center space-y-1">
                                     <div class="bento-pill inline-flex flex-wrap items-center justify-center gap-1 p-1 rounded-xl">
                                         <button type="button" data-mode="typing" onclick="setReviewMode('typing')" class="mode-pill is-active px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5">
-                                            <svg class="ic" aria-hidden="true"><use href="#i-pen-line"/></svg> Gõ chữ (5 cấp)
+                                            <svg class="ic" aria-hidden="true"><use href="#i-pen-line"/></svg> Gõ chữ
                                         </button>
                                         <button type="button" id="btnModeChoice" data-mode="choice" onclick="setReviewMode('choice')" class="mode-pill px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5">
-                                            <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Trắc nghiệm 4 đáp án
+                                            <svg class="ic" aria-hidden="true"><use href="#i-check"/></svg> Trắc nghiệm
                                         </button>
                                     </div>
                                     <p id="choiceDisabledHint" class="hidden text-[11px] font-bold text-amber-700">
@@ -794,7 +794,7 @@
 
                             <div class="pt-1 flex flex-wrap items-center justify-center gap-3">
                                 <button type="button" id="btnStartLearnNew" onclick="startLearnNewSession()" class="btn-primary px-7 py-3 text-sm font-extrabold inline-flex items-center gap-2">
-                                    <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg> Học từ mới ngay (Flashcard + Cấp 1)
+                                    <svg class="ic" aria-hidden="true"><use href="#i-book-open"/></svg> Học từ mới ngay
                                 </button>
                             </div>
                         </div>
@@ -857,8 +857,8 @@
                         <input id="scannerTopicInput" type="text" value="Bài đọc mới" placeholder="Tên chủ đề lưu từ..."
                             class="sm:col-span-5 px-4 py-2.5 rounded-2xl bg-white border-2 border-neutral-200 text-xs sm:text-sm font-bold focus:outline-none focus:border-[#ff9600]">
                         <select id="scannerDepthSelect" class="sm:col-span-4 px-3.5 py-2.5 rounded-2xl bg-white border-2 border-neutral-200 text-xs sm:text-sm font-extrabold text-neutral-700 focus:outline-none focus:border-[#ff9600]">
-                            <option value="deep">Chuyên sâu (18–35 từ & cụm từ)</option>
-                            <option value="normal">Tiêu chuẩn (10–15 từ chính)</option>
+                            <option value="deep">Chuyên sâu</option>
+                            <option value="normal">Tiêu chuẩn</option>
                         </select>
                         <button type="button" id="btnRunAiScan" onclick="runAiPassageScan()" class="sm:col-span-3 btn-primary py-2.5 px-4 rounded-2xl text-xs sm:text-sm font-extrabold">
                             <svg class="ic" aria-hidden="true"><use href="#i-sparkles"/></svg> Quét ngay
@@ -938,17 +938,17 @@
                         <div>
                             <label for="writingLengthSelect" class="block text-[11px] font-extrabold text-amber-800 uppercase mb-1">Độ dài đoạn văn</label>
                             <select id="writingLengthSelect" onchange="onWritingConfigChange(false)" class="bento-input w-full px-3 py-2 rounded-2xl text-xs font-extrabold">
-                                <option value="short">Ngắn (50–80 từ)</option>
-                                <option value="medium" selected>Trung bình (90–140 từ)</option>
-                                <option value="long">Dài (150–220 từ)</option>
+                                <option value="short">Ngắn</option>
+                                <option value="medium" selected>Trung bình</option>
+                                <option value="long">Dài</option>
                             </select>
                         </div>
                         <div>
                             <label for="writingDifficultySelect" class="block text-[11px] font-extrabold text-amber-800 uppercase mb-1">Độ khó văn bản</label>
                             <select id="writingDifficultySelect" onchange="onWritingConfigChange(false)" class="bento-input w-full px-3 py-2 rounded-2xl text-xs font-extrabold">
-                                <option value="basic">Cơ bản (A2–B1)</option>
-                                <option value="intermediate" selected>Trung cấp (B2)</option>
-                                <option value="advanced">Học thuật / IELTS (C1)</option>
+                                <option value="basic">Cơ bản</option>
+                                <option value="intermediate" selected>Trung cấp</option>
+                                <option value="advanced">Học thuật / IELTS</option>
                             </select>
                         </div>
                     </div>

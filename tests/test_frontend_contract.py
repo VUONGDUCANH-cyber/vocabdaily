@@ -229,12 +229,12 @@ class TestFrontendContract(unittest.TestCase):
             '<option value="5" selected>5 từ</option>',
             '<option value="7">7 từ</option>',
             '<option value="10">10 từ</option>',
-            '<option value="short">Ngắn (50–80 từ)</option>',
-            '<option value="medium" selected>Trung bình (90–140 từ)</option>',
-            '<option value="long">Dài (150–220 từ)</option>',
-            '<option value="basic">Cơ bản (A2–B1)</option>',
-            '<option value="intermediate" selected>Trung cấp (B2)</option>',
-            '<option value="advanced">Học thuật / IELTS (C1)</option>',
+            '<option value="short">Ngắn</option>',
+            '<option value="medium" selected>Trung bình</option>',
+            '<option value="long">Dài</option>',
+            '<option value="basic">Cơ bản</option>',
+            '<option value="intermediate" selected>Trung cấp</option>',
+            '<option value="advanced">Học thuật / IELTS</option>',
         ):
             self.assertIn(marker, self.shell, f"Missing writing selector marker in vocab_quiz.html: {marker}")
 
