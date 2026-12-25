@@ -74,13 +74,45 @@ def get_exam_by_id(exam_id: str, base_dir: Optional[str] = None) -> Optional[dic
 def compute_rank_tier(rp: int, global_rank_pos: Optional[int] = None) -> dict[str, Any]:
     score = max(0, int(rp or 0))
     if score >= 2000 and global_rank_pos is not None and 1 <= int(global_rank_pos) <= 100:
-        return dict(RANK_TIERS[7])  # Immortal (Top 100 with RP >= 2000)
+        info = dict(RANK_TIERS[7])  # Immortal (Top 100 with RP >= 2000)
+        info["division"] = ""
+        info["divisionLabel"] = "Immortal"
+        info["divMinRp"] = 2000
+        info["divMaxRp"] = None
+        return info
     if score >= 2000:
-        return dict(RANK_TIERS[6])  # Grandmaster
+        info = dict(RANK_TIERS[6])  # Grandmaster
+        info["division"] = ""
+        info["divisionLabel"] = "Đại Kiện Tướng"
+        info["divMinRp"] = 2000
+        info["divMaxRp"] = None
+        return info
+    matched = dict(RANK_TIERS[0])
     for info in RANK_TIERS[:6]:
         if info["minRp"] <= score <= (info["maxRp"] if info["maxRp"] is not None else 10**9):
-            return dict(info)
-    return dict(RANK_TIERS[0])
+            matched = dict(info)
+            break
+
+    # Sub-divide Tiers 1-6 into III -> II -> I (~2-5 wins per promotion) so players feel fast progress
+    t_min = int(matched["minRp"])
+    t_max = int(matched["maxRp"])
+    span = (t_max - t_min) + 1
+    step = span // 3
+    b1 = t_min + step - 1
+    b2 = t_min + step * 2 - 1
+    if score <= b1:
+        div, d_min, d_max = "III", t_min, b1
+    elif score <= b2:
+        div, d_min, d_max = "II", b1 + 1, b2
+    else:
+        div, d_min, d_max = "I", b2 + 1, t_max
+
+    base_name = matched["label"].split(" ", 1)[1] if " " in matched["label"] else matched["label"]
+    matched["division"] = div
+    matched["divisionLabel"] = f"{base_name} {div}"
+    matched["divMinRp"] = d_min
+    matched["divMaxRp"] = d_max
+    return matched
 
 
 def strip_answers_for_client(exam: dict[str, Any]) -> dict[str, Any]:

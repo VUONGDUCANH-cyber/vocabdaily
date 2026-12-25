@@ -295,6 +295,7 @@ main.bg-white {
 }
 
 .bg-cloud { display: none !important; }
+body.is-focus-mode #topKpiStrip { display: none !important; }
 
 .drawer-speak-btn {
     background-color: #FFFFFF !important;

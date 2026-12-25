@@ -36,8 +36,14 @@ class TestIeltsArena(unittest.TestCase):
             self.assertNotIn("answers", client_copy)
 
     def test_immortal_tier_requires_2000_rp_and_top_100(self):
-        self.assertEqual(compute_rank_tier(0, 1)["key"], "bronze")
+        b3 = compute_rank_tier(0, 1)
+        b2 = compute_rank_tier(70, 1)
+        b1 = compute_rank_tier(150, 1)
+        self.assertEqual((b3["key"], b3["division"]), ("bronze", "III"))
+        self.assertEqual((b2["key"], b2["division"]), ("bronze", "II"))
+        self.assertEqual((b1["key"], b1["division"]), ("bronze", "I"))
         self.assertEqual(compute_rank_tier(1999, 1)["key"], "master")
+        self.assertEqual(compute_rank_tier(1999, 1)["division"], "I")
         self.assertEqual(compute_rank_tier(2000, 100)["key"], "immortal")
         self.assertEqual(compute_rank_tier(2500, 1)["key"], "immortal")
         self.assertEqual(compute_rank_tier(2000, 101)["key"], "grandmaster")

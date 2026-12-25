@@ -184,43 +184,82 @@
         </div>
     </header>
 
-    <!-- Main 3-Column Container -->
-    <div id="appThreeColShell" class="relative z-10 max-w-7xl mx-auto px-3 sm:px-6 py-6 pb-28 md:pb-14 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Main Single-Focus Container (Layout 1: Top 4-KPI Strip + Wide Center Column) -->
+    <div id="appThreeColShell" class="relative z-10 max-w-5xl mx-auto px-3 sm:px-6 py-5 pb-28 md:pb-14 space-y-5">
 
-        <!-- Left Sidebar (Desktop) -->
-        <aside class="hidden lg:flex lg:col-span-3 xl:col-span-2 flex-col gap-4 sticky top-20" aria-label="Phím tắt và hướng dẫn">
-            <div class="bento-card p-4 space-y-3">
-                <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#ff9600]">
+        <!-- Top 4-Card Horizontal KPI Strip (replaces 3-column sidebars; auto-hidden in Focus Mode) -->
+        <section id="topKpiStrip" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5" aria-label="Thống kê nhanh và phím tắt">
+            <!-- KPI 1: Daily Goal Ring -->
+            <div class="bento-card p-3.5 flex items-center justify-between gap-2">
+                <div class="space-y-0.5 min-w-0">
+                    <div class="text-[11px] font-extrabold text-neutral-500">Mục tiêu từ đã thuộc</div>
+                    <div id="goalProgressText" class="text-lg font-extrabold text-primary-token truncate">0 / 15 từ</div>
+                    <div class="flex items-center gap-1.5 pt-0.5 flex-wrap">
+                        <button type="button" onclick="openGoalModal()" class="text-[11px] font-extrabold text-primary-token hover:underline">Đổi mục tiêu</button>
+                        <span class="text-neutral-300">•</span>
+                        <span class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-amber-600">
+                            <svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg>
+                            <span id="dayStreakNum">0</span> ngày
+                        </span>
+                    </div>
+                    <div id="streakShieldBadge" class="hidden text-[10px] font-extrabold text-emerald-700">🛡️ Khiên bảo vệ chuỗi sẵn sàng</div>
+                </div>
+                <div id="goalRing" class="relative w-12 h-12 shrink-0 flex items-center justify-center" aria-label="Tiến độ mục tiêu hằng ngày">
+                    <svg class="w-12 h-12 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
+                        <circle cx="32" cy="32" r="26" fill="none" stroke="var(--color-muted)" stroke-width="6"/>
+                        <circle id="goalRingArc" cx="32" cy="32" r="26" fill="none" stroke="var(--color-accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36" style="transition: stroke-dashoffset 0.4s ease;"/>
+                    </svg>
+                    <span id="goalRingPct" class="absolute text-[10px] font-extrabold">0%</span>
+                </div>
+            </div>
+
+            <!-- KPI 2: Total Words -->
+            <div class="bento-card p-3.5 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                    <div class="text-[11px] font-extrabold text-neutral-500">Tổng sổ tay</div>
+                    <div id="sideTotalWords" class="text-xl font-extrabold text-primary-token mt-0.5">29 từ</div>
+                    <div id="sideMasteredWords" class="text-[11px] font-bold text-accent-token mt-0.5">0 từ nhớ sâu</div>
+                </div>
+                <div class="w-10 h-10 rounded-xl bg-amber-50 border-2 border-[#111111] text-[#E04F16] flex items-center justify-center shrink-0">
+                    <svg class="ic ic-lg" aria-hidden="true"><use href="#i-notebook"/></svg>
+                </div>
+            </div>
+
+            <!-- KPI 3: Streak & Mascot Tip -->
+            <button type="button" onclick="petMochiMascot()" class="bento-card bento-card-interactive p-3.5 text-left flex flex-col justify-between gap-1.5">
+                <div class="flex items-center justify-between gap-2 w-full">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <img src="/static/mascot/mascot_streak.jpg" alt="Chuỗi học tập" class="w-9 h-9 rounded-xl bg-white p-0.5 border border-[#111111] object-contain shrink-0">
+                        <span class="text-[11px] font-extrabold text-neutral-500 leading-tight">Chuỗi đúng</span>
+                    </div>
+                    <span class="inline-flex items-center gap-1 text-lg font-extrabold text-[#15803D] shrink-0">
+                        <span id="sideStreakNum">0</span>
+                        <svg class="ic text-[#E04F16]" aria-hidden="true"><use href="#i-flame"/></svg>
+                    </span>
+                </div>
+                <p id="mochiTipBubble" class="text-[11px] font-semibold text-neutral-500 truncate w-full">
+                    Nhấn để xem gợi ý học tập
+                </p>
+            </button>
+
+            <!-- KPI 4: Compact Keyboard Shortcuts -->
+            <div class="bento-card p-3.5 flex flex-col justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 text-[11px] font-extrabold text-primary-token">
                     <svg class="ic" aria-hidden="true"><use href="#i-lightbulb"/></svg>
                     <span>Phím tắt khi ôn</span>
                 </div>
-                <div class="space-y-2 text-xs font-semibold text-neutral-500">
-                    <div class="flex items-center justify-between gap-1"><span>Phát âm</span><kbd class="px-2 py-0.5 rounded-lg bento-pill text-[11px] font-bold">Tab</kbd></div>
-                    <div class="flex items-center justify-between gap-1"><span>Chậm 0.7x</span><kbd class="px-2 py-0.5 rounded-lg bento-pill text-[11px] font-bold">Shift+Tab</kbd></div>
-                    <div class="flex items-center justify-between gap-1"><span>Mở 1 chữ</span><kbd class="px-2 py-0.5 rounded-lg bento-pill text-[11px] font-bold">↑</kbd></div>
-                    <div class="flex items-center justify-between gap-1"><span>Kiểm tra</span><kbd class="px-2 py-0.5 rounded-lg bento-pill text-[11px] font-bold">Enter</kbd></div>
-                    <div class="flex items-center justify-between gap-1"><span>Xem đáp án</span><kbd class="px-2 py-0.5 rounded-lg bento-pill text-[11px] font-bold">Esc</kbd></div>
+                <div class="flex flex-wrap items-center gap-1 text-[10px] font-bold text-neutral-600">
+                    <kbd class="px-1.5 py-0.5 rounded bento-pill">Tab</kbd><span>nghe</span>
+                    <kbd class="px-1.5 py-0.5 rounded bento-pill">↑</kbd><span>mở chữ</span>
+                    <kbd class="px-1.5 py-0.5 rounded bento-pill">Enter</kbd><span>kiểm tra</span>
+                    <kbd class="px-1.5 py-0.5 rounded bento-pill">Esc</kbd><span>đáp án</span>
+                    <kbd class="px-1.5 py-0.5 rounded bento-pill">F</kbd><span>tập trung</span>
                 </div>
             </div>
+        </section>
 
-            <div class="bento-card p-4 space-y-2.5">
-                <div class="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[#46a302]">
-                    <svg class="ic" aria-hidden="true"><use href="#i-layers"/></svg>
-                    <span>5 cấp thông thạo</span>
-                </div>
-                <ul class="space-y-1.5 text-[11px] font-bold text-neutral-500">
-                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-neutral-400 shrink-0"></span>Cấp 0: Từ mới (Flashcard)</li>
-                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#EF4444] shrink-0"></span>Cấp 1: Mới học</li>
-                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#F59E0B] shrink-0"></span>Cấp 2: Quen mặt chữ</li>
-                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#38BDF8] shrink-0"></span>Cấp 3: Ghép &amp; gõ</li>
-                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#3B82F6] shrink-0"></span>Cấp 4: Ngữ cảnh</li>
-                    <li class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#1E3A8A] shrink-0"></span>Cấp 5: Nhớ sâu</li>
-                </ul>
-            </div>
-        </aside>
-
-        <!-- Center Main Column -->
-        <main class="lg:col-span-6 xl:col-span-8 bg-white rounded-3xl border border-neutral-200/80 shadow-sm p-4 sm:p-7 min-h-[calc(100vh-7rem)] space-y-5">
+        <!-- Center Main Column (Full Width) -->
+        <main class="w-full bg-white rounded-2xl border-2 border-[#111111] p-4 sm:p-7 min-h-[calc(100vh-14rem)] space-y-5">
 
             <!-- Sub-tab Bar for "Học tập" (Học từ mới / Chủ đề / Quét AI) -->
             <div id="studySubTabs" class="hidden flex items-center justify-center gap-1.5 border-b border-neutral-200/80 pb-3" role="tablist" aria-label="Chế độ Học tập">
@@ -250,28 +289,12 @@
                     <svg class="ic" aria-hidden="true"><use href="#i-pen-line"/></svg>
                     <span>Luyện viết</span>
                 </button>
-                <a href="/arena" class="brutal-arena-nav-btn px-4 py-2 text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5">
-                    <svg class="ic" aria-hidden="true"><use href="#i-trophy"/></svg>
-                    <span>Đấu trường IELTS</span>
-                </a>
             </div>
 
             <!-- ================= TAB 1: ÔN TẬP (REVIEW + QUIZ) ================= -->
             <section id="tab-review" class="tab-section">
                 <!-- Center Dashboard View -->
                 <div id="reviewDashboard" class="space-y-5">
-                    <!-- Dedicated Black & Acid-Yellow Game Arena Portal Banner -->
-                    <div class="brutal-arena-banner p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div class="space-y-1">
-                            <span class="inline-block px-2.5 py-0.5 bg-[#FACC15] text-[#111111] text-[11px] font-extrabold rounded">ĐẤU TRƯỜNG IELTS READING SOLO</span>
-                            <h2 class="text-lg sm:text-xl font-extrabold text-white leading-tight">20 phút đọc hiểu · 8 Bậc Rank · Top 100 Immortal</h2>
-                            <p class="text-xs font-semibold text-zinc-300">Trang đấu riêng giao diện Game: 36 đề chuẩn hóa, bôi 4 màu &amp; nối ghi chú thẳng sang câu hỏi.</p>
-                        </div>
-                        <a href="/arena" class="brutal-arena-cta px-5 py-3 text-xs sm:text-sm text-center whitespace-nowrap shrink-0">
-                            Vào trang Đấu trường →
-                        </a>
-                    </div>
-
                     <!-- Resume Interrupted Session Banner -->
                     <div id="resumeSessionBanner" class="hidden resume-session-banner rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4" role="region" aria-label="Phiên học đang dang dở">
                         <div class="flex items-center gap-3.5 min-w-0 w-full sm:w-auto">
@@ -1177,64 +1200,6 @@
                 <div id="deckListContainer" class="space-y-2.5"></div>
             </section>
         </main>
-
-        <!-- Right Sidebar (Desktop) -->
-        <aside class="hidden lg:flex lg:col-span-3 xl:col-span-2 flex-col gap-4 sticky top-20" aria-label="Thống kê và mục tiêu">
-            <!-- Daily Goal Ring Card -->
-            <div class="bento-card p-4 flex items-center justify-between gap-2">
-                <div class="space-y-1 min-w-0">
-                    <div class="text-[11px] font-bold text-neutral-500">Mục tiêu từ đã thuộc</div>
-                    <div id="goalProgressText" class="text-lg font-extrabold text-primary-token truncate">0 / 15 từ</div>
-                    <div class="flex items-center gap-1.5 pt-0.5 flex-wrap">
-                        <button type="button" onclick="openGoalModal()" class="text-[11px] font-extrabold text-primary-token hover:underline">
-                            Đổi mục tiêu
-                        </button>
-                        <span class="text-neutral-300">•</span>
-                        <span class="inline-flex items-center gap-0.5 text-[11px] font-extrabold text-amber-600">
-                            <svg class="ic" aria-hidden="true"><use href="#i-flame"/></svg>
-                            <span id="dayStreakNum">0</span> ngày
-                        </span>
-                    </div>
-                    <div id="streakShieldBadge" class="hidden text-[10px] font-extrabold text-emerald-700">🛡️ Khiên bảo vệ chuỗi sẵn sàng</div>
-                </div>
-                <div id="goalRing" class="relative w-14 h-14 shrink-0 flex items-center justify-center" aria-label="Tiến độ mục tiêu hằng ngày">
-                    <svg class="w-14 h-14 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
-                        <circle cx="32" cy="32" r="26" fill="none" stroke="var(--color-muted)" stroke-width="6"/>
-                        <circle id="goalRingArc" cx="32" cy="32" r="26" fill="none" stroke="var(--color-accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="163.36" style="transition: stroke-dashoffset 0.4s ease;"/>
-                    </svg>
-                    <span id="goalRingPct" class="absolute text-[11px] font-extrabold">0%</span>
-                </div>
-            </div>
-
-            <!-- Total Words Card -->
-            <div class="bento-card p-4 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                    <div class="text-[11px] font-bold text-neutral-500">Tổng sổ tay</div>
-                    <div id="sideTotalWords" class="text-xl font-extrabold text-primary-token mt-0.5">29 từ</div>
-                    <div id="sideMasteredWords" class="text-[11px] font-bold text-accent-token mt-0.5">0 từ nhớ sâu</div>
-                </div>
-                <div class="w-10 h-10 rounded-2xl bg-amber-50 text-[#ff9600] flex items-center justify-center shrink-0">
-                    <svg class="ic ic-lg" aria-hidden="true"><use href="#i-notebook"/></svg>
-                </div>
-            </div>
-
-            <!-- Streak & Mochi Tip Bubble -->
-            <button type="button" onclick="petMochiMascot()" class="bento-card bento-card-interactive p-4 text-left space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                        <img src="/static/mascot/mascot_streak.jpg" alt="Chuỗi học tập" class="w-11 h-11 rounded-2xl bg-white p-0.5 shadow-xs border border-amber-100 object-contain shrink-0">
-                        <span class="text-[11px] font-bold text-neutral-500 leading-tight">Chuỗi trả lời đúng</span>
-                    </div>
-                    <span class="inline-flex items-center gap-1 text-xl font-extrabold text-[#46a302] shrink-0">
-                        <span id="sideStreakNum">0</span>
-                        <svg class="ic text-[#ff9600]" aria-hidden="true"><use href="#i-flame"/></svg>
-                    </span>
-                </div>
-                <p id="mochiTipBubble" class="text-[11px] font-semibold text-neutral-500 leading-relaxed">
-                    Nhấn để xem gợi ý học tập
-                </p>
-            </button>
-        </aside>
     </div>
 
     <!-- Mobile Bottom Navigation: 3 Primary Tabs (<768px, >=44x44px touch targets) -->

@@ -134,9 +134,10 @@
         const hudPill = document.getElementById('hudPlayerPill');
         if (hudPill) hudPill.textContent = `${prof.rp} RP`;
         const tierTag = document.getElementById('arenaHeroTierTag');
-        if (tierTag) tierTag.textContent = `TIER ${rank.tier || 1} / 8`;
+        const divSuffix = rank.division ? ` ${rank.division}` : '';
+        const cleanRankName = (window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label) + divSuffix;
+        if (tierTag) tierTag.textContent = `TIER ${rank.tier || 1} / 8${rank.division ? ` · BẬC ${rank.division}` : ''}`;
 
-        const cleanRankName = window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label;
         if (elLabel) elLabel.textContent = cleanRankName;
         if (elRp) elRp.textContent = `${prof.rp} RP`;
         if (elBand) elBand.textContent = `Band ${Number(prof.bandEstimate || 5.0).toFixed(1)}`;
@@ -146,19 +147,22 @@
         }
         if (elGuestNotice) elGuestNotice.classList.toggle('hidden', state.loggedIn);
 
-        // Render 8-Tier Rank Ladder Showcase
+        // Render 8-Tier Rank Ladder Showcase (with III -> II -> I sub-division info)
         const ladderEl = document.getElementById('arenaTierLadder');
         if (ladderEl && state.tiers.length) {
             ladderEl.innerHTML = state.tiers
                 .map((t) => {
                     const isCur = t.key === rank.key;
                     const meta = window.RankEmblems ? window.RankEmblems.meta(t.key) : { name: t.label, color: '#FACC15' };
+                    const hasDivs = t.tier <= 6;
                     const rpRange = t.key === 'immortal' ? 'Top 100 · 2000+' : (t.maxRp == null ? '2000+ RP' : `${t.minRp}–${t.maxRp} RP`);
+                    const divHint = isCur && rank.division ? `Đang ở ${rank.division}` : (hasDivs ? 'III · II · I' : 'Đỉnh cao');
                     return `
-                        <button type="button" onclick="window.IeltsArena.setRankFilter('${esc(t.key)}')" class="tier-card ${isCur ? 'is-current' : ''} p-3 flex flex-col items-center text-center gap-1.5">
+                        <button type="button" onclick="window.IeltsArena.setRankFilter('${esc(t.key)}')" class="tier-card ${isCur ? 'is-current' : ''} p-3 flex flex-col items-center text-center gap-1">
                             ${emblemSvg(t.key, 56)}
                             <div class="text-[11px] font-extrabold tracking-tight" style="color:${meta.color}">${esc(meta.name)}</div>
-                            <div class="text-[10px] font-bold text-slate-400 font-mono">${esc(rpRange)}</div>
+                            <div class="text-[10px] font-extrabold ${isCur ? 'text-[#FACC15]' : 'text-slate-300'} font-mono">${esc(divHint)}</div>
+                            <div class="text-[10px] font-bold text-slate-500 font-mono">${esc(rpRange)}</div>
                         </button>
                     `;
                 })
@@ -168,15 +172,23 @@
         if (elBar && elNext) {
             if (rank.key === 'immortal') {
                 elBar.style.width = '100%';
-                elNext.textContent = '🌌 Bạn đang ở Top 100 Immortal toàn server!';
-            } else if (rank.maxRp == null) {
+                elNext.textContent = 'Bạn đang ở Top 100 Immortal toàn server!';
+            } else if (rank.divMaxRp == null) {
                 elBar.style.width = '100%';
-                elNext.textContent = 'Đạt Top 100 điểm cao nhất toàn server để lên bậc 🌌 Immortal';
+                elNext.textContent = 'Đạt Top 100 điểm cao nhất toàn server để lên bậc IMMORTAL';
             } else {
-                const span = Math.max(1, (rank.maxRp + 1) - rank.minRp);
-                const pct = Math.min(100, Math.max(0, Math.round(((prof.rp - rank.minRp) / span) * 100)));
+                const dMin = Number(rank.divMinRp != null ? rank.divMinRp : rank.minRp);
+                const dMax = Number(rank.divMaxRp != null ? rank.divMaxRp : rank.maxRp);
+                const span = Math.max(1, (dMax + 1) - dMin);
+                const pct = Math.min(100, Math.max(0, Math.round(((prof.rp - dMin) / span) * 100)));
                 elBar.style.width = `${pct}%`;
-                elNext.textContent = `Còn ${Math.max(0, (rank.maxRp + 1) - prof.rp)} RP để lên bậc tiếp theo`;
+                const nextName =
+                    rank.division === 'III'
+                        ? `${window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label} II`
+                        : rank.division === 'II'
+                            ? `${window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label} I`
+                            : 'bậc Rank tiếp theo';
+                elNext.textContent = `Còn ${Math.max(0, (dMax + 1) - prof.rp)} RP để lên ${nextName} (${prof.rp - dMin}/${span} RP)`;
             }
         }
 
