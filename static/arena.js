@@ -218,8 +218,10 @@
 
     function applyPassageFontSize() {
         const bodyEl = document.getElementById('arenaPassageBody');
+        const resBodyEl = document.getElementById('arenaResPassageBody');
         const labelEl = document.getElementById('arenaFontSizeLabel');
         if (bodyEl) bodyEl.style.setProperty('--arena-passage-size', `${state.passageFontSize}px`);
+        if (resBodyEl) resBodyEl.style.fontSize = `${state.passageFontSize}px`;
         if (labelEl) labelEl.textContent = `${state.passageFontSize}px`;
     }
 
@@ -1693,6 +1695,8 @@
     function hideSelectionPopover() {
         const pop = document.getElementById('arenaSelectionPopover');
         if (pop) pop.classList.add('hidden');
+        const revPop = document.getElementById('arenaReviewSavePopover');
+        if (revPop) revPop.classList.add('hidden');
     }
 
     function getPassageSelectionRange() {
@@ -1914,19 +1918,39 @@
 
     document.addEventListener('mouseup', () => {
         const pop = document.getElementById('arenaSelectionPopover');
-        if (!pop) return;
+        const revPop = document.getElementById('arenaReviewSavePopover');
         const info = getPassageSelectionRange();
-        if (!info) {
-            hideSelectionPopover();
+        if (info && pop) {
+            if (revPop) revPop.classList.add('hidden');
+            const rect = info.range.getBoundingClientRect();
+            pop.classList.remove('hidden');
+            const popW = pop.offsetWidth || 240;
+            const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
+            const top = Math.max(12, rect.top - 48);
+            pop.style.left = `${left}px`;
+            pop.style.top = `${top}px`;
             return;
         }
-        const rect = info.range.getBoundingClientRect();
-        pop.classList.remove('hidden');
-        const popW = pop.offsetWidth || 280;
-        const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
-        const top = Math.max(12, rect.top - 48);
-        pop.style.left = `${left}px`;
-        pop.style.top = `${top}px`;
+        if (pop) pop.classList.add('hidden');
+
+        // Post-match Review passage word selection -> show "+ Lưu từ vào Sổ tay"
+        const resPassage = document.getElementById('arenaResPassageBody');
+        const sel = window.getSelection ? window.getSelection() : null;
+        if (revPop && resPassage && sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+            const range = sel.getRangeAt(0);
+            const txt = String(sel.toString() || '').trim();
+            if (txt && resPassage.contains(range.commonAncestorContainer)) {
+                const rect = range.getBoundingClientRect();
+                revPop.classList.remove('hidden');
+                const popW = revPop.offsetWidth || 180;
+                const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
+                const top = Math.max(12, rect.top - 46);
+                revPop.style.left = `${left}px`;
+                revPop.style.top = `${top}px`;
+                return;
+            }
+        }
+        if (revPop) revPop.classList.add('hidden');
     });
 
     async function saveSelectedPassageWord() {

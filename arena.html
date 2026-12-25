@@ -259,7 +259,6 @@
                         <span class="w-px h-4 bg-white/20 mx-0.5"></span>
                         <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlightWithNote()" class="px-2 py-0.5 rounded hover:bg-white/15 font-bold">Ghi chú</button>
                         <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlightAndLink()" class="px-2 py-0.5 rounded hover:bg-white/15 font-bold">↗ Gắn câu</button>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-2 py-0.5 rounded bg-[#0D9488] text-white font-extrabold">+ Sổ tay</button>
                     </div>
 
                     <div id="arenaPassageBody" class="select-text"></div>
@@ -352,8 +351,15 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#CBE5DF]">
                         <div>
                             <h3 id="arenaResPassageTitle" class="text-sm sm:text-base font-extrabold text-[#0F2926]">Bài đọc gốc</h3>
-                            <p class="text-[11px] font-semibold text-[#557470]">Bấm "Xem dẫn chứng" ở từng câu bên phải để định vị đoạn &amp; câu chứa đáp án.</p>
+                            <p class="text-[11px] font-semibold text-[#557470]">Bôi đen bất kỳ từ vựng nào trên bài đọc để lưu vào Sổ tay, hoặc bấm "Xem dẫn chứng" bên phải.</p>
                         </div>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-3 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold shrink-0">
+                            + Lưu từ vào Sổ tay
+                        </button>
+                    </div>
+                    <!-- Floating Save Word Popover (Post-Match Review Only) -->
+                    <div id="arenaReviewSavePopover" class="hidden fixed z-50 bg-[#0F2926] border border-[#1E4A45] text-white rounded-xl shadow-2xl px-2.5 py-1.5 flex items-center gap-1.5 text-xs">
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-2.5 py-1 rounded-lg bg-[#0D9488] hover:bg-[#14B8A6] text-white font-extrabold">+ Lưu từ vào Sổ tay</button>
                     </div>
                     <div id="arenaResPassageBody" class="space-y-3.5 text-sm leading-relaxed text-[#1E3A38]"></div>
                 </div>
