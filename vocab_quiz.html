@@ -997,20 +997,59 @@
                     </div>
 
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                        <!-- Left Pane: Passage -->
-                        <div class="bento-card p-5 space-y-3 lg:max-h-[72vh] lg:overflow-y-auto">
-                            <div class="flex items-center justify-between gap-2 pb-2 border-b border-neutral-100">
-                                <span class="text-xs font-extrabold text-neutral-500 uppercase">Bài đọc (bôi đen từ bất kỳ để lưu)</span>
-                                <button type="button" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 hover:border-[#ff9600] text-[11px] font-extrabold text-amber-900">
-                                    + Lưu từ đã bôi vào Sổ tay
-                                </button>
+                        <!-- Left Pane: Passage + 4-Color Highlighter + Notes + Link Arrows -->
+                        <div class="bento-card p-5 space-y-3 lg:max-h-[76vh] lg:overflow-y-auto relative">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-neutral-100 sticky top-0 bg-white/95 backdrop-blur-xs z-10 -mx-1 px-1 py-1">
+                                <div class="flex items-center gap-1.5 flex-wrap">
+                                    <span class="text-[11px] font-extrabold text-neutral-500 uppercase mr-1">Bôi màu:</span>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('yellow')" title="Bôi vàng" class="w-6 h-6 rounded-full bg-[#fef08a] border-2 border-amber-400 hover:scale-110 transition-transform"></button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('green')" title="Bôi xanh lá" class="w-6 h-6 rounded-full bg-[#bbf7d0] border-2 border-emerald-400 hover:scale-110 transition-transform"></button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('blue')" title="Bôi xanh dương" class="w-6 h-6 rounded-full bg-[#bfdbfe] border-2 border-sky-400 hover:scale-110 transition-transform"></button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('pink')" title="Bôi hồng" class="w-6 h-6 rounded-full bg-[#fbcfe8] border-2 border-pink-400 hover:scale-110 transition-transform"></button>
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlightWithNote()" class="px-2.5 py-1 rounded-full bg-neutral-100 hover:bg-neutral-200 text-[11px] font-extrabold text-neutral-700">
+                                        📝 Ghi chú
+                                    </button>
+                                </div>
+                                <div class="flex items-center gap-1.5">
+                                    <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 hover:border-[#ff9600] text-[11px] font-extrabold text-amber-900">
+                                        + Lưu từ
+                                    </button>
+                                </div>
                             </div>
+
+                            <!-- Floating Selection Popover (4 Colors + Note + Link Question + Save Word) -->
+                            <div id="arenaSelectionPopover" class="hidden fixed z-50 bg-neutral-900 text-white rounded-2xl shadow-xl px-2.5 py-2 flex items-center gap-1.5 text-xs">
+                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('yellow')" title="Bôi vàng" class="w-5 h-5 rounded-full bg-[#fef08a] border border-white/60 hover:scale-110 transition-transform"></button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('green')" title="Bôi xanh lá" class="w-5 h-5 rounded-full bg-[#bbf7d0] border border-white/60 hover:scale-110 transition-transform"></button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('blue')" title="Bôi xanh dương" class="w-5 h-5 rounded-full bg-[#bfdbfe] border border-white/60 hover:scale-110 transition-transform"></button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('pink')" title="Bôi hồng" class="w-5 h-5 rounded-full bg-[#fbcfe8] border border-white/60 hover:scale-110 transition-transform"></button>
+                                <span class="w-px h-4 bg-white/20 mx-0.5"></span>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlightWithNote()" class="px-2 py-0.5 rounded-lg hover:bg-white/15 font-bold">📝 Ghi chú</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlightAndLink()" class="px-2 py-0.5 rounded-lg hover:bg-white/15 font-bold">↗ Gắn câu</button>
+                                <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-2 py-0.5 rounded-lg bg-[#ff9600] hover:bg-[#e58500] font-extrabold">+ Sổ tay</button>
+                            </div>
+
                             <div id="arenaPassageBody" class="select-text"></div>
+
+                            <!-- Active Highlight Notes & Content Links List -->
+                            <div id="arenaNotesPanel" class="hidden pt-3 border-t border-neutral-200 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-extrabold text-neutral-700">📝 Ghi chú &amp; Liên kết đã đánh dấu (<span id="arenaNotesCount">0</span>)</span>
+                                    <button type="button" onclick="window.IeltsArena.clearAllHighlights()" class="text-[11px] font-bold text-rose-600 hover:underline">Xóa tất cả</button>
+                                </div>
+                                <div id="arenaNotesList" class="space-y-1.5"></div>
+                            </div>
                         </div>
 
-                        <!-- Right Pane: Questions 1-13 -->
-                        <div class="bento-card p-5 space-y-4 lg:max-h-[72vh] lg:overflow-y-auto">
-                            <div id="arenaQuestionNav" class="flex flex-wrap items-center gap-1.5 pb-2 border-b border-neutral-100"></div>
+                        <!-- Right Pane: Questions 1-13 + Prev/Next Arrow Navigation -->
+                        <div class="bento-card p-5 space-y-4 lg:max-h-[76vh] lg:overflow-y-auto">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-neutral-100 sticky top-0 bg-white/95 backdrop-blur-xs z-10 -mx-1 px-1 py-1">
+                                <div id="arenaQuestionNav" class="flex flex-wrap items-center gap-1.5"></div>
+                                <div class="inline-flex items-center gap-1 shrink-0">
+                                    <button type="button" onclick="window.IeltsArena.stepQuestion(-1)" title="Câu trước" aria-label="Câu trước" class="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-xs font-extrabold text-neutral-700">←</button>
+                                    <button type="button" onclick="window.IeltsArena.stepQuestion(1)" title="Câu tiếp theo" aria-label="Câu tiếp theo" class="px-2.5 py-1 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-xs font-extrabold text-neutral-700">→</button>
+                                </div>
+                            </div>
                             <div id="arenaQuestionsBody" class="space-y-5"></div>
                         </div>
                     </div>

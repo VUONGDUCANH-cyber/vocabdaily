@@ -1022,6 +1022,24 @@ body.is-focus-mode.is-arena-focus #appThreeColShell > main {
     max-width: 1280px;
     justify-content: flex-start;
 }
+
+/* IELTS Reading Arena — 4-Color Highlighter & Link Flash */
+.arena-hl {
+    padding: 0 2px;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #0f172a;
+    transition: box-shadow 180ms ease;
+}
+.arena-hl-yellow { background-color: #fef08a; }
+.arena-hl-green { background-color: #bbf7d0; }
+.arena-hl-blue { background-color: #bfdbfe; }
+.arena-hl-pink { background-color: #fbcfe8; }
+.arena-hl:hover { box-shadow: 0 0 0 2px rgba(255, 150, 0, 0.55); }
+.arena-flash-ring {
+    box-shadow: 0 0 0 3px #ff9600 !important;
+    border-radius: 10px;
+}
 body.is-focus-mode #quizScreen {
     max-width: 680px;
     width: 100%;

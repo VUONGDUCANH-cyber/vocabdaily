@@ -24,6 +24,9 @@
         timerHandle: null,
         tabSwitches: 0,
         submitting: false,
+        activeQuestionNum: 1,
+        highlights: [], // [{ id, color, text, note, linkedQ }]
+        nextHighlightSeq: 1,
     };
 
     function esc(str) {
@@ -306,12 +309,15 @@
                     inner = g.questions
                         .map(
                             (q) => `
-                            <div id="arenaQItem_${q.num}" class="p-3 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-2">
-                                <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#ff9600] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)}</div>
-                                <div class="flex flex-wrap gap-1.5">
+                            <div id="arenaQItem_${q.num}" class="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-2.5">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#ff9600] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)}</div>
+                                    <span id="arenaQLinkSlot_${q.num}" class="shrink-0"></span>
+                                </div>
+                                <div class="flex flex-col gap-1.5">
                                     ${opts
                                         .map(
-                                            (opt) => `<button type="button" data-qopt="${q.num}" data-val="${esc(opt)}" onclick="window.IeltsArena.pickOption(${q.num}, '${esc(opt)}')" class="px-3 py-1.5 rounded-xl border border-neutral-200 bg-white text-xs font-extrabold text-neutral-700 hover:border-[#ff9600] transition-colors">${esc(opt)}</button>`
+                                            (opt) => `<button type="button" data-qopt="${q.num}" data-val="${esc(opt)}" onclick="window.IeltsArena.pickOption(${q.num}, '${esc(opt)}')" class="w-full text-left px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm font-extrabold text-neutral-700 hover:border-[#ff9600] transition-colors flex items-center gap-2.5"><span class="w-3.5 h-3.5 rounded-full border-2 border-current opacity-60 shrink-0"></span><span>${esc(opt)}</span></button>`
                                         )
                                         .join('')}
                                 </div>
@@ -322,8 +328,11 @@
                     inner = g.questions
                         .map(
                             (q) => `
-                            <div id="arenaQItem_${q.num}" class="p-3 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-2">
-                                <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#ff9600] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)}</div>
+                            <div id="arenaQItem_${q.num}" class="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-2">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#ff9600] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)}</div>
+                                    <span id="arenaQLinkSlot_${q.num}" class="shrink-0"></span>
+                                </div>
                                 <div class="space-y-1.5">
                                     ${(q.options || [])
                                         .map(
@@ -345,7 +354,7 @@
                         .map(
                             (q) => `
                             <div id="arenaQItem_${q.num}" class="p-3 rounded-2xl bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#ff9600] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)}</div>
+                                <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#ff9600] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)} <span id="arenaQLinkSlot_${q.num}" class="ml-1"></span></div>
                                 <select onchange="window.IeltsArena.setAnswer(${q.num}, this.value)" class="shrink-0 px-3 py-1.5 rounded-xl border-2 border-amber-200 bg-white text-xs font-extrabold text-neutral-800 focus:outline-none focus:border-[#ff9600]">
                                     <option value="">-- Chọn --</option>
                                     ${shared.map((o) => `<option value="${esc(o.key)}">${esc(o.key)}</option>`).join('')}
@@ -396,6 +405,11 @@
             state.timeLeftSec = Number(data.timeLimitSec) || 1200;
             state.tabSwitches = 0;
             state.submitting = false;
+            state.activeQuestionNum = 1;
+            state.highlights = [];
+            state.nextHighlightSeq = 1;
+            hideSelectionPopover();
+            renderNotesPanel();
 
             if (data.practiceReason) toast(data.practiceReason, 'info');
             renderMatchScreen();
@@ -522,6 +536,225 @@
             .join('');
     }
 
+    function hideSelectionPopover() {
+        const pop = document.getElementById('arenaSelectionPopover');
+        if (pop) pop.classList.add('hidden');
+    }
+
+    function getPassageSelectionRange() {
+        const passageEl = document.getElementById('arenaPassageBody');
+        const sel = window.getSelection ? window.getSelection() : null;
+        if (!passageEl || !sel || sel.rangeCount === 0 || sel.isCollapsed) return null;
+        const range = sel.getRangeAt(0);
+        if (!passageEl.contains(range.commonAncestorContainer)) return null;
+        const text = String(sel.toString() || '').trim();
+        if (!text) return null;
+        return { range, text, sel };
+    }
+
+    function wrapRangeWithMarks(range, hlId, color) {
+        const passageEl = document.getElementById('arenaPassageBody');
+        if (!passageEl) return false;
+        const textNodes = [];
+        const walker = document.createTreeWalker(passageEl, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+            if (!node.nodeValue || !node.nodeValue.trim()) continue;
+            if (range.intersectsNode(node)) {
+                textNodes.push(node);
+            }
+        }
+        if (!textNodes.length) return false;
+        textNodes.forEach((tn) => {
+            const startOffset = tn === range.startContainer ? range.startOffset : 0;
+            const endOffset = tn === range.endContainer ? range.endOffset : tn.nodeValue.length;
+            if (endOffset <= startOffset) return;
+            const target = tn.splitText(startOffset);
+            target.splitText(endOffset - startOffset);
+            const mark = document.createElement('mark');
+            mark.className = `arena-hl arena-hl-${color}`;
+            mark.dataset.hlId = hlId;
+            mark.title = 'Bấm để sửa ghi chú, gắn câu hỏi hoặc xóa bôi';
+            mark.addEventListener('click', (ev) => {
+                ev.stopPropagation();
+                editHighlightItem(hlId);
+            });
+            target.parentNode.insertBefore(mark, target);
+            mark.appendChild(target);
+        });
+        return true;
+    }
+
+    function createHighlightFromSelection(color = 'yellow', askNote = false, askLink = false) {
+        const info = getPassageSelectionRange();
+        if (!info) {
+            toast('Hãy bôi đen một đoạn chữ trong bài đọc trước.', 'info');
+            return null;
+        }
+        const hlId = `hl_${state.nextHighlightSeq++}`;
+        const ok = wrapRangeWithMarks(info.range, hlId, color);
+        info.sel.removeAllRanges();
+        hideSelectionPopover();
+        if (!ok) return null;
+
+        let note = '';
+        let linkedQ = null;
+        if (askNote) {
+            const input = window.prompt('Nhập ghi chú cho đoạn đã bôi:', '');
+            if (input !== null) note = input.trim().slice(0, 240);
+        }
+        if (askLink) {
+            const qRaw = window.prompt('Gắn liên kết tới câu hỏi số mấy (1–13)?', String(state.activeQuestionNum || 1));
+            const qNum = Number(qRaw);
+            if (Number.isInteger(qNum) && qNum >= 1 && qNum <= 13) linkedQ = qNum;
+        }
+
+        const item = { id: hlId, color, text: info.text.slice(0, 140), note, linkedQ };
+        state.highlights.push(item);
+        syncHighlightBadges();
+        renderNotesPanel();
+        return item;
+    }
+
+    function editHighlightItem(hlId) {
+        const item = state.highlights.find((h) => h.id === hlId);
+        if (!item) return;
+        const action = window.prompt(
+            `Đoạn đã bôi: "${item.text}"\nGhi chú hiện tại: ${item.note || '(trống)'}\nCâu liên kết: ${item.linkedQ ? 'Câu ' + item.linkedQ : '(chưa gắn)'}\n\nNhập ghi chú mới (hoặc gõ "xoa" để bỏ bôi, hoặc "#4" để gắn câu 4):`,
+            item.note || ''
+        );
+        if (action === null) return;
+        const trimmed = action.trim();
+        if (trimmed.toLowerCase() === 'xoa' || trimmed.toLowerCase() === 'xóa') {
+            removeHighlight(hlId);
+            return;
+        }
+        const mLink = trimmed.match(/^#(\d{1,2})$/);
+        if (mLink) {
+            const qNum = Number(mLink[1]);
+            if (qNum >= 1 && qNum <= 13) {
+                item.linkedQ = qNum;
+                syncHighlightBadges();
+                renderNotesPanel();
+                toast(`Đã gắn đoạn đánh dấu với Câu ${qNum}.`, 'success');
+                return;
+            }
+        }
+        item.note = trimmed.slice(0, 240);
+        syncHighlightBadges();
+        renderNotesPanel();
+    }
+
+    function removeHighlight(hlId) {
+        document.querySelectorAll(`mark[data-hl-id="${hlId}"]`).forEach((mark) => {
+            const parent = mark.parentNode;
+            while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+            mark.remove();
+        });
+        state.highlights = state.highlights.filter((h) => h.id !== hlId);
+        syncHighlightBadges();
+        renderNotesPanel();
+    }
+
+    function clearAllHighlights() {
+        [...state.highlights].forEach((h) => removeHighlight(h.id));
+    }
+
+    function flashElement(el) {
+        if (!el) return;
+        el.classList.add('arena-flash-ring');
+        setTimeout(() => el.classList.remove('arena-flash-ring'), 1200);
+    }
+
+    function jumpToHighlight(hlId) {
+        const mark = document.querySelector(`mark[data-hl-id="${hlId}"]`);
+        if (mark) {
+            mark.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            flashElement(mark);
+        }
+    }
+
+    function syncHighlightBadges() {
+        // Update tooltips on marks
+        state.highlights.forEach((h) => {
+            const tip = [
+                h.linkedQ ? `Liên kết Câu ${h.linkedQ}` : '',
+                h.note ? `Ghi chú: ${h.note}` : '',
+                'Bấm để sửa/xóa',
+            ].filter(Boolean).join(' · ');
+            document.querySelectorAll(`mark[data-hl-id="${h.id}"]`).forEach((m) => {
+                m.title = tip;
+            });
+        });
+
+        // Update arrow link badges on Questions (1..13)
+        for (let q = 1; q <= 13; q++) {
+            const slot = document.getElementById(`arenaQLinkSlot_${q}`);
+            if (!slot) continue;
+            const linked = state.highlights.find((h) => h.linkedQ === q);
+            if (linked) {
+                slot.innerHTML = `<button type="button" onclick="window.IeltsArena.jumpToHighlight('${esc(linked.id)}')" title="Nhảy tới đoạn đã đánh dấu trong bài đọc" class="px-2 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-extrabold">← Đoạn đánh dấu</button>`;
+            } else {
+                slot.innerHTML = '';
+            }
+        }
+    }
+
+    function renderNotesPanel() {
+        const panel = document.getElementById('arenaNotesPanel');
+        const list = document.getElementById('arenaNotesList');
+        const cnt = document.getElementById('arenaNotesCount');
+        if (!panel || !list) return;
+        if (cnt) cnt.textContent = String(state.highlights.length);
+        if (!state.highlights.length) {
+            panel.classList.add('hidden');
+            list.innerHTML = '';
+            return;
+        }
+        panel.classList.remove('hidden');
+        const colorDot = { yellow: '#fef08a', green: '#bbf7d0', blue: '#bfdbfe', pink: '#fbcfe8' };
+        list.innerHTML = state.highlights
+            .map((h) => {
+                const linkBtn = h.linkedQ
+                    ? `<button type="button" onclick="window.IeltsArena.scrollToQuestion(${h.linkedQ})" class="px-2 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-extrabold">→ Câu ${h.linkedQ}</button>`
+                    : `<button type="button" onclick="window.IeltsArena.linkHighlightToQuestion('${esc(h.id)}')" class="px-2 py-0.5 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-600 text-[10px] font-bold">↗ Gắn câu</button>`;
+                return `
+                    <div class="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 flex items-start justify-between gap-2 text-xs">
+                        <div class="min-w-0 space-y-0.5 cursor-pointer" onclick="window.IeltsArena.jumpToHighlight('${esc(h.id)}')">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-neutral-400/50" style="background:${colorDot[h.color] || '#fef08a'}"></span>
+                                <span class="font-bold text-neutral-800 truncate">"${esc(h.text)}"</span>
+                            </div>
+                            ${h.note ? `<div class="text-[11px] font-semibold text-neutral-600 pl-4">📝 ${esc(h.note)}</div>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            ${linkBtn}
+                            <button type="button" onclick="window.IeltsArena.editHighlightItem('${esc(h.id)}')" class="px-1.5 py-0.5 rounded bg-white border border-neutral-200 text-[10px] font-bold text-neutral-600">Sửa</button>
+                            <button type="button" onclick="window.IeltsArena.removeHighlight('${esc(h.id)}')" class="px-1.5 py-0.5 rounded bg-white border border-rose-200 text-[10px] font-bold text-rose-600">×</button>
+                        </div>
+                    </div>
+                `;
+            })
+            .join('');
+    }
+
+    document.addEventListener('mouseup', () => {
+        const pop = document.getElementById('arenaSelectionPopover');
+        if (!pop) return;
+        const info = getPassageSelectionRange();
+        if (!info) {
+            hideSelectionPopover();
+            return;
+        }
+        const rect = info.range.getBoundingClientRect();
+        pop.classList.remove('hidden');
+        const popW = pop.offsetWidth || 280;
+        const left = Math.max(12, Math.min(window.innerWidth - popW - 12, rect.left + rect.width / 2 - popW / 2));
+        const top = Math.max(12, rect.top - 48);
+        pop.style.left = `${left}px`;
+        pop.style.top = `${top}px`;
+    });
+
     function saveSelectedPassageWord() {
         const sel = window.getSelection ? String(window.getSelection().toString() || '').trim() : '';
         const clean = sel.replace(/[^a-zA-Z\s'-]/g, '').trim();
@@ -599,12 +832,46 @@
             updateMatchProgressUI();
         },
         scrollToQuestion(num) {
-            const target = document.getElementById(`arenaQItem_${num}`) || document.getElementById(`arenaInput_${num}`);
+            const total = state.exam ? state.exam.totalQuestions : 13;
+            const safeNum = Math.max(1, Math.min(total, Number(num) || 1));
+            state.activeQuestionNum = safeNum;
+            const target = document.getElementById(`arenaQItem_${safeNum}`) || document.getElementById(`arenaInput_${safeNum}`);
             if (target) {
                 target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                flashElement(target);
                 if (target.tagName === 'INPUT') target.focus();
             }
         },
+        stepQuestion(delta) {
+            const total = state.exam ? state.exam.totalQuestions : 13;
+            const next = Math.max(1, Math.min(total, (state.activeQuestionNum || 1) + Number(delta || 0)));
+            this.scrollToQuestion(next);
+        },
+        applyHighlight(color) {
+            createHighlightFromSelection(color || 'yellow', false, false);
+        },
+        applyHighlightWithNote() {
+            createHighlightFromSelection('yellow', true, false);
+        },
+        applyHighlightAndLink() {
+            createHighlightFromSelection('blue', false, true);
+        },
+        linkHighlightToQuestion(hlId) {
+            const item = state.highlights.find((h) => h.id === hlId);
+            if (!item) return;
+            const qRaw = window.prompt('Gắn liên kết tới câu hỏi số mấy (1–13)?', String(item.linkedQ || state.activeQuestionNum || 1));
+            const qNum = Number(qRaw);
+            if (Number.isInteger(qNum) && qNum >= 1 && qNum <= 13) {
+                item.linkedQ = qNum;
+                syncHighlightBadges();
+                renderNotesPanel();
+                toast(`Đã gắn đoạn đánh dấu với Câu ${qNum}.`, 'success');
+            }
+        },
+        editHighlightItem,
+        removeHighlight,
+        clearAllHighlights,
+        jumpToHighlight,
         exitMatchToLobby() {
             if (state.matchId && !state.submitting) {
                 if (!window.confirm('Bạn đang trong trận Đấu trường. Thoát ra sẽ hủy lượt này — bạn có chắc muốn thoát?')) return;
