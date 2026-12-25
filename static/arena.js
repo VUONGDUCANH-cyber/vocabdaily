@@ -1113,6 +1113,7 @@
                 return;
             }
             state.queueRoomId = null;
+            try { localStorage.setItem('vocabDaily_arenaQueueActive', '1'); } catch (e) {}
             setQueueUI(true, data.waitSec || 0);
             state.queueHandle = setInterval(pollQueueStatus, 1200);
             pollQueueStatus();
@@ -1126,6 +1127,7 @@
         setQueueUI(false);
         setReadyModalUI(false);
         state.queueRoomId = null;
+        try { localStorage.removeItem('vocabDaily_arenaQueueActive'); } catch (e) {}
         try {
             await fetch('/api/arena/queue/cancel', { method: 'POST', credentials: 'same-origin' });
         } catch (e) {}
@@ -1153,6 +1155,7 @@
                 stopQueuePolling();
                 setQueueUI(false);
                 setReadyModalUI(false);
+                try { localStorage.removeItem('vocabDaily_arenaQueueActive'); } catch (e) {}
             }
         } catch (e) {}
     }
@@ -1237,6 +1240,7 @@
     function enterMatchFromPayload(data) {
         stopTimer();
         stopProgressPolling();
+        try { localStorage.removeItem('vocabDaily_arenaQueueActive'); } catch (e) {}
         state.matchId = data.matchId;
         state.isRanked = Boolean(data.isRanked);
         state.exam = data.exam;
@@ -2234,7 +2238,27 @@
         }
     });
 
+    function resumePendingMatchOrQueue() {
+        try {
+            const raw = sessionStorage.getItem('vocabDaily_pendingMatch');
+            if (raw) {
+                sessionStorage.removeItem('vocabDaily_pendingMatch');
+                const payload = JSON.parse(raw);
+                if (payload && payload.matchId && payload.exam) {
+                    setTimeout(() => enterMatchFromPayload(payload), 60);
+                    return;
+                }
+            }
+            if (localStorage.getItem('vocabDaily_arenaQueueActive') === '1') {
+                setQueueUI(true, 0);
+                state.queueHandle = setInterval(pollQueueStatus, 1200);
+                pollQueueStatus();
+            }
+        } catch (e) {}
+    }
+
     initChallengeInviteFromUrl();
+    window.addEventListener('DOMContentLoaded', resumePendingMatchOrQueue);
 
     window.IeltsArena = {
         downloadRankShareCard,
