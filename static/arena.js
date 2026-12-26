@@ -6,7 +6,7 @@
     'use strict';
 
     const DEFAULT_DOC_TITLE = document.title || 'IELTS Reading Arena | VocabDaily';
-    const THEME_KEY = 'vocabdaily_theme';
+    const THEME_KEY = 'vocabdaily_arena_theme';
 
     function resolveArenaTheme(pref) {
         if (pref === 'system') {
@@ -27,8 +27,8 @@
     }
 
     function initArenaTheme() {
-        let pref = 'light';
-        try { pref = localStorage.getItem(THEME_KEY) || 'light'; } catch (e) {}
+        let pref = 'dark';
+        try { pref = localStorage.getItem(THEME_KEY) || 'dark'; } catch (e) {}
         applyArenaTheme(resolveArenaTheme(pref));
     }
 

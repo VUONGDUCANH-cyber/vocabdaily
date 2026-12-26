@@ -185,9 +185,43 @@
         }
     }
 
+    const preloadedAudioMap = new Map();
+
+    function warmAudioElement(url) {
+        if (!url || preloadedAudioMap.has(url) || typeof Audio === 'undefined') return;
+        try {
+            const a = new Audio();
+            a.preload = 'auto';
+            a.src = url;
+            a.load();
+            if (preloadedAudioMap.size >= 40) {
+                const firstKey = preloadedAudioMap.keys().next().value;
+                if (firstKey !== undefined) preloadedAudioMap.delete(firstKey);
+            }
+            preloadedAudioMap.set(url, a);
+        } catch {
+            // Ignore preload errors
+        }
+    }
+
+    function prefetch(text) {
+        const cleaned = String(text || '').trim();
+        if (!cleaned || !SINGLE_WORD_RE.test(cleaned)) return;
+        const key = cleaned.toLowerCase();
+        if (audioUrlCache.has(key)) {
+            const cached = audioUrlCache.get(key);
+            if (cached) warmAudioElement(cached);
+            return;
+        }
+        lookupNativeAudioUrl(cleaned).then((url) => {
+            if (url) warmAudioElement(url);
+        });
+    }
+
     function playAudioUrl(url, rate, token, onFail) {
         try {
-            const audio = new Audio(url);
+            const audio = preloadedAudioMap.get(url) || new Audio(url);
+            try { audio.currentTime = 0; } catch {}
             audio.playbackRate = clampRate(rate);
             activeAudio = audio;
 
@@ -243,19 +277,15 @@
             return;
         }
 
+        // Instant zero-latency playback: speak immediately via local TTS instead of
+        // blocking 1-2s on network fetch, while warming native audio cache in background.
+        speakWithSynthesis(cleaned, safeRate, options);
         lookupNativeAudioUrl(cleaned).then((url) => {
-            if (token !== playbackToken) return;
-            if (url) {
-                playAudioUrl(url, safeRate, token, () => {
-                    speakWithSynthesis(cleaned, safeRate, options);
-                });
-            } else {
-                speakWithSynthesis(cleaned, safeRate, options);
-            }
+            if (url) warmAudioElement(url);
         });
     }
 
     if (typeof window !== 'undefined') {
-        window.VocabAudioEngine = { speak, stop };
+        window.VocabAudioEngine = { speak, stop, prefetch };
     }
 })();

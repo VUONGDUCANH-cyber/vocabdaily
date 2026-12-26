@@ -12,6 +12,7 @@
         const DAILY_GOAL_KEY = 'vocabdaily_daily_goal_v1';
         const DAILY_LOG_KEY = 'vocabdaily_daily_log_v1';
         const SESSION_SIZE_KEY = 'vocabdaily_session_size_v1';
+        const LEARNING_PREFS_KEY = 'vocabdaily_learning_prefs_v1';
         const STREAK_KEY = 'vocabdaily_streak_v1';
         const INTERRUPTED_SESSION_KEY = 'vocabdaily_interrupted_session_v1';
         const INTERRUPTED_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
@@ -145,6 +146,84 @@
         let currentMcqData = null;
         let currentTileData = null;
         let retryTracker = {};
+        let questionStartedAt = 0;
+        let learningPrefs = (() => {
+            const fallback = {
+                srsEngine: 'fsrs',
+                desiredRetention: 0.9,
+                eveningAnchorEnabled: true,
+                eveningStartHour: 20,
+                eveningEndHour: 22,
+                directionProfile: 'balanced'
+            };
+            try {
+                const raw = localStorage.getItem(LEARNING_PREFS_KEY);
+                const parsed = raw ? JSON.parse(raw) : fallback;
+                return (typeof window !== 'undefined' && window.FsrsEngine)
+                    ? window.FsrsEngine.sanitizePrefs(parsed)
+                    : { ...fallback, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+            } catch (e) {
+                return fallback;
+            }
+        })();
+
+        function getLearningPrefs() {
+            return (typeof window !== 'undefined' && window.FsrsEngine)
+                ? window.FsrsEngine.sanitizePrefs(learningPrefs)
+                : learningPrefs;
+        }
+
+        function saveLearningPrefs(partial) {
+            const next = { ...getLearningPrefs(), ...(partial && typeof partial === 'object' ? partial : {}) };
+            learningPrefs = (typeof window !== 'undefined' && window.FsrsEngine)
+                ? window.FsrsEngine.sanitizePrefs(next)
+                : next;
+            try {
+                localStorage.setItem(LEARNING_PREFS_KEY, JSON.stringify(learningPrefs));
+            } catch (e) {}
+            syncLearningPrefsUi();
+            saveDeckToStorage();
+            refreshDashboardChart();
+            return learningPrefs;
+        }
+
+        function syncLearningPrefsUi() {
+            const p = getLearningPrefs();
+            const retEl = document.getElementById('prefRetentionSelect');
+            const toggleEl = document.getElementById('prefEveningToggle');
+            const hourEl = document.getElementById('prefEveningHourSelect');
+            const dirEl = document.getElementById('prefDirectionSelect');
+            const pillEl = document.getElementById('fsrsPrefsSummaryPill');
+            if (retEl) retEl.value = String(p.desiredRetention);
+            if (toggleEl) toggleEl.checked = Boolean(p.eveningAnchorEnabled);
+            if (hourEl) {
+                hourEl.value = String(p.eveningStartHour);
+                hourEl.disabled = !p.eveningAnchorEnabled;
+            }
+            if (dirEl) dirEl.value = p.directionProfile || 'balanced';
+            if (pillEl) {
+                const pct = Math.round((Number(p.desiredRetention) || 0.9) * 100);
+                const anchor = p.eveningAnchorEnabled ? `${String(p.eveningStartHour).padStart(2, '0')}:00` : 'Tắt neo tối';
+                const dirTag = p.directionProfile === 'receptive'
+                    ? 'L2→L1'
+                    : (p.directionProfile === 'productive' ? 'L1→L2' : 'Cân bằng');
+                pillEl.textContent = `${pct}% · ${anchor} · ${dirTag}`;
+            }
+        }
+
+        function onLearningPrefChange() {
+            const retEl = document.getElementById('prefRetentionSelect');
+            const toggleEl = document.getElementById('prefEveningToggle');
+            const hourEl = document.getElementById('prefEveningHourSelect');
+            const dirEl = document.getElementById('prefDirectionSelect');
+            saveLearningPrefs({
+                desiredRetention: retEl ? Number(retEl.value) : 0.9,
+                eveningAnchorEnabled: toggleEl ? Boolean(toggleEl.checked) : true,
+                eveningStartHour: hourEl ? Number(hourEl.value) : 20,
+                directionProfile: dirEl ? String(dirEl.value) : 'balanced'
+            });
+            showToast('Đã cập nhật cấu hình FSRS & chiều truy xuất!', 'success');
+        }
         let muteAudioExercisesForSession = false;
         let isLearnNewMode = false;
         let isQuizActive = false;
@@ -204,7 +283,11 @@
         function normalizeWordItem(item) {
             const rawM = item.mastery;
             const parsedM = (rawM === undefined || rawM === null || rawM === '') ? 0 : Number(rawM);
-            return {
+            const mastery = Number.isFinite(parsedM) ? Math.min(5, Math.max(0, Math.trunc(parsedM))) : 0;
+            const masteryStreak = Math.min(100, Math.max(0, Math.trunc(Number(item.masteryStreak) || 0)));
+            const freqRaw = String(item.frequencyBand || 'other').trim().toLowerCase();
+            const frequencyBand = ['ngsl', 'bnc2000', 'awl', 'aswl', 'other'].includes(freqRaw) ? freqRaw : 'other';
+            const normalized = {
                 id: Math.trunc(Number(item.id)) || (Date.now() + Math.floor(Math.random() * 1000)),
                 word: String(item.word || '').trim(),
                 pos: String(item.pos || 'n').trim(),
@@ -212,14 +295,25 @@
                 meaning: String(item.meaning || '').trim(),
                 example: String(item.example || '').trim(),
                 topic: String(item.topic || 'Chưa phân loại').trim(),
-                mastery: Number.isFinite(parsedM) ? Math.min(5, Math.max(0, Math.trunc(parsedM))) : 0,
+                collocation: String(item.collocation || '').trim(),
+                semanticCluster: String(item.semanticCluster || '').trim(),
+                frequencyBand,
+                stressPattern: String(item.stressPattern || '').trim(),
+                mastery,
                 lastReviewedAt: Number(item.lastReviewedAt) || 0,
                 nextReviewAt: Number(item.nextReviewAt) || 0,
                 wrongCount: Number(item.wrongCount) || 0,
                 reviewCount: Number(item.reviewCount) || 0,
-                masteryStreak: Math.min(100, Math.max(0, Math.trunc(Number(item.masteryStreak) || 0))),
+                masteryStreak,
+                dormant: Boolean(item.dormant),
                 addedAt: Number(item.addedAt) || Date.now()
             };
+            if (typeof window !== 'undefined' && window.FsrsEngine) {
+                normalized.fsrs = window.FsrsEngine.normalizeFsrs({ ...normalized, fsrs: item.fsrs });
+            } else if (item.fsrs && typeof item.fsrs === 'object') {
+                normalized.fsrs = item.fsrs;
+            }
+            return normalized;
         }
 
         function normalizeWritingEntry(raw) {
@@ -433,8 +527,8 @@
             const btn = document.getElementById('quizFocusToggleBtn');
             if (btn) {
                 btn.setAttribute('aria-pressed', String(on));
-                btn.classList.toggle('text-[#0D9488]', on);
-                btn.classList.toggle('bg-teal-50', on);
+                btn.classList.toggle('text-[#F59E0B]', on);
+                btn.classList.toggle('bg-amber-50', on);
             }
         }
 
@@ -477,7 +571,7 @@
         }
 
         function launchConfetti(count = 28) {
-            const palette = ['#0D9488', '#14B8A6', '#D97706', '#16A34A', '#38BDF8', '#FB7185'];
+            const palette = ['#F59E0B', '#14B8A6', '#D97706', '#16A34A', '#38BDF8', '#FB7185'];
             for (let i = 0; i < count; i++) {
                 const p = document.createElement('div');
                 p.className = 'confetti-piece';
@@ -597,11 +691,18 @@
             const reviewCount = Number(word.reviewCount) || 0;
             const lastReviewedAt = Number(word.lastReviewedAt) || 0;
             const nextReviewAt = Number(word.nextReviewAt) || 0;
+            const hasFsrs = typeof window !== 'undefined' && Boolean(window.FsrsEngine);
+            const fsrs = hasFsrs ? window.FsrsEngine.normalizeFsrs(word) : null;
+            const elapsedDays = lastReviewedAt > 0 ? Math.max(0, (now - lastReviewedAt) / 86400000) : 0;
+            const retrievability = (hasFsrs && fsrs && fsrs.stability > 0)
+                ? window.FsrsEngine.retrievability(elapsedDays, fsrs.stability)
+                : null;
 
             if (reviewCount === 0 && !lastReviewedAt) {
                 return {
                     isDue: true,
                     status: 'new',
+                    retrievability: null,
                     urgency: 70 + (6 - lvl) * 5,
                     reason: lvl === 0 ? '🆕 Từ mới' : '📌 Mới học'
                 };
@@ -609,13 +710,17 @@
 
             if (nextReviewAt <= now) {
                 const overdueHours = Math.max(0, (now - nextReviewAt) / 3600000);
+                const rBoost = retrievability !== null ? (1 - retrievability) * 140 : 0;
                 const reason = wrongCount >= 2
                     ? '⚠️ Hay nhầm'
-                    : (overdueHours > 2 ? '⏰ Quá hạn ôn' : '⚡ Đến giờ vàng');
+                    : (retrievability !== null
+                        ? `🧠 Nhớ ${Math.round(retrievability * 100)}% · Đến hạn ôn`
+                        : (overdueHours > 2 ? '⏰ Quá hạn ôn' : '⚡ Đến giờ vàng'));
                 return {
                     isDue: true,
                     status: 'overdue',
-                    urgency: 100 + Math.min(120, overdueHours * 3) + wrongCount * 15 + (6 - lvl) * 10,
+                    retrievability,
+                    urgency: 100 + rBoost + Math.min(80, overdueHours * 2) + wrongCount * 15 + (6 - lvl) * 8,
                     reason
                 };
             }
@@ -625,33 +730,58 @@
                 isDue: false,
                 status: 'scheduled',
                 remainMs: msLeft,
-                urgency: Math.max(1, 45 - msLeft / 3600000) + wrongCount * 5 + (6 - lvl) * 4,
-                reason: `⏳ Còn ${formatDurationVi(msLeft)}`
+                retrievability,
+                urgency: Math.max(1, 45 - msLeft / 3600000) + (retrievability !== null ? (1 - retrievability) * 30 : 0) + wrongCount * 5,
+                reason: retrievability !== null
+                    ? `⏳ Còn ${formatDurationVi(msLeft)} · ${Math.round(retrievability * 100)}%`
+                    : `⏳ Còn ${formatDurationVi(msLeft)}`
             };
         }
 
         function getSmartRecommendation(pool, limit = SMART_SESSION_SIZE) {
             const now = Date.now();
-            const scored = pool.map(w => ({ word: w, srs: getWordSrsStatus(w, now) }));
-            const dueItems = scored
-                .filter(x => x.srs.isDue)
-                .sort((a, b) => b.srs.urgency - a.srs.urgency);
+            const activePool = Array.isArray(pool) ? pool.filter(w => !w.dormant) : [];
+            const scored = activePool.map(w => ({ word: w, srs: getWordSrsStatus(w, now) }));
+            const dueCount = scored.filter(x => x.srs.isDue).length;
+            const hasAntiEngine = typeof window !== 'undefined'
+                && window.FsrsEngine
+                && typeof window.FsrsEngine.buildAntiInterferenceSession === 'function';
 
-            if (dueItems.length > 0) {
+            if (dueCount > 0) {
+                let selected;
+                if (hasAntiEngine) {
+                    const dueWords = scored.filter(x => x.srs.isDue).map(x => x.word);
+                    const picked = window.FsrsEngine.buildAntiInterferenceSession(dueWords, limit, now);
+                    const srsById = new Map(scored.map(x => [x.word.id, x.srs]));
+                    selected = picked.map(w => ({ word: w, srs: srsById.get(w.id) || getWordSrsStatus(w, now) }));
+                } else {
+                    selected = scored
+                        .filter(x => x.srs.isDue)
+                        .sort((a, b) => b.srs.urgency - a.srs.urgency)
+                        .slice(0, limit);
+                }
                 return {
                     mode: 'due',
-                    totalDue: dueItems.length,
-                    selected: dueItems.slice(0, limit),
+                    totalDue: dueCount,
+                    selected,
                     nextDueInMs: 0
                 };
             }
 
-            const upcoming = scored.sort((a, b) => b.srs.urgency - a.srs.urgency);
+            const earlyLimit = Math.min(8, pool.length);
+            let selected;
+            if (hasAntiEngine) {
+                const picked = window.FsrsEngine.buildAntiInterferenceSession(pool, earlyLimit, now, { includeFuture: true });
+                const srsById = new Map(scored.map(x => [x.word.id, x.srs]));
+                selected = picked.map(w => ({ word: w, srs: srsById.get(w.id) || getWordSrsStatus(w, now) }));
+            } else {
+                selected = scored.sort((a, b) => b.srs.urgency - a.srs.urgency).slice(0, earlyLimit);
+            }
             const earliestRemain = scored.reduce((min, x) => Math.min(min, x.srs.remainMs || Infinity), Infinity);
             return {
                 mode: 'early',
                 totalDue: 0,
-                selected: upcoming.slice(0, Math.min(8, upcoming.length)),
+                selected,
                 nextDueInMs: Number.isFinite(earliestRemain) ? earliestRemain : 0
             };
         }
@@ -705,8 +835,15 @@
             }
         }
 
+        function openOnboardingGuideModal() {
+            playSfx('click');
+            document.getElementById('onboardingGuideModal')?.classList.remove('hidden');
+        }
+
         function updateSyncIndicator(state, text) {
             const label = document.getElementById('syncLabel');
+            const chevron = document.getElementById('accountChevron');
+            const accountBtn = document.getElementById('accountBtn');
             const badge = document.getElementById('headerAvatarBadge');
             const guestHdr = document.getElementById('menuGuestHeader');
             const userHdr = document.getElementById('menuUserHeader');
@@ -719,7 +856,17 @@
 
             if (currentUser) {
                 const name = currentUser.displayName || 'Học viên';
-                if (label) label.textContent = state === 'saving' ? 'Đang lưu...' : name;
+                if (label) {
+                    label.textContent = state === 'saving' ? 'Đang lưu...' : name;
+                    label.classList.add('hidden');
+                    label.classList.remove('sm:inline');
+                }
+                if (chevron) chevron.classList.add('hidden');
+                if (accountBtn) {
+                    accountBtn.title = state === 'saving' ? `${name} (Đang lưu...)` : name;
+                    accountBtn.classList.remove('px-2.5', 'sm:px-3', 'gap-2');
+                    accountBtn.classList.add('w-10', 'h-10', 'p-0', 'justify-center');
+                }
                 renderAvatarInto(badge, name);
                 if (guestHdr) guestHdr.classList.add('hidden');
                 if (ddGuest) ddGuest.classList.add('hidden');
@@ -742,7 +889,16 @@
                 if (logoutWrap) logoutWrap.classList.remove('hidden');
                 if (ddLogout) ddLogout.classList.remove('hidden');
             } else {
-                if (label) label.textContent = 'Tài khoản';
+                if (label) {
+                    label.textContent = 'Tài khoản';
+                    label.classList.add('hidden', 'sm:inline');
+                }
+                if (chevron) chevron.classList.remove('hidden');
+                if (accountBtn) {
+                    accountBtn.title = 'Tài khoản, giao diện và cài đặt';
+                    accountBtn.classList.remove('w-10', 'h-10', 'p-0', 'justify-center');
+                    accountBtn.classList.add('px-2.5', 'sm:px-3', 'gap-2');
+                }
                 if (badge) {
                     badge.innerHTML = '<span id="syncDot" class="w-2 h-2 rounded-full bg-white"></span>';
                 }
@@ -874,6 +1030,7 @@
                 localStorage.setItem(DAILY_GOAL_KEY, String(dailyGoal));
                 localStorage.setItem(DAILY_LOG_KEY, JSON.stringify(dailyLog));
                 localStorage.setItem(STREAK_KEY, String(streakCount));
+                localStorage.setItem(LEARNING_PREFS_KEY, JSON.stringify(getLearningPrefs()));
             } catch (e) {}
             refreshAllViews();
         }
@@ -1022,6 +1179,7 @@
                 localStorage.setItem(DAILY_GOAL_KEY, String(dailyGoal));
                 localStorage.setItem(DAILY_LOG_KEY, JSON.stringify(dailyLog));
                 localStorage.setItem(STREAK_KEY, String(streakCount));
+                localStorage.setItem(LEARNING_PREFS_KEY, JSON.stringify(getLearningPrefs()));
             } catch (e) {}
 
             if (currentUser) {
@@ -1042,7 +1200,8 @@
                         streakCount,
                         writingHistory,
                         dailyGoal,
-                        dailyLog
+                        dailyLog,
+                        learningPrefs: getLearningPrefs()
                     })
                 });
                 if (res.ok) {
@@ -1280,6 +1439,7 @@
                 localStorage.setItem(DAILY_GOAL_KEY, String(dailyGoal));
                 localStorage.setItem(DAILY_LOG_KEY, JSON.stringify(dailyLog));
                 localStorage.setItem(STREAK_KEY, String(streakCount));
+                localStorage.setItem(LEARNING_PREFS_KEY, JSON.stringify(getLearningPrefs()));
             } catch (e) {}
             updateSyncIndicator('local', 'Đăng nhập');
             refreshAllViews();
@@ -1326,7 +1486,7 @@
                     target: notebook.target,
                     unit: 'từ',
                     icon: 'i-notebook',
-                    badgeBg: 'from-[#0D9488] to-[#14B8A6]'
+                    badgeBg: 'from-[#F59E0B] to-[#14B8A6]'
                 },
                 {
                     key: 'memory',
@@ -1524,7 +1684,7 @@
                 };
 
                 const badges = [
-                    buildBadge('Kho từ vựng', totalWords, [20, 50, 100, 300], n => `Tích lũy ${n} từ vựng`, 'i-notebook', 'bg-teal-100 text-[#0D9488]'),
+                    buildBadge('Kho từ vựng', totalWords, [20, 50, 100, 300], n => `Tích lũy ${n} từ vựng`, 'i-notebook', 'bg-amber-100 text-[#F59E0B]'),
                     buildBadge('Ghi nhớ sâu', masteredWords, [10, 30, 100, 250], n => `Thuộc sâu ${n} từ (Cấp 4–5)`, 'i-trophy', 'bg-rose-100 text-rose-600'),
                     buildBadge('Chuỗi ngày', longestDayStreak, [3, 7, 14, 30], n => `Chuỗi ${n} ngày liên tiếp`, 'i-flame', 'bg-orange-100 text-orange-600'),
                     buildBadge('Nhà khám phá', uniqueTopicsCount, [2, 4, 6, 10], n => `Học ${n} chủ đề khác nhau`, 'i-layers', 'bg-sky-100 text-sky-600'),
@@ -1611,8 +1771,8 @@
             currentSupportTab = tab || 'all';
             document.querySelectorAll('.support-tab-btn').forEach(btn => {
                 const active = btn.dataset.supportTab === currentSupportTab;
-                btn.classList.toggle('border-[#0D9488]', active);
-                btn.classList.toggle('text-[#0D9488]', active);
+                btn.classList.toggle('border-[#F59E0B]', active);
+                btn.classList.toggle('text-[#F59E0B]', active);
                 btn.classList.toggle('border-transparent', !active);
                 btn.classList.toggle('text-neutral-500', !active);
             });
@@ -1893,6 +2053,7 @@
             scanner: 'study',
             review: 'practice',
             writing: 'practice',
+            strands: 'practice',
             arena: 'practice',
             notebook: 'notebook'
         };
@@ -1925,7 +2086,7 @@
             });
         }
 
-        const VALID_HASH_TABS = new Set(['review', 'learn', 'courses', 'notebook', 'writing', 'scanner']);
+        const VALID_HASH_TABS = new Set(['review', 'learn', 'courses', 'notebook', 'writing', 'scanner', 'strands']);
 
         function switchTab(tabName, opts = {}) {
             if (!opts.silent) playSfx('click');
@@ -1959,7 +2120,13 @@
             if (tabName === 'courses' && window.VocabCourses && typeof window.VocabCourses.onEnterTab === 'function') {
                 window.VocabCourses.onEnterTab();
             }
-            if (tabName === 'review') refreshDashboardChart();
+            if (tabName === 'review') {
+                refreshDashboardChart();
+                syncLearningPrefsUi();
+            }
+            if (tabName === 'strands' && window.FourStrands && typeof window.FourStrands.onEnterTab === 'function') {
+                window.FourStrands.onEnterTab();
+            }
             if (tabName === 'learn') {
                 refreshLearnNewTab();
                 renderTopicsGrid();
@@ -2016,6 +2183,7 @@
         }
 
         function refreshDashboardChart() {
+            syncLearningPrefsUi();
             const selectedTopic = document.getElementById('reviewTopicSelect')?.value || 'ALL';
             const topicPool = selectedTopic === 'ALL'
                 ? vocabDeck
@@ -2882,24 +3050,29 @@
 
             let candidates = [];
             if (level === 1) {
-                if (deckLen >= 4) candidates.push({ type: 'meaning_to_word_mcq', weight: 45 });
-                if (exMatch && deckLen >= 4) candidates.push({ type: 'context_mcq', weight: 35 });
-                if (deckLen >= 3) candidates.push({ type: 'audio_to_meaning', weight: 20 });
-                if (candidates.length === 0) candidates.push({ type: 'meaning_ghost_easy', weight: 100 });
+                // Cấp 1: ưu tiên nghe đọc trước rồi viết lại + các bài gõ/ghép dễ (bỏ nhìn đoán nghĩa)
+                candidates.push({ type: 'dictation', weight: 40 });
+                candidates.push({ type: 'meaning_ghost_easy', weight: 30 });
+                if (wordLen >= 3) candidates.push({ type: 'scramble_letters', weight: 18 });
+                if (exMatch) candidates.push({ type: 'word_bank', weight: 12 });
             } else if (level === 2) {
                 candidates.push({ type: 'meaning_ghost_easy', weight: 45 });
                 if (wordLen >= 3) candidates.push({ type: 'scramble_letters', weight: 30 });
                 if (exMatch) candidates.push({ type: 'word_bank', weight: 25 });
             } else if (level === 3) {
-                if (exMatch && deckLen >= 4) candidates.push({ type: 'context_word_mcq', weight: 35 });
-                candidates.push({ type: 'meaning_ghost_hard', weight: 35 });
-                if (exMatch) candidates.push({ type: 'word_bank', weight: 15 });
+                if (exMatch && deckLen >= 4) candidates.push({ type: 'context_word_mcq', weight: 30 });
+                candidates.push({ type: 'meaning_ghost_hard', weight: 30 });
+                if (exMatch) {
+                    candidates.push({ type: 'word_bank', weight: 15 });
+                    candidates.push({ type: 'collocation_blank', weight: 10 });
+                }
                 if (deckLen >= 3) candidates.push({ type: 'meaning_to_audio', weight: 15 });
             } else if (level === 4) {
-                if (exWords >= 5) candidates.push({ type: 'sentence_order', weight: 20 });
+                if (exWords >= 5) candidates.push({ type: 'sentence_order', weight: 15 });
                 if (exMatch) {
-                    candidates.push({ type: 'context_ghost', weight: 35 });
-                    if (deckLen >= 4) candidates.push({ type: 'context_word_mcq', weight: 25 });
+                    candidates.push({ type: 'context_ghost', weight: 30 });
+                    candidates.push({ type: 'collocation_blank', weight: 15 });
+                    if (deckLen >= 4) candidates.push({ type: 'context_word_mcq', weight: 20 });
                     if (deckLen >= 3) candidates.push({ type: 'context_to_audio', weight: 20 });
                 } else {
                     candidates.push({ type: 'meaning_blank', weight: 60 });
@@ -2912,6 +3085,18 @@
                 }
                 candidates.push({ type: 'meaning_blank', weight: 25 });
                 candidates.push({ type: 'dictation', weight: 15 });
+            }
+
+            // Adjust weights by learner direction profile (L2->L1 receptive vs L1->L2 productive)
+            const prefs = getLearningPrefs();
+            if (typeof window !== 'undefined' && window.FsrsEngine && prefs.directionProfile !== 'balanced') {
+                const boostSet = prefs.directionProfile === 'productive'
+                    ? window.FsrsEngine.PRODUCTIVE_EXERCISES
+                    : window.FsrsEngine.RECEPTIVE_EXERCISES;
+                candidates = candidates.map(c => ({
+                    type: c.type,
+                    weight: boostSet.has(c.type) ? c.weight * 2.2 : Math.max(5, c.weight * 0.7)
+                }));
             }
 
             if (excludeAudio) {
@@ -3241,6 +3426,10 @@
                     ? Math.min(5, Math.max(1, Number(currentQuestionItem.retryTier)))
                     : Math.max(1, wordMastery));
             const srs = getWordSrsStatus(currentWordObj);
+            questionStartedAt = Date.now();
+            if (window.VocabAudioEngine && typeof window.VocabAudioEngine.prefetch === 'function' && currentWordObj?.word) {
+                window.VocabAudioEngine.prefetch(currentWordObj.word);
+            }
             document.getElementById('quizMasteryBadge').textContent = `Cấp ${wordMastery}`;
             document.getElementById('quizSrsReasonBadge').textContent = itemStage === 'learn_flashcard'
                 ? '🆕 Từ mới'
@@ -3279,7 +3468,8 @@
                 return;
             }
 
-            if (sessionReviewMode === 'choice') {
+            // Cấp 1 không dùng bài nhìn đoán nghĩa (Trắc nghiệm 4 đáp án); chỉ áp dụng chế độ Trắc nghiệm từ Cấp 2 trở lên
+            if (sessionReviewMode === 'choice' && effectiveLvl >= 2) {
                 const choicePool = canUseChoiceMode(sessionPool) ? sessionPool : vocabDeck;
                 const data = buildChoiceOptions(currentWordObj, choicePool, 4);
                 if (data) {
@@ -4003,7 +4193,31 @@
 
         function gradeFlashcard(remembered) {
             if (!isQuizActive || isAnswered || currentMode !== 'flashcard') return;
-            finalizeQuestion(Boolean(remembered), '');
+            isAnswered = true;
+            const isCorrect = Boolean(remembered);
+            const isRetry = Boolean(currentQuestionItem && currentQuestionItem.isRetry);
+            const itemStage = currentQuestionItem ? (currentQuestionItem.stage || null) : null;
+            recordAnswer(isCorrect, isRetry, itemStage, !isCorrect);
+
+            // Nếu bấm chưa nhớ ở Flashcard, chèn lại sau vài thẻ để ôn tiếp — không hiện banner đúng/sai
+            if (!isCorrect && currentWordObj) {
+                const wordId = currentWordObj.id;
+                const usedRetries = retryTracker[wordId] || 0;
+                if (usedRetries < 2) {
+                    retryTracker[wordId] = usedRetries + 1;
+                    const insertPos = Math.min(sessionQueue.length, currentIndex + 3);
+                    sessionQueue.splice(insertPos, 0, {
+                        wordObj: currentWordObj,
+                        stage: itemStage,
+                        isRetry: true,
+                        retryTier: 1,
+                        avoidType: null
+                    });
+                    updateQuizProgressUI();
+                }
+            }
+            // Chuyển thẳng sang thẻ tiếp theo mượt mà, không hiện thông báo đúng/sai
+            nextQuestion();
         }
 
         function pickChoice(index) {
@@ -4087,26 +4301,63 @@
             const deckWord = vocabDeck.find(w => w.id === currentWordObj.id);
             if (deckWord) {
                 const now = Date.now();
-                deckWord.mastery = newMastery;
+                const prefs = getLearningPrefs();
+                const useFsrs = prefs.srsEngine !== 'legacy'
+                    && typeof window !== 'undefined'
+                    && window.FsrsEngine
+                    && typeof window.FsrsEngine.reviewCard === 'function';
+
                 deckWord.lastReviewedAt = now;
                 deckWord.reviewCount = (Number(deckWord.reviewCount) || 0) + 1;
-                if (isCorrect) {
-                    if (newMastery === 5 && !isRetry) {
-                        const nextStreak = Math.min(100, (Number(deckWord.masteryStreak) || 0) + 1);
-                        deckWord.masteryStreak = nextStreak;
-                        const stepIdx = Math.min(nextStreak - 1, LEVEL5_SRS_STEPS_MS.length - 1);
-                        deckWord.nextReviewAt = now + LEVEL5_SRS_STEPS_MS[stepIdx];
-                    } else {
-                        if (newMastery < 5) deckWord.masteryStreak = 0;
-                        deckWord.nextReviewAt = now + (SRS_INTERVALS_MS[newMastery] || SRS_INTERVALS_MS[1]);
-                    }
-                } else {
-                    deckWord.masteryStreak = 0;
+                if (!isCorrect) {
                     deckWord.wrongCount = (Number(deckWord.wrongCount) || 0) + 1;
-                    deckWord.nextReviewAt = now + 5 * 60 * 1000;
+                }
+
+                if (useFsrs) {
+                    const responseMs = questionStartedAt > 0 ? Math.max(0, now - questionStartedAt) : 0;
+                    const rating = window.FsrsEngine.mapQuizOutcomeToRating({
+                        isCorrect,
+                        isForgot,
+                        isRetry,
+                        exerciseType: currentMode || '',
+                        responseMs
+                    });
+                    const result = window.FsrsEngine.reviewCard(deckWord, rating, now, prefs);
+                    deckWord.fsrs = result.fsrs;
+                    deckWord.nextReviewAt = result.nextReviewAt;
+                    if (stage === 'learn_flashcard') {
+                        deckWord.mastery = isCorrect ? Math.max(1, oldMastery) : oldMastery;
+                    } else {
+                        deckWord.mastery = result.newMastery;
+                    }
+                    newMastery = deckWord.mastery;
+                    deckWord.masteryStreak = (isCorrect && newMastery === 5 && !isRetry)
+                        ? Math.min(100, (Number(deckWord.masteryStreak) || 0) + 1)
+                        : (newMastery < 5 ? 0 : Number(deckWord.masteryStreak) || 0);
+                    const badgeEl = document.getElementById('quizSrsReasonBadge');
+                    if (badgeEl) badgeEl.textContent = result.reasonLabel;
+                } else {
+                    deckWord.mastery = newMastery;
+                    if (isCorrect) {
+                        if (newMastery === 5 && !isRetry) {
+                            const nextStreak = Math.min(100, (Number(deckWord.masteryStreak) || 0) + 1);
+                            deckWord.masteryStreak = nextStreak;
+                            const stepIdx = Math.min(nextStreak - 1, LEVEL5_SRS_STEPS_MS.length - 1);
+                            deckWord.nextReviewAt = now + LEVEL5_SRS_STEPS_MS[stepIdx];
+                        } else {
+                            if (newMastery < 5) deckWord.masteryStreak = 0;
+                            deckWord.nextReviewAt = now + (SRS_INTERVALS_MS[newMastery] || SRS_INTERVALS_MS[1]);
+                        }
+                    } else {
+                        deckWord.masteryStreak = 0;
+                        deckWord.nextReviewAt = now + 5 * 60 * 1000;
+                    }
                 }
             }
             bumpDailyLog(Boolean(isCorrect), currentWordObj ? currentWordObj.id : null, stage);
+            if (typeof window !== 'undefined' && window.FourStrands && typeof window.FourStrands.logMinutes === 'function') {
+                window.FourStrands.logMinutes('language', 0.5);
+            }
             saveDeckToStorage();
             refreshDashboardChart();
             return { oldMastery, newMastery };
@@ -4825,7 +5076,7 @@
                             <div>
                                 <div class="flex items-center gap-1.5">
                                     <div class="text-base sm:text-lg font-extrabold text-neutral-900">${escapeHtml(topic)}</div>
-                                    <button type="button" data-topic="${escapeHtml(topic)}" onclick="event.stopPropagation(); renameTopicPrompt(this.dataset.topic)" title="Đổi tên chủ đề" aria-label="Đổi tên chủ đề ${escapeHtml(topic)}" class="w-7 h-7 rounded-full hover:bg-teal-100 text-neutral-400 hover:text-[#0D9488] flex items-center justify-center transition-colors shrink-0">
+                                    <button type="button" data-topic="${escapeHtml(topic)}" onclick="event.stopPropagation(); renameTopicPrompt(this.dataset.topic)" title="Đổi tên chủ đề" aria-label="Đổi tên chủ đề ${escapeHtml(topic)}" class="w-7 h-7 rounded-full hover:bg-amber-100 text-neutral-400 hover:text-[#F59E0B] flex items-center justify-center transition-colors shrink-0">
                                         <svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>
                                     </button>
                                 </div>
@@ -5396,7 +5647,7 @@
                 usedEl.textContent = `Đã dùng: ${usedCount}/${total} từ mục tiêu`;
                 usedEl.className = (total > 0 && usedCount === total)
                     ? 'px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300'
-                    : 'px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200';
+                    : 'px-2.5 py-1 rounded-full bg-amber-50 text-amber-800 border border-amber-200';
             }
             renderWritingTargetChips(answerText);
         }
@@ -5418,8 +5669,8 @@
                 const used = isTargetWordUsedInText(w.word, answerText);
                 const chipCls = used
                     ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-                    : 'bg-white border-teal-200 text-neutral-800';
-                const meaningCls = used ? 'text-emerald-700' : 'text-teal-700';
+                    : 'bg-white border-amber-200 text-neutral-800';
+                const meaningCls = used ? 'text-emerald-700' : 'text-amber-700';
                 return `
                     <span title="${escapeHtml(w.meaning || '')}" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl border transition-colors ${chipCls}">
                         <span class="flex flex-col leading-tight text-left">
@@ -5474,8 +5725,8 @@
                 const selected = isWritingWordSelected(w);
                 const shortMeaning = getShortWritingMeaning(w.meaning);
                 const cls = selected
-                    ? 'bg-[#CCFBF1] border-[#0D9488] text-[#0F2926]'
-                    : 'bg-white border-neutral-300 text-neutral-800 hover:border-[#0D9488]';
+                    ? 'bg-[#FFF2CC] border-[#F59E0B] text-[#0F2926]'
+                    : 'bg-white border-neutral-300 text-neutral-800 hover:border-[#F59E0B]';
                 return `
                     <button type="button" title="${escapeHtml(w.meaning || '')}" data-pick-writing-id="${escapeHtml(String(w.id))}" class="flex flex-col items-start text-left px-3 py-1.5 rounded-xl border transition leading-tight ${cls}">
                         <span class="text-xs font-extrabold">${selected ? '✓ ' : ''}${escapeHtml(w.word)}</span>
@@ -5485,7 +5736,7 @@
             }).join('');
 
             const moreBtnHtml = remaining > 0
-                ? `<div class="w-full pt-1.5 flex justify-center"><button type="button" onclick="loadMoreWritingPickerWords()" class="px-4 py-1.5 rounded-full bg-teal-50 hover:bg-teal-100 border border-teal-300 text-teal-900 text-xs font-extrabold transition-colors">Xem thêm (${remaining} từ còn lại)</button></div>`
+                ? `<div class="w-full pt-1.5 flex justify-center"><button type="button" onclick="loadMoreWritingPickerWords()" class="px-4 py-1.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-extrabold transition-colors">Xem thêm (${remaining} từ còn lại)</button></div>`
                 : '';
 
             listEl.innerHTML = cardsHtml + moreBtnHtml;
@@ -6187,6 +6438,37 @@
             if (caret) caret.textContent = detail.classList.contains('hidden') ? '▸' : '▾';
         }
 
+        let notebookStatusTab = 'active';
+
+        function setNotebookStatusTab(tab) {
+            notebookStatusTab = tab === 'dormant' ? 'dormant' : 'active';
+            notebookCurrentPage = 1;
+            const activeBtn = document.getElementById('nbTabActive');
+            const dormantBtn = document.getElementById('nbTabDormant');
+            if (activeBtn) {
+                activeBtn.classList.toggle('is-active', notebookStatusTab === 'active');
+                activeBtn.setAttribute('aria-selected', notebookStatusTab === 'active' ? 'true' : 'false');
+            }
+            if (dormantBtn) {
+                dormantBtn.classList.toggle('is-active', notebookStatusTab === 'dormant');
+                dormantBtn.setAttribute('aria-selected', notebookStatusTab === 'dormant' ? 'true' : 'false');
+            }
+            playSfx('click');
+            renderDeckList();
+        }
+
+        function toggleWordDormant(id) {
+            const target = vocabDeck.find(w => w.id === id);
+            if (!target) return;
+            target.dormant = !target.dormant;
+            saveDeckToStorage();
+            refreshAllViews();
+            playSfx('click');
+            showToast(target.dormant
+                ? `Đã chuyển "${target.word}" sang Từ ngủ đông (tạm dừng nhắc ôn).`
+                : `Đã đánh thức "${target.word}" quay lại danh sách Từ ôn tập!`, 'info');
+        }
+
         function onNotebookFilterChange() {
             notebookCurrentPage = 1;
             renderDeckList();
@@ -6248,7 +6530,16 @@
                 deleteTopicBtn.classList.toggle('hidden', !showBulkDelete);
             }
 
+            const activeTotal = vocabDeck.filter(w => !w.dormant).length;
+            const dormantTotal = vocabDeck.filter(w => Boolean(w.dormant)).length;
+            const nbActiveEl = document.getElementById('nbActiveCount');
+            const nbDormantEl = document.getElementById('nbDormantCount');
+            if (nbActiveEl) nbActiveEl.textContent = String(activeTotal);
+            if (nbDormantEl) nbDormantEl.textContent = String(dormantTotal);
+
             const filtered = vocabDeck.filter(w => {
+                if (notebookStatusTab === 'dormant' && !w.dormant) return false;
+                if (notebookStatusTab === 'active' && w.dormant) return false;
                 if (topicFilter !== 'ALL' && (w.topic || 'Chưa phân loại') !== topicFilter) return false;
                 const lvl = Math.min(5, Math.max(0, Number(w.mastery) || 0));
                 if (masteryFilter === '0' && lvl !== 0) return false;
@@ -6299,11 +6590,11 @@
                 const isChecked = notebookSelectedIds.has(safeId);
                 const hasDetail = Boolean(w.example);
                 return `
-                    <div onclick="toggleNotebookRowExpand(this)" class="rounded-2xl bg-white border-2 border-neutral-100 hover:border-teal-200 px-3 py-2.5 flex flex-col gap-1.5 transition-colors ${hasDetail ? 'cursor-pointer' : ''}">
+                    <div onclick="toggleNotebookRowExpand(this)" class="rounded-2xl bg-white border-2 border-neutral-100 hover:border-amber-200 px-3 py-2.5 flex flex-col gap-1.5 transition-colors ${hasDetail ? 'cursor-pointer' : ''}">
                         <div class="flex items-start sm:items-center justify-between gap-2.5">
                             <div class="flex items-start gap-2.5 min-w-0 flex-1">
-                                <input type="checkbox" ${isChecked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleNotebookWordSelect(${safeId}, this.checked)" aria-label="Chọn từ ${escapeHtml(w.word)}" class="nb-row-chk mt-1.5 w-4 h-4 accent-[#0D9488] rounded shrink-0">
-                                <button type="button" data-word="${escapeHtml(w.word)}" onclick="event.stopPropagation(); speakText(this.dataset.word)" aria-label="Nghe phát âm ${escapeHtml(w.word)}" class="mt-0.5 w-7 h-7 rounded-full bg-teal-50 hover:bg-teal-100 text-teal-800 flex items-center justify-center text-xs shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg></button>
+                                <input type="checkbox" ${isChecked ? 'checked' : ''} onclick="event.stopPropagation()" onchange="toggleNotebookWordSelect(${safeId}, this.checked)" aria-label="Chọn từ ${escapeHtml(w.word)}" class="nb-row-chk mt-1.5 w-4 h-4 accent-[#F59E0B] rounded shrink-0">
+                                <button type="button" data-word="${escapeHtml(w.word)}" onclick="event.stopPropagation(); speakText(this.dataset.word)" aria-label="Nghe phát âm ${escapeHtml(w.word)}" class="mt-0.5 w-7 h-7 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 flex items-center justify-center text-xs shrink-0"><svg class="ic" aria-hidden="true"><use href="#i-volume"/></svg></button>
                                 <div class="min-w-0 flex-1">
                                     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug">
                                         <span class="text-sm font-extrabold text-neutral-900">${escapeHtml(w.word)}</span>
@@ -6317,11 +6608,14 @@
                                 </div>
                             </div>
                             <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
-                                <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 text-[10px] font-extrabold">${srs.reason}</span>
+                                <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[10px] font-extrabold">${srs.reason}</span>
+                                <button type="button" onclick="toggleWordDormant(${safeId})" title="${w.dormant ? 'Đánh thức từ để ôn lại' : 'Cho từ ngủ đông (tạm ẩn khỏi lịch ôn)'}" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900">
+                                    ${w.dormant ? 'Đánh thức' : 'Ngủ đông'}
+                                </button>
                                 <button type="button" onclick="cycleWordMastery(${safeId})" title="Bấm để đổi nhanh cấp độ" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold ${lvlBadgeColors[lvl]} hover:opacity-80">
                                     Cấp ${lvl}
                                 </button>
-                                <button type="button" onclick="openEditWordModal(${safeId})" title="Sửa thông tin từ" aria-label="Sửa từ ${escapeHtml(w.word)}" class="w-8 h-8 rounded-full hover:bg-teal-50 text-neutral-500 hover:text-teal-700 flex items-center justify-center text-xs">
+                                <button type="button" onclick="openEditWordModal(${safeId})" title="Sửa thông tin từ" aria-label="Sửa từ ${escapeHtml(w.word)}" class="w-8 h-8 rounded-full hover:bg-amber-50 text-neutral-500 hover:text-amber-700 flex items-center justify-center text-xs">
                                     <svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg>
                                 </button>
                                 <button type="button" onclick="deleteWordById(${safeId})" title="Xóa từ" aria-label="Xóa từ ${escapeHtml(w.word)}" class="w-8 h-8 rounded-full hover:bg-rose-50 text-neutral-400 hover:text-rose-600 flex items-center justify-center text-xs">

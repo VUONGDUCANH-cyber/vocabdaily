@@ -222,22 +222,22 @@
                 const isSelected = state.activeCourseId === c.id;
                 const recWpd = Math.ceil(c.totalWords / c.recommendedDays);
                 const freePill = c.id === 'b45'
-                    ? '<span class="px-2 py-0.5 rounded-md bg-[#16A34A] border border-[#CBE5DF] text-white text-[10px] font-extrabold">MIỄN PHÍ TRỌN BỘ</span>'
-                    : '<span class="px-2 py-0.5 rounded-md bg-[#CCFBF1] border border-[#CBE5DF] text-[#111111] text-[10px] font-extrabold">MIỄN PHÍ BETA</span>';
+                    ? '<span class="px-2 py-0.5 rounded-md bg-[#16A34A] border border-[#F2DFC1] text-white text-[10px] font-extrabold">MIỄN PHÍ TRỌN BỘ</span>'
+                    : '<span class="px-2 py-0.5 rounded-md bg-[#FFF2CC] border border-[#F2DFC1] text-[#111111] text-[10px] font-extrabold">MIỄN PHÍ BETA</span>';
                 const isPreviewOpen = Boolean(state.previewOpen[c.id]);
                 const isPreviewLoading = Boolean(state.previewLoading[c.id]);
                 const previewWords = Array.isArray(state.previews[c.id]) ? state.previews[c.id] : [];
                 const previewBox = isPreviewOpen
                     ? `
-                        <div class="rounded-xl bg-[#F4FBF9] border border-[#CBE5DF] p-2.5 space-y-1.5">
-                            <div class="flex items-center justify-between gap-2 text-[11px] font-extrabold text-[#0F766E]">
+                        <div class="rounded-xl bg-[#FFFBF2] border border-[#F2DFC1] p-2.5 space-y-1.5">
+                            <div class="flex items-center justify-between gap-2 text-[11px] font-extrabold text-[#B45309]">
                                 <span>10 từ mẫu · Ngày 1</span>
                                 <button type="button" onclick="window.VocabCourses.togglePreview('${esc(c.id)}')" class="text-neutral-500 hover:text-neutral-900">Ẩn ✕</button>
                             </div>
                             ${isPreviewLoading
                                 ? '<div class="py-3 text-center text-[11px] font-bold text-neutral-500">Đang tải từ mẫu...</div>'
                                 : previewWords.length
-                                    ? `<ul class="divide-y divide-[#CBE5DF]/70 max-h-48 overflow-y-auto pr-1">${previewWords.map((item) => `
+                                    ? `<ul class="divide-y divide-[#F2DFC1]/70 max-h-48 overflow-y-auto pr-1">${previewWords.map((item) => `
                                         <li class="py-1 flex items-baseline justify-between gap-2 text-[11px]">
                                             <span class="font-extrabold text-[#0F2926] shrink-0">${esc(item.w)}${item.p ? ` <span class="font-semibold text-neutral-500">(${esc(item.p)})</span>` : ''}</span>
                                             <span class="font-semibold text-neutral-600 text-right truncate">${esc(item.m)}</span>
@@ -247,32 +247,32 @@
                     `
                     : '';
                 return `
-                    <article class="bento-card p-5 flex flex-col justify-between gap-4 ${isSelected ? 'ring-2 ring-[#0D9488]' : ''}">
+                    <article class="bento-card w-[305px] sm:w-[345px] shrink-0 snap-start p-5 flex flex-col justify-between gap-4 ${isSelected ? 'ring-2 ring-[#F59E0B]' : ''}">
                         <div class="space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="px-2.5 py-0.5 rounded-md border-2 border-[#CBE5DF] text-[11px] font-extrabold text-white" style="background:${esc(c.accentColor)}">${esc(c.band)}</span>
+                                <span class="px-2.5 py-0.5 rounded-md border border-[#F2DFC1] text-[11px] font-extrabold text-white" style="background:${esc(c.accentColor)}">${esc(c.band)}</span>
                                 ${freePill}
                             </div>
                             <h3 class="text-base sm:text-lg font-extrabold text-neutral-900 leading-snug">${esc(c.title)}</h3>
                             <p class="text-xs font-semibold text-neutral-600 leading-relaxed">${esc(c.tagline)}</p>
-                            <div class="rounded-xl bg-[#F8F7F2] border border-neutral-300 p-2.5 text-[11px] font-bold text-neutral-700 leading-relaxed">
-                                <span class="text-[#0F766E] font-extrabold">Chiến lược:</span> ${esc(c.strategy)}
+                            <div class="rounded-xl bg-[#FFFBF2] border border-[#F2DFC1] p-3 text-xs font-semibold text-neutral-700 leading-relaxed">
+                                <span class="text-amber-800 font-extrabold">Chiến lược:</span> ${esc(c.strategy)}
                             </div>
                         </div>
 
                         <div class="space-y-3 pt-1">
                             <div class="grid grid-cols-3 gap-2 text-center">
-                                <div class="rounded-lg bg-neutral-100 px-2 py-1.5">
+                                <div class="rounded-xl bg-amber-50/70 px-2 py-2">
                                     <div class="text-[10px] font-bold text-neutral-600">Từ vựng</div>
-                                    <div class="text-xs font-extrabold font-mono text-neutral-900">${c.totalWords.toLocaleString('vi-VN')}</div>
+                                    <div class="text-xs font-extrabold font-mono text-neutral-900 mt-0.5">${c.totalWords.toLocaleString('vi-VN')}</div>
                                 </div>
-                                <div class="rounded-lg bg-neutral-100 px-2 py-1.5">
+                                <div class="rounded-xl bg-amber-50/70 px-2 py-2">
                                     <div class="text-[10px] font-bold text-neutral-600">Chủ đề</div>
-                                    <div class="text-xs font-extrabold font-mono text-neutral-900">${c.topicCount}</div>
+                                    <div class="text-xs font-extrabold font-mono text-neutral-900 mt-0.5">${c.topicCount}</div>
                                 </div>
-                                <div class="rounded-lg bg-amber-50 border border-amber-300 px-2 py-1.5">
-                                    <div class="text-[10px] font-bold text-amber-900">Khuyến nghị</div>
-                                    <div class="text-xs font-extrabold font-mono text-amber-950">${c.recommendedDays} ngày</div>
+                                <div class="rounded-xl bg-amber-50 border border-amber-300 px-2 py-2">
+                                    <div class="text-[10px] font-bold text-amber-900 whitespace-nowrap">Khuyến nghị</div>
+                                    <div class="text-xs font-extrabold font-mono text-amber-950 whitespace-nowrap mt-0.5">${c.recommendedDays} ngày</div>
                                 </div>
                             </div>
 
@@ -282,19 +282,19 @@
                                         <span>Tiến độ: Ngày ${doneCount}/${plan.totalDays}</span>
                                         <span>${pct}%</span>
                                     </div>
-                                    <div class="h-2 rounded-full bg-neutral-200 border border-[#CBE5DF] overflow-hidden">
-                                        <div class="h-full bg-[#16A34A]" style="width:${pct}%"></div>
+                                    <div class="h-2 rounded-full bg-amber-100 border border-[#F2DFC1] overflow-hidden">
+                                        <div class="h-full bg-[#22C55E]" style="width:${pct}%"></div>
                                     </div>
                                 </div>
-                            ` : `<div class="text-[11px] font-bold text-neutral-600 text-center">Tốc độ gợi ý: ~${recWpd} từ/ngày</div>`}
+                            ` : `<div class="text-xs font-bold text-neutral-600 text-center">Tốc độ gợi ý: ~${recWpd} từ/ngày</div>`}
 
                             ${previewBox}
 
-                            <div class="flex items-center gap-2">
-                                <button type="button" onclick="window.VocabCourses.togglePreview('${esc(c.id)}')" class="shrink-0 py-2.5 px-3 rounded-xl bg-white hover:bg-[#CCFBF1] border-2 border-[#CBE5DF] text-[#0F2926] text-xs font-extrabold transition-colors">
-                                    ${isPreviewOpen ? 'Ẩn từ mẫu' : 'Xem trước từ mẫu'}
+                            <div class="flex items-center gap-2 pt-1">
+                                <button type="button" onclick="window.VocabCourses.togglePreview('${esc(c.id)}')" class="shrink-0 py-2.5 px-3.5 rounded-xl bg-white hover:bg-amber-50 border-2 border-[#F2DFC1] text-[#3B2A1E] text-xs font-extrabold whitespace-nowrap transition-colors">
+                                    ${isPreviewOpen ? 'Ẩn từ mẫu' : 'Xem từ mẫu'}
                                 </button>
-                                <button type="button" onclick="window.VocabCourses.openCourse('${esc(c.id)}')" class="flex-1 py-2.5 px-3 rounded-xl ${isSelected ? 'bg-[#0F2926] text-[#FACC15]' : 'btn-primary'} text-xs sm:text-sm font-extrabold">
+                                <button type="button" onclick="window.VocabCourses.openCourse('${esc(c.id)}')" class="flex-1 py-2.5 px-4 rounded-xl ${isSelected ? 'bg-[#3B2A1E] text-[#FFD23F]' : 'btn-primary'} text-xs sm:text-sm font-extrabold whitespace-nowrap">
                                     ${doneCount > 0 ? `Tiếp tục (Ngày ${plan.currentDay})` : 'Tùy chỉnh & Vào học'}
                                 </button>
                             </div>
@@ -302,7 +302,42 @@
                     </article>
                 `;
             })
-            .join('');
+            .join('') + `
+                <article class="bento-card w-[305px] sm:w-[345px] shrink-0 snap-start p-5 flex flex-col justify-between gap-4">
+                    <div class="space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="px-2.5 py-0.5 rounded-md border border-[#F2DFC1] text-[11px] font-extrabold text-[#3B2314] bg-[#FFD23F]">Thực chiến B1–C1</span>
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">MIỄN PHÍ</span>
+                        </div>
+                        <h3 class="text-base sm:text-lg font-extrabold text-neutral-900 leading-snug">Giao tiếp Công sở &amp; Collocations</h3>
+                        <p class="text-xs font-semibold text-neutral-600 leading-relaxed">Bộ cụm từ tự nhiên, phrasal verbs và collocations ứng dụng ngay vào email, họp nhóm và nói chuyện hàng ngày.</p>
+                        <div class="rounded-xl bg-[#FFFBF2] border border-[#F2DFC1] p-2.5 text-[11px] font-bold text-neutral-700 leading-relaxed">
+                            <span class="text-amber-800 font-extrabold">Chiến lược:</span> Nạp theo cụm tự nhiên + 16 bài tập truy xuất chủ động.
+                        </div>
+                    </div>
+                    <div class="space-y-3 pt-1">
+                        <div class="grid grid-cols-3 gap-2 text-center">
+                            <div class="rounded-lg bg-amber-50/70 px-2 py-1.5">
+                                <div class="text-[10px] font-bold text-neutral-600">Từ &amp; Cụm</div>
+                                <div class="text-xs font-extrabold font-mono text-neutral-900">90+</div>
+                            </div>
+                            <div class="rounded-lg bg-amber-50/70 px-2 py-1.5">
+                                <div class="text-[10px] font-bold text-neutral-600">Bộ mẫu</div>
+                                <div class="text-xs font-extrabold font-mono text-neutral-900">3</div>
+                            </div>
+                            <div class="rounded-lg bg-amber-50 border border-amber-300 px-2 py-1.5">
+                                <div class="text-[10px] font-bold text-amber-900">Khuyến nghị</div>
+                                <div class="text-xs font-extrabold font-mono text-amber-950">14 ngày</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button type="button" onclick="typeof switchTab==='function' && switchTab('learn')" class="flex-1 py-2.5 px-3 rounded-xl btn-primary text-xs sm:text-sm font-extrabold">
+                                Mở thư viện bộ mẫu
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            `;
 
         if (state.activeCourseId) renderDetailPanel();
 
@@ -314,17 +349,17 @@
             grid.parentElement.appendChild(noteEl);
         }
         if (noteEl) {
-            noteEl.className = 'rounded-2xl bg-[#F8F7F2] border-2 border-[#CBE5DF] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
+            noteEl.className = 'rounded-2xl bg-[#FFFBF2] border-2 border-[#F2DFC1] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3';
             noteEl.innerHTML = `
                 <div class="space-y-0.5">
-                    <div class="text-xs font-extrabold text-neutral-900">Chính sách trải nghiệm hiện tại</div>
+                    <div class="text-xs font-extrabold text-neutral-900">Muốn mở khóa trọn bộ gói 6 / 9 / 12 tháng?</div>
                     <p class="text-[11px] font-semibold text-neutral-600 leading-relaxed">
-                        <b>Band 4.5–5.0 miễn phí trọn đời.</b> Các khóa Band 6.0 / 7.0 / 8.0+ đang mở miễn phí toàn bộ trong giai đoạn thử nghiệm để lắng nghe góp ý (gói Pro dự kiến sau này: 59k/tháng · 139k/3 tháng · 399k/năm).
+                        <b>Band 4.5–5.0 miễn phí trọn đời.</b> Xem chi tiết bảng giá ưu đãi và thanh toán QR tự động tại trang Gói học.
                     </p>
                 </div>
-                <button type="button" onclick="typeof openSupportCenter==='function' && openSupportCenter()" class="shrink-0 px-4 py-2 rounded-xl bg-white hover:bg-[#CCFBF1] border-2 border-[#CBE5DF] text-[#111111] text-xs font-extrabold whitespace-nowrap">
-                    Góp ý khóa học
-                </button>
+                <a href="/pricing" class="shrink-0 px-4 py-2 rounded-xl btn-primary text-xs font-extrabold whitespace-nowrap">
+                    Xem bảng giá gói học
+                </a>
             `;
         }
     }
@@ -418,10 +453,10 @@
             const isCur = d === plan.currentDay;
             const isDone = doneSet.has(d);
             const cls = isCur
-                ? 'bg-[#0D9488] text-white border-[#CBE5DF]'
+                ? 'bg-[#F59E0B] text-white border-[#F2DFC1]'
                 : isDone
                     ? 'bg-emerald-100 text-emerald-900 border-emerald-600'
-                    : 'bg-white text-neutral-800 border-neutral-300 hover:border-[#CBE5DF]';
+                    : 'bg-white text-neutral-800 border-neutral-300 hover:border-[#F2DFC1]';
             dayButtons.push(`<button type="button" onclick="window.VocabCourses.selectDay(${d})" class="py-2 px-2 rounded-xl border-2 text-xs font-extrabold transition-colors ${cls}">Ngày ${d}${isDone ? ' ✓' : ''}</button>`);
         }
 
@@ -436,8 +471,8 @@
             return filtered.map((t) => {
                 const on = plan.topics.includes(t.name);
                 const cls = on
-                    ? 'bg-[#CCFBF1] text-[#0F2926] border-[#0D9488]'
-                    : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#CBE5DF]';
+                    ? 'bg-[#FFF2CC] text-[#0F2926] border-[#F59E0B]'
+                    : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#F2DFC1]';
                 return `<button type="button" onclick="window.VocabCourses.toggleTopic('${esc(t.name)}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition-colors ${cls}">${esc(t.name)} <span class="opacity-70">(${t.count})</span></button>`;
             }).join('');
         };
@@ -448,7 +483,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="text-xs font-extrabold text-neutral-800">Chọn chủ đề muốn luyện (${plan.topics.length}/${course.topicCount} chủ đề · ${totalWords.toLocaleString('vi-VN')} từ):</span>
                         <div class="flex items-center gap-1.5">
-                            <button type="button" onclick="window.VocabCourses.selectAllTopics()" class="px-2.5 py-1 rounded-lg bg-[#CCFBF1] hover:bg-[#99F6E4] border border-[#CBE5DF] text-[11px] font-extrabold text-[#0F766E] transition-colors">Chọn tất cả</button>
+                            <button type="button" onclick="window.VocabCourses.selectAllTopics()" class="px-2.5 py-1 rounded-lg bg-[#FFF2CC] hover:bg-[#99F6E4] border border-[#F2DFC1] text-[11px] font-extrabold text-[#B45309] transition-colors">Chọn tất cả</button>
                             <button type="button" onclick="window.VocabCourses.clearTopics()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-neutral-100 border border-neutral-300 text-[11px] font-bold text-neutral-700 transition-colors">Bỏ chọn hết</button>
                         </div>
                     </div>
@@ -464,21 +499,21 @@
             <div class="bento-card p-5 sm:p-6 space-y-5">
                 <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b-2 border-neutral-200">
                     <div>
-                        <span class="px-2.5 py-0.5 rounded-md border border-[#CBE5DF] text-[11px] font-extrabold text-white" style="background:${esc(course.accentColor)}">${esc(course.band)}</span>
+                        <span class="px-2.5 py-0.5 rounded-md border border-[#F2DFC1] text-[11px] font-extrabold text-white" style="background:${esc(course.accentColor)}">${esc(course.band)}</span>
                         <h3 class="text-lg sm:text-xl font-extrabold text-neutral-900 mt-1.5">${esc(course.title)}</h3>
                         <p class="text-xs font-semibold text-neutral-600 mt-0.5">${esc(course.strategy)}</p>
                     </div>
-                    <button type="button" onclick="window.VocabCourses.closeCourseDetail()" aria-label="Đóng thiết lập khóa học" class="px-3 py-1.5 rounded-xl border-2 border-[#CBE5DF] bg-white hover:bg-neutral-100 text-xs font-extrabold">Đóng ✕</button>
+                    <button type="button" onclick="window.VocabCourses.closeCourseDetail()" aria-label="Đóng thiết lập khóa học" class="px-3 py-1.5 rounded-xl border-2 border-[#F2DFC1] bg-white hover:bg-neutral-100 text-xs font-extrabold">Đóng ✕</button>
                 </div>
 
                 <!-- Step 1: Full vs Custom Topics -->
                 <div class="space-y-2">
                     <div class="text-xs font-extrabold text-neutral-800">1. Phạm vi học:</div>
                     <div class="inline-flex flex-wrap gap-2">
-                        <button type="button" onclick="window.VocabCourses.setMode('full')" class="px-4 py-2 rounded-xl border-2 text-xs font-extrabold ${plan.mode === 'full' ? 'bg-[#CCFBF1] border-[#CBE5DF] text-[#111111]' : 'bg-white border-neutral-300 text-neutral-700'}">
+                        <button type="button" onclick="window.VocabCourses.setMode('full')" class="px-4 py-2 rounded-xl border-2 text-xs font-extrabold ${plan.mode === 'full' ? 'bg-[#FFF2CC] border-[#F2DFC1] text-[#111111]' : 'bg-white border-neutral-300 text-neutral-700'}">
                             Học trọn khóa (${course.totalWords.toLocaleString('vi-VN')} từ)
                         </button>
-                        <button type="button" onclick="window.VocabCourses.setMode('topics')" class="px-4 py-2 rounded-xl border-2 text-xs font-extrabold ${plan.mode === 'topics' ? 'bg-[#CCFBF1] border-[#CBE5DF] text-[#111111]' : 'bg-white border-neutral-300 text-neutral-700'}">
+                        <button type="button" onclick="window.VocabCourses.setMode('topics')" class="px-4 py-2 rounded-xl border-2 text-xs font-extrabold ${plan.mode === 'topics' ? 'bg-[#FFF2CC] border-[#F2DFC1] text-[#111111]' : 'bg-white border-neutral-300 text-neutral-700'}">
                             Chọn chủ đề muốn luyện (${course.topicCount} chủ đề)
                         </button>
                     </div>
@@ -493,8 +528,8 @@
                             const isRec = d === smartRecDays;
                             const isActive = Number(plan.totalDays) === d;
                             const cls = isActive
-                                ? 'bg-[#111111] text-[#FACC15] border-[#CBE5DF]'
-                                : 'bg-white text-neutral-800 border-neutral-300 hover:border-[#CBE5DF]';
+                                ? 'bg-[#111111] text-[#FACC15] border-[#F2DFC1]'
+                                : 'bg-white text-neutral-800 border-neutral-300 hover:border-[#F2DFC1]';
                             return `<button type="button" onclick="window.VocabCourses.setDays(${d})" class="px-3.5 py-2 rounded-xl border-2 text-xs font-extrabold transition-colors ${cls}">${d} ngày${isRec ? ' ★ Khuyến nghị' : ''}</button>`;
                         }).join('')}
                         <label class="inline-flex items-center gap-1.5 text-xs font-bold text-neutral-700 ml-1">
@@ -680,8 +715,8 @@
                 ? filtered.map((t) => {
                     const on = p.topics.includes(t.name);
                     const cls = on
-                        ? 'bg-[#CCFBF1] text-[#0F2926] border-[#0D9488]'
-                        : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#CBE5DF]';
+                        ? 'bg-[#FFF2CC] text-[#0F2926] border-[#F59E0B]'
+                        : 'bg-white text-neutral-700 border-neutral-300 hover:border-[#F2DFC1]';
                     return `<button type="button" onclick="window.VocabCourses.toggleTopic('${esc(t.name)}')" class="px-2.5 py-1 rounded-lg border text-[11px] font-extrabold transition-colors ${cls}">${esc(t.name)} <span class="opacity-70">(${t.count})</span></button>`;
                 }).join('')
                 : '<div class="w-full py-3 text-center text-[11px] font-bold text-neutral-500">Không tìm thấy chủ đề phù hợp.</div>';

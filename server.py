@@ -66,6 +66,7 @@ MAX_BODY_BYTES = 524_288  # 512 KiB
 # Exact-match allowlist of extra static assets: URL path -> (relative file path, content type)
 STATIC_FILES: dict[str, tuple[str, str]] = {
     "/static/app.css": ("static/app.css", "text/css; charset=utf-8"),
+    "/static/fsrs_engine.js": ("static/fsrs_engine.js", "application/javascript; charset=utf-8"),
     "/static/app.js": ("static/app.js", "application/javascript; charset=utf-8"),
     "/static/audio_fallback.js": ("static/audio_fallback.js", "application/javascript; charset=utf-8"),
     "/static/manifest.json": ("static/manifest.json", "application/manifest+json; charset=utf-8"),
@@ -84,6 +85,7 @@ STATIC_FILES: dict[str, tuple[str, str]] = {
 }
 _CACHE_BUSTED_ASSETS: tuple[tuple[str, str], ...] = (
     ("/static/app.css", "static/app.css"),
+    ("/static/fsrs_engine.js", "static/fsrs_engine.js"),
     ("/static/app.js", "static/app.js"),
     ("/static/audio_fallback.js", "static/audio_fallback.js"),
     ("/static/arena.js", "static/arena.js"),
@@ -693,6 +695,10 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
 
         if parsed_path in ("/arena", "/arena/", "/arena.html"):
             self._serve_html_file("arena.html", transform=self._inject_cache_busting)
+            return
+
+        if parsed_path in ("/pricing", "/pricing/", "/goi-hoc", "/pricing.html"):
+            self._serve_html_file("pricing.html", transform=self._inject_cache_busting)
             return
 
         if parsed_path in ("/admin", "/admin/"):

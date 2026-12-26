@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VocabDaily — Gói học & Giới thiệu nền tảng ghi nhớ từ vựng</title>
+    <meta name="description" content="Học từ vựng tiếng Anh ghi nhớ dài hạn với Flashcard 3D, 16 dạng bài tập truy xuất chủ động, Quét bài đọc AI và Đấu Trường Reading. Gói ưu đãi 6, 9 và 12 tháng.">
+    <link rel="icon" type="image/png" href="/static/mascot/mascot_logo.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="bg-[#FFFBF2] text-[#3B2A1E] min-h-screen antialiased">
+
+    <!-- ================= DẢI 1: ĐẦU TRANG CHỮ Z (Z-PATTERN HERO) ================= -->
+    <header class="sticky top-0 z-30 bg-[#FFFBF2]/95 border-b-2 border-[#F2DFC1]">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <!-- Top-Left of Z: Logo -->
+            <a href="/" class="flex items-center gap-2.5 shrink-0">
+                <img src="/static/mascot/mascot_logo.png" alt="VocabDaily" class="w-9 h-9 rounded-xl bg-white p-0.5 border border-[#F2DFC1] object-contain">
+                <span class="text-lg font-extrabold tracking-tight text-[#2A1B12]">VOCAB<span class="text-[#D97706]">DAILY</span></span>
+            </a>
+
+            <!-- Top-Right of Z: Menu + Login / Start -->
+            <nav class="flex items-center gap-2 sm:gap-4" aria-label="Điều hướng giới thiệu">
+                <a href="#features" class="hidden md:inline text-sm font-bold text-[#7A6252] hover:text-[#2A1B12]">Tính năng</a>
+                <a href="#pricing-plans" class="hidden md:inline text-sm font-bold text-[#7A6252] hover:text-[#2A1B12]">Bảng giá</a>
+                <a href="#faq" class="hidden md:inline text-sm font-bold text-[#7A6252] hover:text-[#2A1B12]">Hỏi đáp</a>
+                <a href="/?auth=login" class="px-4 py-2 rounded-xl bg-white border-2 border-[#F2DFC1] hover:border-[#F59E0B] text-xs sm:text-sm font-extrabold text-[#3B2A1E]">
+                    Đăng nhập
+                </a>
+                <a href="/" class="btn-primary px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold">
+                    Vào học ngay
+                </a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <!-- Hero Band (Diagonal + Bottom-Right CTA of Z-Pattern) -->
+        <section class="py-12 sm:py-16 px-4 sm:px-6 bg-gradient-to-b from-[#FFFBF2] to-[#FFF4E0] border-b-2 border-[#F2DFC1]">
+            <div class="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                <!-- Left Copy -->
+                <div class="lg:col-span-6 space-y-5">
+                    <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white border border-[#F2DFC1] text-xs font-extrabold text-[#B45309]">
+                        Lặp lại ngắt quãng · 16 dạng bài tập · Đấu Trường Rank
+                    </span>
+                    <h1 class="text-3xl sm:text-5xl font-extrabold text-[#2A1B12] leading-tight">
+                        Nhớ sâu từ vựng tiếng Anh, <span class="text-[#D97706]">bật ra tự nhiên</span> khi giao tiếp.
+                    </h1>
+                    <p class="text-sm sm:text-base font-semibold text-[#7A6252] leading-relaxed">
+                        Kết hợp thẻ Flashcard 3D tối giản, Quét bài đọc AI chia đôi màn hình, Sổ tay ôn tập / ngủ đông và Đấu Trường Reading 20 phút — tất cả trong một không gian ấm áp, dễ tập trung.
+                    </p>
+                    <div class="flex flex-wrap items-center gap-3 pt-2">
+                        <a href="/" class="btn-primary px-7 py-3.5 rounded-2xl text-sm sm:text-base font-extrabold inline-flex items-center gap-2">
+                            Học thử ngay miễn phí
+                        </a>
+                        <a href="#pricing-plans" class="px-6 py-3.5 rounded-2xl bg-white border-2 border-[#F2DFC1] hover:border-[#F59E0B] text-sm sm:text-base font-extrabold text-[#3B2A1E]">
+                            Xem gói 6 / 9 / 12 tháng
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Center-Right Interactive 3D Flashcard Demo -->
+                <div class="lg:col-span-6 flex flex-col items-center gap-3">
+                    <div class="w-full max-w-md cursor-pointer select-none" onclick="document.getElementById('demoCardInner').classList.toggle('rotate-y-180')" style="perspective: 1200px;">
+                        <div id="demoCardInner" class="relative w-full min-h-[260px] transition-transform duration-500" style="transform-style: preserve-3d;">
+                            <!-- Front -->
+                            <div class="absolute inset-0 rounded-3xl bg-white border-2 border-[#F2DFC1] shadow-lg p-7 flex flex-col items-center justify-center text-center gap-3" style="backface-visibility: hidden;">
+                                <span class="px-3 py-1 rounded-full bg-[#FFF2CC] text-[#7C4A03] text-xs font-extrabold">Flashcard 3D · Bấm để lật thử</span>
+                                <div class="text-3xl sm:text-4xl font-extrabold text-[#2A1B12]">mitigate</div>
+                                <div class="text-sm font-mono font-bold text-[#7A6252]">/ˈmɪtɪɡeɪt/ · (v)</div>
+                                <div class="text-xs font-bold text-[#B45309] mt-2">Collocation: mitigate urban heat</div>
+                            </div>
+                            <!-- Back -->
+                            <div class="absolute inset-0 rounded-3xl bg-[#FFF4E0] border-2 border-[#F59E0B] shadow-lg p-7 flex flex-col items-center justify-center text-center gap-3" style="backface-visibility: hidden; transform: rotateY(180deg);">
+                                <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold">Nghĩa &amp; Ngữ cảnh</span>
+                                <div class="text-2xl font-extrabold text-[#2A1B12]">giảm nhẹ, làm dịu bớt</div>
+                                <p class="text-sm font-semibold text-[#5C4636] leading-relaxed">
+                                    "Green roofs can <b>mitigate</b> urban heat during summer months."
+                                </p>
+                                <span class="text-xs font-extrabold text-emerald-700">Lịch ôn gợi ý: Ôn lại sau 4 ngày (20:00)</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="text-xs font-bold text-[#7A6252]">Nhấn vào thẻ để xem mặt sau (hỗ trợ cả phím mũi tên khi học thật)</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= DẢI 2: DEMO TÍNH NĂNG (NỀN TRẮNG) ================= -->
+        <section id="features" class="py-14 px-4 sm:px-6 bg-white border-b-2 border-[#F2DFC1]">
+            <div class="max-w-6xl mx-auto space-y-8">
+                <div class="text-center max-w-2xl mx-auto space-y-2">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-[#2A1B12]">Thiết kế chuẩn hành vi người học</h2>
+                    <p class="text-sm font-semibold text-[#7A6252]">Mỗi màn hình đều tối ưu cho đúng một mục tiêu: tập trung, quét nhanh và ghi nhớ dài hạn.</p>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                    <div class="rounded-3xl bg-[#FFFBF2] border-2 border-[#F2DFC1] p-6 space-y-3">
+                        <div class="w-11 h-11 rounded-2xl bg-[#FFF2CC] text-[#B45309] flex items-center justify-center font-extrabold text-lg">16</div>
+                        <h3 class="text-lg font-extrabold text-[#2A1B12]">16 dạng bài tập &amp; Flashcard 1 cột</h3>
+                        <p class="text-xs sm:text-sm font-semibold text-[#7A6252] leading-relaxed">
+                            Loại bỏ mọi chi tiết gây nhiễu khi ôn bài. Đi từ nhận diện nghĩa, ghép thẻ, nghe chép đến tự điền collocation tự nhiên.
+                        </p>
+                    </div>
+                    <div class="rounded-3xl bg-[#FFFBF2] border-2 border-[#F2DFC1] p-6 space-y-3">
+                        <div class="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center font-extrabold text-sm">60/40</div>
+                        <h3 class="text-lg font-extrabold text-[#2A1B12]">Quét bài đọc AI chia đôi màn hình</h3>
+                        <p class="text-xs sm:text-sm font-semibold text-[#7A6252] leading-relaxed">
+                            Vừa đọc văn bản gốc bên trái (60%), vừa xem giải thích AI và lưu nhanh vào Sổ tay ở cột phải (40%) không cần cuộn đi cuộn lại.
+                        </p>
+                    </div>
+                    <div class="rounded-3xl bg-[#FFFBF2] border-2 border-[#F2DFC1] p-6 space-y-3">
+                        <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-700 flex items-center justify-center font-extrabold text-sm">RANK</div>
+                        <h3 class="text-lg font-extrabold text-[#2A1B12]">Đấu Trường Reading 20 phút</h3>
+                        <p class="text-xs sm:text-sm font-semibold text-[#7A6252] leading-relaxed">
+                            Leo 8 bậc xếp hạng từ Đồng đến Immortal với hiệu ứng huy hiệu Rank trực quan, bảng xếp hạng và chế độ kết bạn.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= DẢI 3: BẢNG GIÁ 6 / 9 / 12 THÁNG + THANH TOÁN QR ================= -->
+        <section id="pricing-plans" class="py-14 px-4 sm:px-6 bg-[#FFFBF2] border-b-2 border-[#F2DFC1]">
+            <div class="max-w-6xl mx-auto space-y-8">
+                <div class="text-center max-w-2xl mx-auto space-y-2">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-[#2A1B12]">Chọn gói học phù hợp với lộ trình của bạn</h2>
+                    <p class="text-sm font-semibold text-[#7A6252]">Band 4.5–5.0 luôn miễn phí trọn đời. Nâng cấp Pro để mở khóa toàn bộ 5 khóa học &amp; AI không giới hạn.</p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-5 items-stretch">
+                    <!-- 6 Months -->
+                    <div class="rounded-3xl bg-white border-2 border-[#F2DFC1] p-6 flex flex-col justify-between gap-5">
+                        <div class="space-y-3">
+                            <span class="px-3 py-1 rounded-full bg-[#FFF4E0] text-[#7C4A03] text-xs font-extrabold">Khởi động</span>
+                            <h3 class="text-xl font-extrabold text-[#2A1B12]">Gói 6 tháng</h3>
+                            <div class="flex items-baseline gap-1">
+                                <span class="text-3xl font-extrabold font-mono text-[#2A1B12]">299.000đ</span>
+                                <span class="text-xs font-bold text-[#7A6252]">/ 6 tháng</span>
+                            </div>
+                            <ul class="space-y-2 text-xs sm:text-sm font-semibold text-[#5C4636] pt-2">
+                                <li>• Mở trọn bộ 5 khóa học (36.000+ từ)</li>
+                                <li>• Quét bài đọc AI &amp; Luyện viết chấm lỗi</li>
+                                <li>• Đồng bộ đám mây trên PC &amp; Mobile</li>
+                            </ul>
+                        </div>
+                        <button type="button" onclick="selectPlan('Gói 6 tháng', '299.000đ', 'VD6M')" class="w-full py-3 rounded-2xl bg-[#FFF4E0] hover:bg-[#FFE8BD] border-2 border-[#F2DFC1] text-sm font-extrabold text-[#3B2314]">
+                            Chọn gói 6 tháng
+                        </button>
+                    </div>
+
+                    <!-- 9 Months (Featured) -->
+                    <div class="rounded-3xl bg-white border-2 border-[#F59E0B] shadow-md p-6 flex flex-col justify-between gap-5 relative">
+                        <span class="absolute -top-3 right-6 px-3 py-1 rounded-full bg-[#FFB800] text-[#3B2314] text-[11px] font-extrabold border border-[#D97706]">Phổ biến nhất</span>
+                        <div class="space-y-3">
+                            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold">Tiết kiệm 15%</span>
+                            <h3 class="text-xl font-extrabold text-[#2A1B12]">Gói 9 tháng</h3>
+                            <div class="flex items-baseline gap-1">
+                                <span class="text-3xl font-extrabold font-mono text-[#D97706]">399.000đ</span>
+                                <span class="text-xs font-bold text-[#7A6252]">/ 9 tháng</span>
+                            </div>
+                            <ul class="space-y-2 text-xs sm:text-sm font-semibold text-[#5C4636] pt-2">
+                                <li>• Toàn bộ quyền lợi gói 6 tháng</li>
+                                <li>• Đấu Trường Rank không giới hạn lượt</li>
+                                <li>• Ưu tiên hỗ trợ &amp; kho đề IELTS mới</li>
+                            </ul>
+                        </div>
+                        <button type="button" onclick="selectPlan('Gói 9 tháng', '399.000đ', 'VD9M')" class="w-full py-3 rounded-2xl btn-primary text-sm font-extrabold">
+                            Chọn gói 9 tháng
+                        </button>
+                    </div>
+
+                    <!-- 12 Months -->
+                    <div class="rounded-3xl bg-white border-2 border-[#F2DFC1] p-6 flex flex-col justify-between gap-5">
+                        <div class="space-y-3">
+                            <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 text-xs font-extrabold">Tiết kiệm nhất</span>
+                            <h3 class="text-xl font-extrabold text-[#2A1B12]">Gói 12 tháng</h3>
+                            <div class="flex items-baseline gap-1">
+                                <span class="text-3xl font-extrabold font-mono text-[#2A1B12]">499.000đ</span>
+                                <span class="text-xs font-bold text-[#7A6252]">/ 12 tháng</span>
+                            </div>
+                            <ul class="space-y-2 text-xs sm:text-sm font-semibold text-[#5C4636] pt-2">
+                                <li>• Toàn bộ quyền lợi gói 9 tháng</li>
+                                <li>• Chỉ ~41.000đ mỗi tháng học không giới hạn</li>
+                                <li>• Tặng trọn bộ Collocations công sở &amp; IELTS</li>
+                            </ul>
+                        </div>
+                        <button type="button" onclick="selectPlan('Gói 12 tháng', '499.000đ', 'VD12M')" class="w-full py-3 rounded-2xl bg-[#FFF4E0] hover:bg-[#FFE8BD] border-2 border-[#F2DFC1] text-sm font-extrabold text-[#3B2314]">
+                            Chọn gói 12 tháng
+                        </button>
+                    </div>
+                </div>
+
+                <!-- QR Checkout Panel -->
+                <div id="qrCheckoutBox" class="max-w-2xl mx-auto rounded-3xl bg-white border-2 border-[#F59E0B] p-6 grid grid-cols-1 sm:grid-cols-12 gap-5 items-center">
+                    <div class="sm:col-span-5 flex flex-col items-center justify-center p-4 rounded-2xl bg-[#FFFBF2] border-2 border-dashed border-[#F2DFC1] text-center gap-2">
+                        <div class="w-36 h-36 rounded-xl bg-white border border-[#F2DFC1] flex items-center justify-center text-xs font-extrabold text-[#7A6252] p-3">
+                            Mã QR VietQR<br>(Thay ảnh QR ngân hàng của bạn tại đây)
+                        </div>
+                        <span class="text-[11px] font-bold text-[#7A6252]">Quét bằng app ngân hàng / MoMo</span>
+                    </div>
+                    <div class="sm:col-span-7 space-y-2.5">
+                        <div class="text-xs font-extrabold text-[#D97706]">Thanh toán nhanh qua QR</div>
+                        <h3 id="qrPlanName" class="text-xl font-extrabold text-[#2A1B12]">Gói 9 tháng — 399.000đ</h3>
+                        <p class="text-xs font-semibold text-[#7A6252] leading-relaxed">
+                            Chuyển khoản đúng số tiền và nội dung bên dưới để kích hoạt tài khoản tự động trong 1–3 phút:
+                        </p>
+                        <div class="rounded-2xl bg-[#FFF4E0] border border-[#F2DFC1] px-4 py-2.5 flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-[#5C4636]">Nội dung CK: <b id="qrTransferMemo" class="font-mono text-[#2A1B12]">VD9M VOCABDAILY</b></span>
+                            <button type="button" onclick="copyQrMemo()" class="px-3 py-1 rounded-lg bg-white border border-[#F2DFC1] text-xs font-extrabold text-[#B45309]">Sao chép</button>
+                        </div>
+                        <div class="pt-1">
+                            <a href="/" class="inline-flex items-center gap-1.5 text-xs font-extrabold text-emerald-700 hover:underline">
+                                ← Quay lại học thử miễn phí trước khi nâng cấp
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= DẢI 4: CÂU HỎI THƯỜNG GẶP (FAQ) ================= -->
+        <section id="faq" class="py-14 px-4 sm:px-6 bg-white">
+            <div class="max-w-3xl mx-auto space-y-6">
+                <div class="text-center space-y-1.5">
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-[#2A1B12]">Câu hỏi thường gặp</h2>
+                    <p class="text-sm font-semibold text-[#7A6252]">Mọi thông tin minh bạch trước khi bạn quyết định nâng cấp.</p>
+                </div>
+                <div class="space-y-3">
+                    <details class="rounded-2xl bg-[#FFFBF2] border-2 border-[#F2DFC1] p-4" open>
+                        <summary class="cursor-pointer font-extrabold text-sm text-[#2A1B12]">Mình có cần đăng ký thẻ để học thử không?</summary>
+                        <p class="mt-2 text-xs sm:text-sm font-semibold text-[#7A6252] leading-relaxed">Không. Bạn có thể bấm "Vào học ngay" để học trọn bộ Band 4.5–5.0 và thử 16 dạng bài tập hoàn toàn miễn phí mà không cần thẻ thanh toán.</p>
+                    </details>
+                    <details class="rounded-2xl bg-[#FFFBF2] border-2 border-[#F2DFC1] p-4">
+                        <summary class="cursor-pointer font-extrabold text-sm text-[#2A1B12]">Tiến độ học có đồng bộ giữa máy tính và điện thoại không?</summary>
+                        <p class="mt-2 text-xs sm:text-sm font-semibold text-[#7A6252] leading-relaxed">Có. Chỉ cần đăng nhập cùng một tài khoản Email hoặc Google, toàn bộ sổ tay từ vựng, lịch ôn và điểm Rank đều tự động đồng bộ.</p>
+                    </details>
+                    <details class="rounded-2xl bg-[#FFFBF2] border-2 border-[#F2DFC1] p-4">
+                        <summary class="cursor-pointer font-extrabold text-sm text-[#2A1B12]">Tính năng Từ ngủ đông trong Sổ tay dùng để làm gì?</summary>
+                        <p class="mt-2 text-xs sm:text-sm font-semibold text-[#7A6252] leading-relaxed">Khi có những từ bạn đã quá quen hoặc chưa muốn ôn trong tuần này, chỉ cần bấm "Ngủ đông" để tạm ẩn chúng khỏi lịch nhắc ôn và đánh thức lại bất cứ lúc nào.</p>
+                    </details>
+                    <details class="rounded-2xl bg-[#FFFBF2] border-2 border-[#F2DFC1] p-4">
+                        <summary class="cursor-pointer font-extrabold text-sm text-[#2A1B12]">Sau khi chuyển khoản QR bao lâu thì tài khoản được mở gói?</summary>
+                        <p class="mt-2 text-xs sm:text-sm font-semibold text-[#7A6252] leading-relaxed">Tài khoản được kích hoạt trong vòng 1–3 phút sau khi hệ thống nhận đúng nội dung chuyển khoản.</p>
+                    </details>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="py-8 px-4 border-t-2 border-[#F2DFC1] bg-[#FFF4E0] text-center text-xs font-bold text-[#7A6252]">
+        VocabDaily · Không gian học từ vựng ghi nhớ dài hạn &amp; Đấu Trường IELTS Reading
+    </footer>
+
+    <script>
+        function selectPlan(name, price, code) {
+            document.getElementById('qrPlanName').textContent = name + ' — ' + price;
+            document.getElementById('qrTransferMemo').textContent = code + ' VOCABDAILY';
+            document.getElementById('qrCheckoutBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        function copyQrMemo() {
+            const txt = document.getElementById('qrTransferMemo').textContent;
+            if (navigator.clipboard) navigator.clipboard.writeText(txt);
+        }
+    </script>
+    <style>
+        .rotate-y-180 { transform: rotateY(180deg); }
+    </style>
+</body>
+</html>

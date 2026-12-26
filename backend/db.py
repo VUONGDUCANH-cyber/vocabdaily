@@ -13,6 +13,90 @@ MAX_WRITING_HISTORY = 50
 DEFAULT_DAILY_GOAL = 15
 MAX_DAILY_LOG_DAYS = 120
 _DATE_KEY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+VALID_FREQUENCY_BANDS = frozenset({"ngsl", "bnc2000", "awl", "aswl", "other"})
+VALID_DIRECTION_PROFILES = frozenset({"receptive", "balanced", "productive"})
+DEFAULT_LEARNING_PREFS: dict[str, Any] = {
+    "srsEngine": "fsrs",
+    "desiredRetention": 0.9,
+    "eveningAnchorEnabled": True,
+    "eveningStartHour": 20,
+    "eveningEndHour": 22,
+    "directionProfile": "balanced",
+}
+
+
+def _clamp_float(val: Any, default: float = 0.0, lo: Optional[float] = None, hi: Optional[float] = None) -> float:
+    if isinstance(val, bool):
+        n = default
+    else:
+        try:
+            n = float(val)
+        except (TypeError, ValueError, OverflowError):
+            n = default
+        if not math.isfinite(n):
+            n = default
+    if lo is not None and n < lo:
+        n = lo
+    if hi is not None and n > hi:
+        n = hi
+    return round(n, 4)
+
+
+def _legacy_fsrs_from_mastery(mastery: int, mastery_streak: int = 0) -> dict[str, Any]:
+    m = max(0, min(5, int(mastery or 0)))
+    st = max(0, int(mastery_streak or 0))
+    if m == 0:
+        return {"state": 0, "stability": 0.0, "difficulty": 5.0, "reps": 0, "lapses": 0, "step": 0}
+    if m == 1:
+        return {"state": 1, "stability": 0.5, "difficulty": 5.5, "reps": 1, "lapses": 0, "step": 0}
+    if m == 2:
+        return {"state": 1, "stability": 1.5, "difficulty": 5.3, "reps": 2, "lapses": 0, "step": 1}
+    if m == 3:
+        return {"state": 2, "stability": 3.0, "difficulty": 5.0, "reps": 3, "lapses": 0, "step": 0}
+    if m == 4:
+        return {"state": 2, "stability": 7.0, "difficulty": 4.6, "reps": 4, "lapses": 0, "step": 0}
+    return {
+        "state": 2,
+        "stability": float(min(180, 14 + st * 7)),
+        "difficulty": 4.0,
+        "reps": 5 + st,
+        "lapses": 0,
+        "step": 0,
+    }
+
+
+def _sanitize_fsrs_state(raw: Any, mastery: int = 0, mastery_streak: int = 0) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        return _legacy_fsrs_from_mastery(mastery, mastery_streak)
+    return {
+        "state": _clamp_int(raw.get("state"), default=0, lo=0, hi=3),
+        "stability": _clamp_float(raw.get("stability"), default=0.0, lo=0.0, hi=36500.0),
+        "difficulty": _clamp_float(raw.get("difficulty"), default=5.0, lo=1.0, hi=10.0),
+        "reps": _clamp_int(raw.get("reps"), default=0, lo=0, hi=100000),
+        "lapses": _clamp_int(raw.get("lapses"), default=0, lo=0, hi=100000),
+        "step": _clamp_int(raw.get("step"), default=0, lo=0, hi=10),
+    }
+
+
+def _sanitize_learning_prefs(raw: Any) -> dict[str, Any]:
+    if not isinstance(raw, dict):
+        return dict(DEFAULT_LEARNING_PREFS)
+    srs_engine = str(raw.get("srsEngine") or "fsrs").strip().lower()
+    if srs_engine not in ("fsrs", "legacy"):
+        srs_engine = "fsrs"
+    direction = str(raw.get("directionProfile") or "balanced").strip().lower()
+    if direction not in VALID_DIRECTION_PROFILES:
+        direction = "balanced"
+    start_hour = _clamp_int(raw.get("eveningStartHour"), default=20, lo=17, hi=23)
+    end_hour = _clamp_int(raw.get("eveningEndHour"), default=22, lo=start_hour, hi=23)
+    return {
+        "srsEngine": srs_engine,
+        "desiredRetention": _clamp_float(raw.get("desiredRetention"), default=0.9, lo=0.75, hi=0.98),
+        "eveningAnchorEnabled": bool(raw.get("eveningAnchorEnabled", True)),
+        "eveningStartHour": start_hour,
+        "eveningEndHour": end_hour,
+        "directionProfile": direction,
+    }
 
 
 def _clamp_int(val: Any, default: int = 0, lo: Optional[int] = None, hi: Optional[int] = None) -> int:
@@ -39,6 +123,11 @@ def normalize_word_item(raw: Any, fallback_id: int = 1) -> Optional[dict]:
     if not word or len(word) > 160:
         return None
     now_ms = int(time.time() * 1000)
+    mastery = _clamp_int(raw.get("mastery"), default=0, lo=0, hi=5)
+    mastery_streak = _clamp_int(raw.get("masteryStreak"), default=0, lo=0, hi=100)
+    freq_band = str(raw.get("frequencyBand") or "other").strip().lower()
+    if freq_band not in VALID_FREQUENCY_BANDS:
+        freq_band = "other"
     return {
         "id": _clamp_int(raw.get("id"), default=fallback_id, lo=1),
         "word": word,
@@ -47,8 +136,13 @@ def normalize_word_item(raw: Any, fallback_id: int = 1) -> Optional[dict]:
         "meaning": str(raw.get("meaning") or "").strip()[:400],
         "example": str(raw.get("example") or "").strip()[:600],
         "topic": str(raw.get("topic") or "Chưa phân loại").strip()[:120] or "Chưa phân loại",
-        "mastery": _clamp_int(raw.get("mastery"), default=0, lo=0, hi=5),
-        "masteryStreak": _clamp_int(raw.get("masteryStreak"), default=0, lo=0, hi=100),
+        "collocation": str(raw.get("collocation") or "").strip()[:180],
+        "semanticCluster": str(raw.get("semanticCluster") or "").strip()[:120],
+        "frequencyBand": freq_band,
+        "stressPattern": str(raw.get("stressPattern") or "").strip()[:120],
+        "mastery": mastery,
+        "masteryStreak": mastery_streak,
+        "fsrs": _sanitize_fsrs_state(raw.get("fsrs"), mastery=mastery, mastery_streak=mastery_streak),
         "lastReviewedAt": _clamp_int(raw.get("lastReviewedAt"), default=0, lo=0),
         "nextReviewAt": _clamp_int(raw.get("nextReviewAt"), default=0, lo=0),
         "wrongCount": _clamp_int(raw.get("wrongCount"), default=0, lo=0),
@@ -203,6 +297,7 @@ def sanitize_vocab_state(state: Any) -> dict:
         "dailyGoal": _sanitize_daily_goal(state.get("dailyGoal")),
         "dailyLog": _sanitize_daily_log(state.get("dailyLog")),
         "courseProgress": _sanitize_course_progress(state.get("courseProgress")),
+        "learningPrefs": _sanitize_learning_prefs(state.get("learningPrefs")),
         "updatedAt": state.get("updatedAt") if isinstance(state.get("updatedAt"), str) else None,
     }
 
@@ -236,8 +331,20 @@ def merge_vocab_states(cloud_state: dict, local_state: dict) -> dict:
                 c["masteryStreak"] = c_streak
             else:
                 c["masteryStreak"] = max(c_streak, w_streak)
+            c_last = c["lastReviewedAt"]
+            w_last = w["lastReviewedAt"]
+            c_fsrs = c.get("fsrs") or _legacy_fsrs_from_mastery(c_mastery, c_streak)
+            w_fsrs = w.get("fsrs") or _legacy_fsrs_from_mastery(w_mastery, w_streak)
+            if w_last > c_last:
+                c["fsrs"] = dict(w_fsrs)
+            elif c_last > w_last:
+                c["fsrs"] = dict(c_fsrs)
+            elif (w_fsrs.get("reps", 0), w_fsrs.get("stability", 0.0)) > (c_fsrs.get("reps", 0), c_fsrs.get("stability", 0.0)):
+                c["fsrs"] = dict(w_fsrs)
+            else:
+                c["fsrs"] = dict(c_fsrs)
             c["mastery"] = max(c_mastery, w_mastery)
-            c["lastReviewedAt"] = max(c["lastReviewedAt"], w["lastReviewedAt"])
+            c["lastReviewedAt"] = max(c_last, w_last)
             c["nextReviewAt"] = max(c["nextReviewAt"], w["nextReviewAt"])
             c["reviewCount"] = max(c["reviewCount"], w["reviewCount"])
             c["wrongCount"] = max(c["wrongCount"], w["wrongCount"])
@@ -247,6 +354,14 @@ def merge_vocab_states(cloud_state: dict, local_state: dict) -> dict:
                 c["example"] = w["example"]
             if not c["meaning"] and w["meaning"]:
                 c["meaning"] = w["meaning"]
+            if not c.get("collocation") and w.get("collocation"):
+                c["collocation"] = w["collocation"]
+            if not c.get("semanticCluster") and w.get("semanticCluster"):
+                c["semanticCluster"] = w["semanticCluster"]
+            if (not c.get("frequencyBand") or c.get("frequencyBand") == "other") and w.get("frequencyBand") not in (None, "", "other"):
+                c["frequencyBand"] = w["frequencyBand"]
+            if not c.get("stressPattern") and w.get("stressPattern"):
+                c["stressPattern"] = w["stressPattern"]
             if c["addedAt"] and w["addedAt"]:
                 c["addedAt"] = min(c["addedAt"], w["addedAt"])
 
@@ -310,6 +425,10 @@ def merge_vocab_states(cloud_state: dict, local_state: dict) -> dict:
                 "updatedAt": max(c_p["updatedAt"], l_p["updatedAt"]),
             }
 
+    merged_prefs = cloud.get("learningPrefs") or dict(DEFAULT_LEARNING_PREFS)
+    if isinstance(local_state, dict) and isinstance(local_state.get("learningPrefs"), dict):
+        merged_prefs = local.get("learningPrefs") or merged_prefs
+
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
     return {
         "deck": merged_deck,
@@ -318,6 +437,7 @@ def merge_vocab_states(cloud_state: dict, local_state: dict) -> dict:
         "dailyGoal": merged_goal,
         "dailyLog": merged_log,
         "courseProgress": merged_cp,
+        "learningPrefs": merged_prefs,
         "updatedAt": now_iso,
     }
 
@@ -374,6 +494,7 @@ class Database:
                 daily_goal INTEGER NOT NULL DEFAULT 15,
                 daily_log_json TEXT NOT NULL DEFAULT '{}',
                 course_progress_json TEXT NOT NULL DEFAULT '{}',
+                learning_prefs_json TEXT NOT NULL DEFAULT '{}',
                 updated_at TEXT NOT NULL
             );
 
@@ -466,6 +587,8 @@ class Database:
             self._conn.execute("ALTER TABLE user_states ADD COLUMN daily_log_json TEXT NOT NULL DEFAULT '{}'")
         if "course_progress_json" not in cols:
             self._conn.execute("ALTER TABLE user_states ADD COLUMN course_progress_json TEXT NOT NULL DEFAULT '{}'")
+        if "learning_prefs_json" not in cols:
+            self._conn.execute("ALTER TABLE user_states ADD COLUMN learning_prefs_json TEXT NOT NULL DEFAULT '{}'")
         user_cols = {row["name"] for row in self._conn.execute("PRAGMA table_info(users)").fetchall()}
         if "avatar_url" not in user_cols:
             self._conn.execute("ALTER TABLE users ADD COLUMN avatar_url TEXT NOT NULL DEFAULT ''")
@@ -821,11 +944,20 @@ class Database:
     def get_vocab_state(self, user_id: int) -> dict:
         with self._lock:
             row = self._conn.execute(
-                "SELECT deck_json, streak_count, writing_history_json, daily_goal, daily_log_json, course_progress_json, updated_at FROM user_states WHERE user_id = ?",
+                "SELECT deck_json, streak_count, writing_history_json, daily_goal, daily_log_json, course_progress_json, learning_prefs_json, updated_at FROM user_states WHERE user_id = ?",
                 (user_id,),
             ).fetchone()
             if row is None:
-                return {"deck": [], "streakCount": 0, "writingHistory": [], "dailyGoal": DEFAULT_DAILY_GOAL, "dailyLog": {}, "courseProgress": {}, "updatedAt": None}
+                return {
+                    "deck": [],
+                    "streakCount": 0,
+                    "writingHistory": [],
+                    "dailyGoal": DEFAULT_DAILY_GOAL,
+                    "dailyLog": {},
+                    "courseProgress": {},
+                    "learningPrefs": dict(DEFAULT_LEARNING_PREFS),
+                    "updatedAt": None,
+                }
             return sanitize_vocab_state(
                 {
                     "deck": json.loads(row["deck_json"]),
@@ -834,30 +966,38 @@ class Database:
                     "dailyGoal": int(row["daily_goal"]) if row["daily_goal"] is not None else DEFAULT_DAILY_GOAL,
                     "dailyLog": json.loads(row["daily_log_json"] or "{}"),
                     "courseProgress": json.loads(row["course_progress_json"] or "{}"),
+                    "learningPrefs": json.loads(row["learning_prefs_json"] or "{}"),
                     "updatedAt": row["updated_at"],
                 }
             )
 
     def save_vocab_state(self, user_id: int, state: dict) -> dict:
         has_course_progress = isinstance(state, dict) and "courseProgress" in state and state.get("courseProgress") is not None
+        has_learning_prefs = isinstance(state, dict) and "learningPrefs" in state and state.get("learningPrefs") is not None
         clean = sanitize_vocab_state(state)
         now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
         clean["updatedAt"] = now_iso
         with self._lock:
-            if not has_course_progress:
+            if not has_course_progress or not has_learning_prefs:
                 existing = self._conn.execute(
-                    "SELECT course_progress_json FROM user_states WHERE user_id = ?",
+                    "SELECT course_progress_json, learning_prefs_json FROM user_states WHERE user_id = ?",
                     (user_id,),
                 ).fetchone()
-                if existing and existing["course_progress_json"]:
-                    try:
-                        clean["courseProgress"] = _sanitize_course_progress(json.loads(existing["course_progress_json"]))
-                    except (TypeError, ValueError):
-                        pass
+                if existing:
+                    if not has_course_progress and existing["course_progress_json"]:
+                        try:
+                            clean["courseProgress"] = _sanitize_course_progress(json.loads(existing["course_progress_json"]))
+                        except (TypeError, ValueError):
+                            pass
+                    if not has_learning_prefs and existing["learning_prefs_json"]:
+                        try:
+                            clean["learningPrefs"] = _sanitize_learning_prefs(json.loads(existing["learning_prefs_json"]))
+                        except (TypeError, ValueError):
+                            pass
             self._conn.execute(
                 """
-                INSERT INTO user_states (user_id, deck_json, streak_count, writing_history_json, daily_goal, daily_log_json, course_progress_json, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO user_states (user_id, deck_json, streak_count, writing_history_json, daily_goal, daily_log_json, course_progress_json, learning_prefs_json, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(user_id) DO UPDATE SET
                     deck_json = excluded.deck_json,
                     streak_count = excluded.streak_count,
@@ -865,6 +1005,7 @@ class Database:
                     daily_goal = excluded.daily_goal,
                     daily_log_json = excluded.daily_log_json,
                     course_progress_json = excluded.course_progress_json,
+                    learning_prefs_json = excluded.learning_prefs_json,
                     updated_at = excluded.updated_at
                 """,
                 (
@@ -875,6 +1016,7 @@ class Database:
                     clean["dailyGoal"],
                     json.dumps(clean["dailyLog"], ensure_ascii=False),
                     json.dumps(clean["courseProgress"], ensure_ascii=False),
+                    json.dumps(clean["learningPrefs"], ensure_ascii=False),
                     now_iso,
                 ),
             )
