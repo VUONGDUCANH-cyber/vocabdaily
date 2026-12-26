@@ -49,6 +49,7 @@
         <symbol id="i-gift" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/></symbol>
         <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
         <symbol id="i-key" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></symbol>
+        <symbol id="i-languages" viewBox="0 0 24 24"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></symbol>
         <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
         <symbol id="i-lightbulb" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></symbol>
         <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
@@ -743,7 +744,15 @@
                                 <div class="text-xs font-extrabold uppercase tracking-wide text-[#F59E0B]" id="fcBackWord"></div>
                                 <div id="fcMeaning" class="text-2xl sm:text-3xl font-extrabold"></div>
                                 <div id="fcNotes" class="hidden max-w-md mx-auto space-y-1.5 pt-1"></div>
-                                <p id="fcExample" class="text-xs sm:text-sm font-semibold text-neutral-500 italic max-w-md mx-auto"></p>
+                                <div id="fcExampleWrap" class="max-w-md mx-auto space-y-1">
+                                    <div class="flex items-start justify-center gap-1.5">
+                                        <p id="fcExample" class="text-xs sm:text-sm font-semibold text-neutral-500 italic"></p>
+                                        <button type="button" id="btnTranslateFcEx" onclick="event.stopPropagation(); toggleExampleTranslate('fc')" title="Dịch câu ví dụ sang tiếng Việt" aria-label="Dịch câu ví dụ sang tiếng Việt" class="shrink-0 mt-0.5 w-7 h-7 rounded-full bg-amber-50 hover:bg-amber-100 border border-[#F2DFC1] text-amber-800 inline-flex items-center justify-center transition-colors">
+                                            <svg class="ic" aria-hidden="true"><use href="#i-languages"/></svg>
+                                        </button>
+                                    </div>
+                                    <p id="fcExampleVi" class="hidden text-xs font-semibold text-amber-900 bg-amber-50/90 border border-[#F2DFC1] rounded-xl px-3 py-1.5"></p>
+                                </div>
                                 <div class="pt-1 flex items-center justify-center">
                                     <button type="button" id="btnFcEditMeaning" onclick="event.stopPropagation(); editCurrentFlashcardWord()" class="px-3 py-1 rounded-full bg-neutral-100 hover:bg-amber-50 border border-neutral-200 hover:border-amber-300 text-[11px] font-extrabold text-neutral-700 hover:text-amber-800 inline-flex items-center gap-1 transition-colors">
                                         <svg class="ic" aria-hidden="true"><use href="#i-pencil"/></svg> Sửa nghĩa
@@ -1311,7 +1320,15 @@
                     </div>
                     <div id="fbPhonetic" class="text-xs font-bold text-white/90 mt-0.5"></div>
                     <div id="fbMeaning" class="text-sm font-bold mt-1"></div>
-                    <div id="fbExample" class="text-xs font-semibold text-white/90 italic mt-1"></div>
+                    <div id="fbExampleWrap" class="mt-1 space-y-1">
+                        <div class="flex items-start gap-1.5">
+                            <div id="fbExample" class="text-xs font-semibold text-white/90 italic"></div>
+                            <button type="button" id="btnTranslateFbEx" onclick="toggleExampleTranslate('fb')" title="Dịch câu ví dụ sang tiếng Việt" aria-label="Dịch câu ví dụ sang tiếng Việt" class="shrink-0 w-6 h-6 rounded-full bg-white/15 hover:bg-white/30 text-white inline-flex items-center justify-center transition-colors">
+                                <svg class="ic" aria-hidden="true"><use href="#i-languages"/></svg>
+                            </button>
+                        </div>
+                        <div id="fbExampleVi" class="hidden text-xs font-semibold text-amber-100 bg-black/20 rounded-xl px-2.5 py-1"></div>
+                    </div>
                     <div id="fbUserDiff" class="hidden text-xs font-extrabold bg-black/15 rounded-xl px-2.5 py-1 mt-1.5"></div>
                 </div>
             </div>

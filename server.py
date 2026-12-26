@@ -95,6 +95,33 @@ _CACHE_BUSTED_ASSETS: tuple[tuple[str, str], ...] = (
     ("/static/queue_watcher.js", "static/queue_watcher.js"),
 )
 _ASSET_HASH_CACHE: dict[str, tuple[int, int, str]] = {}
+_TRANSLATE_CACHE: dict[str, str] = {}
+
+
+def _translate_en_to_vi(text: str) -> str:
+    cleaned = " ".join(str(text or "").strip().split())[:600]
+    if not cleaned:
+        return ""
+    cached = _TRANSLATE_CACHE.get(cleaned)
+    if cached:
+        return cached
+    import urllib.request
+
+    url = (
+        "https://translate.googleapis.com/translate_a/single"
+        "?client=gtx&sl=en&tl=vi&dt=t&q="
+        + urllib.parse.quote(cleaned)
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "VocabDaily/1.0"})
+    with urllib.request.urlopen(req, timeout=5) as resp:
+        raw = json.loads(resp.read().decode("utf-8"))
+    parts = [seg[0] for seg in (raw[0] or []) if isinstance(seg, list) and seg and seg[0]]
+    translated = "".join(parts).strip()
+    if translated:
+        if len(_TRANSLATE_CACHE) >= 1000:
+            _TRANSLATE_CACHE.pop(next(iter(_TRANSLATE_CACHE)))
+        _TRANSLATE_CACHE[cleaned] = translated
+    return translated
 
 
 def _asset_version_hash(static_root: str, rel_path: str) -> str:
@@ -1064,6 +1091,22 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         parsed_path = urllib.parse.urlsplit(self.path).path
+
+        if parsed_path == "/api/translate":
+            body = self._read_json_body()
+            if body is None:
+                return
+            text = str(body.get("text") or "").strip()
+            if not text:
+                self._send_json(400, {"error": "Thiếu câu cần dịch."})
+                return
+            try:
+                vi = _translate_en_to_vi(text)
+            except Exception:
+                self._send_json(503, {"error": "Tạm thời không dịch được câu ví dụ. Thử lại sau nhé."})
+                return
+            self._send_json(200, {"ok": True, "vi": vi})
+            return
 
         if parsed_path == "/api/auth/register":
             body = self._read_json_body()

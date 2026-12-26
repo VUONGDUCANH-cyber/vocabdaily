@@ -299,6 +299,85 @@
             return { core: core || text, notes };
         }
 
+        const exampleViCache = new Map();
+
+        async function fetchViTranslation(text) {
+            const cleaned = String(text || '').trim();
+            if (!cleaned) return '';
+            if (exampleViCache.has(cleaned)) return exampleViCache.get(cleaned);
+            const res = await fetch('/api/translate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text: cleaned })
+            });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok || !data.vi) {
+                throw new Error(data.error || 'Không thể dịch câu ví dụ.');
+            }
+            exampleViCache.set(cleaned, data.vi);
+            return data.vi;
+        }
+
+        async function toggleExampleTranslate(scope) {
+            const isFb = scope === 'fb';
+            const srcEl = document.getElementById(isFb ? 'fbExample' : 'fcExample');
+            const viEl = document.getElementById(isFb ? 'fbExampleVi' : 'fcExampleVi');
+            const btnEl = document.getElementById(isFb ? 'btnTranslateFbEx' : 'btnTranslateFcEx');
+            if (!srcEl || !viEl) return;
+            const enText = (srcEl.textContent || '').trim();
+            if (!enText) return;
+
+            if (!viEl.classList.contains('hidden') && viEl.dataset.src === enText) {
+                viEl.classList.add('hidden');
+                return;
+            }
+            if (viEl.dataset.src === enText && viEl.textContent.trim()) {
+                viEl.classList.remove('hidden');
+                return;
+            }
+            if (btnEl) btnEl.disabled = true;
+            viEl.textContent = 'Đang dịch...';
+            viEl.classList.remove('hidden');
+            try {
+                const vi = await fetchViTranslation(enText);
+                viEl.dataset.src = enText;
+                viEl.textContent = vi;
+            } catch (e) {
+                viEl.textContent = e.message || 'Tạm thời không dịch được.';
+            } finally {
+                if (btnEl) btnEl.disabled = false;
+            }
+        }
+
+        async function toggleNotebookExampleTranslate(btnEl) {
+            if (!btnEl) return;
+            const wrap = btnEl.closest('.nb-expand-detail');
+            if (!wrap) return;
+            const enText = (btnEl.dataset.ex || '').trim();
+            const viEl = wrap.querySelector('.nb-ex-vi');
+            if (!enText || !viEl) return;
+            if (!viEl.classList.contains('hidden') && viEl.dataset.src === enText) {
+                viEl.classList.add('hidden');
+                return;
+            }
+            if (viEl.dataset.src === enText && viEl.textContent.trim()) {
+                viEl.classList.remove('hidden');
+                return;
+            }
+            btnEl.disabled = true;
+            viEl.textContent = 'Đang dịch...';
+            viEl.classList.remove('hidden');
+            try {
+                const vi = await fetchViTranslation(enText);
+                viEl.dataset.src = enText;
+                viEl.textContent = vi;
+            } catch (e) {
+                viEl.textContent = e.message || 'Tạm thời không dịch được.';
+            } finally {
+                btnEl.disabled = false;
+            }
+        }
+
         function renderFlashcardMeaning(rawMeaning) {
             const parsed = splitMeaningAndNotes(rawMeaning);
             const mEl = document.getElementById('fcMeaning');
@@ -3501,6 +3580,10 @@
                 document.getElementById('fcBackWord').textContent = `${currentWordObj.word} (${currentWordObj.pos || 'n'})`;
                 renderFlashcardMeaning(currentWordObj.meaning);
                 document.getElementById('fcExample').textContent = currentWordObj.example || '';
+                const fcExBtn = document.getElementById('btnTranslateFcEx');
+                const fcExVi = document.getElementById('fcExampleVi');
+                if (fcExBtn) fcExBtn.classList.toggle('hidden', !currentWordObj.example);
+                if (fcExVi) { fcExVi.classList.add('hidden'); fcExVi.textContent = ''; fcExVi.dataset.src = ''; }
                 if (!muteAudioExercisesForSession) speakCurrentWord(1.0);
                 return;
             }
@@ -4483,6 +4566,10 @@
                 ? `${parsedFb.core} — ${parsedFb.notes[0]}`
                 : parsedFb.core;
             document.getElementById('fbExample').textContent = currentWordObj.example || '';
+            const fbExBtn = document.getElementById('btnTranslateFbEx');
+            const fbExVi = document.getElementById('fbExampleVi');
+            if (fbExBtn) fbExBtn.classList.toggle('hidden', !currentWordObj.example);
+            if (fbExVi) { fbExVi.classList.add('hidden'); fbExVi.textContent = ''; fbExVi.dataset.src = ''; }
 
             const diffEl = document.getElementById('fbUserDiff');
             if (!isCorrect && userAnswer) {
@@ -6663,7 +6750,15 @@
                                 </button>
                             </div>
                         </div>
-                        ${hasDetail ? `<div class="nb-expand-detail hidden pl-12 pr-2 pt-1 border-t border-neutral-100 text-[11px] font-semibold text-neutral-500 italic leading-relaxed">${escapeHtml(w.example)}</div>` : ''}
+                        ${hasDetail ? `<div class="nb-expand-detail hidden pl-12 pr-2 pt-1.5 border-t border-neutral-100 space-y-1" onclick="event.stopPropagation()">
+                            <div class="flex items-start justify-between gap-2">
+                                <span class="text-[11px] font-semibold text-neutral-500 italic leading-relaxed">${escapeHtml(w.example)}</span>
+                                <button type="button" data-ex="${escapeHtml(w.example)}" onclick="toggleNotebookExampleTranslate(this)" title="Dịch câu ví dụ sang tiếng Việt" aria-label="Dịch câu ví dụ sang tiếng Việt" class="shrink-0 w-6 h-6 rounded-full bg-amber-50 hover:bg-amber-100 border border-[#F2DFC1] text-amber-800 inline-flex items-center justify-center transition-colors">
+                                    <svg class="ic" aria-hidden="true"><use href="#i-languages"/></svg>
+                                </button>
+                            </div>
+                            <div class="nb-ex-vi hidden text-[11px] font-semibold text-amber-900 bg-amber-50/90 border border-[#F2DFC1] rounded-lg px-2.5 py-1"></div>
+                        </div>` : ''}
                     </div>
                 `;
             }).join('');
