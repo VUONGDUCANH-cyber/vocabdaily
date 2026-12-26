@@ -318,6 +318,28 @@
             return data.vi;
         }
 
+        function prefetchExampleTranslation(wordObj) {
+            if (!wordObj || !wordObj.example) return;
+            const enText = String(wordObj.example).trim();
+            if (!enText) return;
+            if (wordObj.exampleVi && String(wordObj.exampleVi).trim()) {
+                exampleViCache.set(enText, String(wordObj.exampleVi).trim());
+                return;
+            }
+            if (exampleViCache.has(enText)) return;
+            fetchViTranslation(enText)
+                .then(vi => {
+                    if (!vi) return;
+                    wordObj.exampleVi = vi;
+                    const deckWord = vocabDeck.find(w => w.id === wordObj.id);
+                    if (deckWord && !deckWord.exampleVi) {
+                        deckWord.exampleVi = vi;
+                        saveDeckToStorage();
+                    }
+                })
+                .catch(() => {});
+        }
+
         async function toggleExampleTranslate(scope) {
             const isFb = scope === 'fb';
             const srcEl = document.getElementById(isFb ? 'fbExample' : 'fcExample');
@@ -331,7 +353,13 @@
                 viEl.classList.add('hidden');
                 return;
             }
-            if (viEl.dataset.src === enText && viEl.textContent.trim()) {
+            const instant = (currentWordObj && currentWordObj.example === enText && currentWordObj.exampleVi)
+                ? String(currentWordObj.exampleVi).trim()
+                : (exampleViCache.get(enText) || '');
+            if (instant) {
+                exampleViCache.set(enText, instant);
+                viEl.dataset.src = enText;
+                viEl.textContent = instant;
                 viEl.classList.remove('hidden');
                 return;
             }
@@ -342,6 +370,14 @@
                 const vi = await fetchViTranslation(enText);
                 viEl.dataset.src = enText;
                 viEl.textContent = vi;
+                if (currentWordObj && currentWordObj.example === enText) {
+                    currentWordObj.exampleVi = vi;
+                    const deckWord = vocabDeck.find(w => w.id === currentWordObj.id);
+                    if (deckWord && !deckWord.exampleVi) {
+                        deckWord.exampleVi = vi;
+                        saveDeckToStorage();
+                    }
+                }
             } catch (e) {
                 viEl.textContent = e.message || 'Tạm thời không dịch được.';
             } finally {
@@ -410,6 +446,7 @@
                 phonetic: String(item.phonetic || '').trim(),
                 meaning: String(item.meaning || '').trim(),
                 example: String(item.example || '').trim(),
+                exampleVi: String(item.exampleVi || item.exVi || '').trim(),
                 topic: String(item.topic || 'Chưa phân loại').trim(),
                 collocation: String(item.collocation || '').trim(),
                 semanticCluster: String(item.semanticCluster || '').trim(),
@@ -3545,6 +3582,10 @@
             questionStartedAt = Date.now();
             if (window.VocabAudioEngine && typeof window.VocabAudioEngine.prefetch === 'function' && currentWordObj?.word) {
                 window.VocabAudioEngine.prefetch(currentWordObj.word);
+            }
+            prefetchExampleTranslation(currentWordObj);
+            if (typeof sessionQueue !== 'undefined' && Array.isArray(sessionQueue) && sessionQueue[currentIndex + 1]?.wordObj) {
+                prefetchExampleTranslation(sessionQueue[currentIndex + 1].wordObj);
             }
             document.getElementById('quizMasteryBadge').textContent = `Cấp ${wordMastery}`;
             document.getElementById('quizSrsReasonBadge').textContent = itemStage === 'learn_flashcard'
@@ -7044,6 +7085,7 @@
                     collocation: String(item.pat || '').trim(),
                     semanticCluster: String(item.t || '').trim(),
                     example: item.ex || '',
+                    exampleVi: String(item.exVi || item.exampleVi || '').trim(),
                     topic: topicTag || 'Khóa học IELTS',
                     mastery: 0,
                     masteryStreak: 0,

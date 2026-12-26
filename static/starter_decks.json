@@ -6,36 +6,246 @@
       "level": "B2–C1",
       "description": "30 từ vựng học thuật cốt lõi thường gặp trong IELTS Reading & Writing Task 2.",
       "words": [
-        { "word": "mitigate", "pos": "v", "phonetic": "/ˈmɪtɪɡeɪt/", "meaning": "giảm nhẹ, làm dịu bớt", "example": "Green roofs can mitigate urban heat during summer months." },
-        { "word": "ubiquitous", "pos": "adj", "phonetic": "/juːˈbɪkwɪtəs/", "meaning": "có mặt khắp nơi, phổ biến", "example": "Smartphones have become ubiquitous in modern classrooms." },
-        { "word": "exacerbate", "pos": "v", "phonetic": "/ɪɡˈzæsəbeɪt/", "meaning": "làm trầm trọng thêm", "example": "Heavy traffic can exacerbate air pollution in large cities." },
-        { "word": "unprecedented", "pos": "adj", "phonetic": "/ʌnˈpresɪdentɪd/", "meaning": "chưa từng có tiền lệ", "example": "Remote work grew at an unprecedented pace after 2020." },
-        { "word": "disparity", "pos": "n", "phonetic": "/dɪˈspærəti/", "meaning": "sự chênh lệch, bất bình đẳng", "example": "Policy makers aim to reduce the income disparity between regions." },
-        { "word": "viable", "pos": "adj", "phonetic": "/ˈvaɪəbl/", "meaning": "khả thi, có thể thực hiện", "example": "Solar power is now a viable alternative to fossil fuels." },
-        { "word": "proliferate", "pos": "v", "phonetic": "/prəˈlɪfəreɪt/", "meaning": "gia tăng nhanh chóng", "example": "Online learning platforms continue to proliferate worldwide." },
-        { "word": "detrimental", "pos": "adj", "phonetic": "/ˌdetrɪˈmentl/", "meaning": "gây hại, bất lợi", "example": "Sleep deprivation has a detrimental impact on memory." },
-        { "word": "incentivize", "pos": "v", "phonetic": "/ɪnˈsentɪvaɪz/", "meaning": "khuyến khích, tạo động lực", "example": "Tax rebates incentivize households to install solar panels." },
-        { "word": "empirical", "pos": "adj", "phonetic": "/ɪmˈpɪrɪkl/", "meaning": "dựa trên thực nghiệm", "example": "The researchers presented empirical evidence from three trials." },
-        { "word": "corroborate", "pos": "v", "phonetic": "/kəˈrɒbəreɪt/", "meaning": "củng cố, xác nhận thêm", "example": "Recent surveys corroborate the link between reading and vocabulary." },
-        { "word": "ambiguous", "pos": "adj", "phonetic": "/æmˈbɪɡjuəs/", "meaning": "mơ hồ, đa nghĩa", "example": "Avoid ambiguous phrasing when writing academic essays." },
-        { "word": "alleviate", "pos": "v", "phonetic": "/əˈliːvieɪt/", "meaning": "làm giảm bớt, xoa dịu", "example": "Public parks help alleviate stress among city residents." },
-        { "word": "scrutinize", "pos": "v", "phonetic": "/ˈskruːtɪnaɪz/", "meaning": "xem xét kỹ lưỡng", "example": "Reviewers will scrutinize every claim in the report." },
-        { "word": "predominant", "pos": "adj", "phonetic": "/prɪˈdɒmɪnənt/", "meaning": "chiếm ưu thế, chủ đạo", "example": "English remains the predominant language in scientific publishing." },
-        { "word": "catalyst", "pos": "n", "phonetic": "/ˈkætəlɪst/", "meaning": "chất xúc tác, động lực thúc đẩy", "example": "Affordable internet acted as a catalyst for digital education." },
-        { "word": "pragmatic", "pos": "adj", "phonetic": "/præɡˈmætɪk/", "meaning": "thực tế, thực dụng", "example": "We need a pragmatic solution that fits our current budget." },
-        { "word": "deteriorate", "pos": "v", "phonetic": "/dɪˈtɪəriəreɪt/", "meaning": "xuống cấp, trở nên tệ hơn", "example": "Water quality may deteriorate without strict industrial rules." },
-        { "word": "comprehensive", "pos": "adj", "phonetic": "/ˌkɒmprɪˈhensɪv/", "meaning": "toàn diện, bao quát", "example": "The course offers a comprehensive guide to essay structure." },
-        { "word": "conducive", "pos": "adj", "phonetic": "/kənˈdjuːsɪv/", "meaning": "có lợi, tạo điều kiện cho", "example": "A quiet library is conducive to deep concentration." },
-        { "word": "inevitable", "pos": "adj", "phonetic": "/ɪnˈevɪtəbl/", "meaning": "không thể tránh khỏi", "example": "Some job shifts are inevitable as technology evolves." },
-        { "word": "plausible", "pos": "adj", "phonetic": "/ˈplɔːzəbl/", "meaning": "hợp lý, có vẻ đúng", "example": "She offered a plausible explanation for the sudden drop." },
-        { "word": "repercussion", "pos": "n", "phonetic": "/ˌriːpəˈkʌʃn/", "meaning": "hệ lụy, tác động gián tiếp", "example": "Short-term cuts can have serious repercussions for morale." },
-        { "word": "substantiate", "pos": "v", "phonetic": "/səbˈstænʃieɪt/", "meaning": "chứng minh bằng dẫn chứng", "example": "Always substantiate your opinion with clear examples." },
-        { "word": "trajectory", "pos": "n", "phonetic": "/trəˈdʒektəri/", "meaning": "quỹ đạo, xu hướng phát triển", "example": "Clean energy is on an upward growth trajectory." },
-        { "word": "stringent", "pos": "adj", "phonetic": "/ˈstrɪndʒənt/", "meaning": "nghiêm ngặt, khắt khe", "example": "Airlines enforce stringent safety checks before every flight." },
-        { "word": "resilient", "pos": "adj", "phonetic": "/rɪˈzɪliənt/", "meaning": "kiên cường, phục hồi nhanh", "example": "Diverse ecosystems are more resilient to climate shocks." },
-        { "word": "paradigm", "pos": "n", "phonetic": "/ˈpærədaɪm/", "meaning": "mô hình, hệ tư duy", "example": "Cloud computing created a new paradigm for software teams." },
-        { "word": "allocate", "pos": "v", "phonetic": "/ˈæləkeɪt/", "meaning": "phân bổ, cấp phát", "example": "Cities should allocate more funds to public transit." },
-        { "word": "culminate", "pos": "v", "phonetic": "/ˈkʌlmɪneɪt/", "meaning": "lên đến đỉnh điểm, kết thúc bằng", "example": "Months of practice will culminate in the final exam." }
+        {
+          "word": "mitigate",
+          "pos": "v",
+          "phonetic": "/ˈmɪtɪɡeɪt/",
+          "meaning": "giảm nhẹ, làm dịu bớt",
+          "example": "Green roofs can mitigate urban heat during summer months.",
+          "exampleVi": "Mái nhà xanh có thể giảm bớt sức nóng đô thị trong những tháng mùa hè."
+        },
+        {
+          "word": "ubiquitous",
+          "pos": "adj",
+          "phonetic": "/juːˈbɪkwɪtəs/",
+          "meaning": "có mặt khắp nơi, phổ biến",
+          "example": "Smartphones have become ubiquitous in modern classrooms.",
+          "exampleVi": "Điện thoại thông minh đã trở nên phổ biến trong các lớp học hiện đại."
+        },
+        {
+          "word": "exacerbate",
+          "pos": "v",
+          "phonetic": "/ɪɡˈzæsəbeɪt/",
+          "meaning": "làm trầm trọng thêm",
+          "example": "Heavy traffic can exacerbate air pollution in large cities.",
+          "exampleVi": "Giao thông đông đúc có thể làm trầm trọng thêm tình trạng ô nhiễm không khí ở các thành phố lớn."
+        },
+        {
+          "word": "unprecedented",
+          "pos": "adj",
+          "phonetic": "/ʌnˈpresɪdentɪd/",
+          "meaning": "chưa từng có tiền lệ",
+          "example": "Remote work grew at an unprecedented pace after 2020.",
+          "exampleVi": "Công việc từ xa phát triển với tốc độ chưa từng thấy sau năm 2020."
+        },
+        {
+          "word": "disparity",
+          "pos": "n",
+          "phonetic": "/dɪˈspærəti/",
+          "meaning": "sự chênh lệch, bất bình đẳng",
+          "example": "Policy makers aim to reduce the income disparity between regions.",
+          "exampleVi": "Các nhà hoạch định chính sách nhằm mục đích giảm sự chênh lệch thu nhập giữa các vùng."
+        },
+        {
+          "word": "viable",
+          "pos": "adj",
+          "phonetic": "/ˈvaɪəbl/",
+          "meaning": "khả thi, có thể thực hiện",
+          "example": "Solar power is now a viable alternative to fossil fuels.",
+          "exampleVi": "Năng lượng mặt trời hiện là giải pháp thay thế khả thi cho nhiên liệu hóa thạch."
+        },
+        {
+          "word": "proliferate",
+          "pos": "v",
+          "phonetic": "/prəˈlɪfəreɪt/",
+          "meaning": "gia tăng nhanh chóng",
+          "example": "Online learning platforms continue to proliferate worldwide.",
+          "exampleVi": "Nền tảng học tập trực tuyến tiếp tục phát triển trên toàn thế giới."
+        },
+        {
+          "word": "detrimental",
+          "pos": "adj",
+          "phonetic": "/ˌdetrɪˈmentl/",
+          "meaning": "gây hại, bất lợi",
+          "example": "Sleep deprivation has a detrimental impact on memory.",
+          "exampleVi": "Thiếu ngủ có tác động tiêu cực đến trí nhớ."
+        },
+        {
+          "word": "incentivize",
+          "pos": "v",
+          "phonetic": "/ɪnˈsentɪvaɪz/",
+          "meaning": "khuyến khích, tạo động lực",
+          "example": "Tax rebates incentivize households to install solar panels.",
+          "exampleVi": "Giảm thuế khuyến khích các hộ gia đình lắp đặt các tấm pin mặt trời."
+        },
+        {
+          "word": "empirical",
+          "pos": "adj",
+          "phonetic": "/ɪmˈpɪrɪkl/",
+          "meaning": "dựa trên thực nghiệm",
+          "example": "The researchers presented empirical evidence from three trials.",
+          "exampleVi": "Các nhà nghiên cứu đã trình bày bằng chứng thực nghiệm từ ba thử nghiệm."
+        },
+        {
+          "word": "corroborate",
+          "pos": "v",
+          "phonetic": "/kəˈrɒbəreɪt/",
+          "meaning": "củng cố, xác nhận thêm",
+          "example": "Recent surveys corroborate the link between reading and vocabulary.",
+          "exampleVi": "Các khảo sát gần đây chứng thực mối liên hệ giữa việc đọc và từ vựng."
+        },
+        {
+          "word": "ambiguous",
+          "pos": "adj",
+          "phonetic": "/æmˈbɪɡjuəs/",
+          "meaning": "mơ hồ, đa nghĩa",
+          "example": "Avoid ambiguous phrasing when writing academic essays.",
+          "exampleVi": "Tránh sử dụng cách diễn đạt mơ hồ khi viết bài luận học thuật."
+        },
+        {
+          "word": "alleviate",
+          "pos": "v",
+          "phonetic": "/əˈliːvieɪt/",
+          "meaning": "làm giảm bớt, xoa dịu",
+          "example": "Public parks help alleviate stress among city residents.",
+          "exampleVi": "Công viên công cộng giúp giảm bớt căng thẳng cho người dân thành phố."
+        },
+        {
+          "word": "scrutinize",
+          "pos": "v",
+          "phonetic": "/ˈskruːtɪnaɪz/",
+          "meaning": "xem xét kỹ lưỡng",
+          "example": "Reviewers will scrutinize every claim in the report.",
+          "exampleVi": "Người đánh giá sẽ xem xét kỹ lưỡng mọi khiếu nại trong báo cáo."
+        },
+        {
+          "word": "predominant",
+          "pos": "adj",
+          "phonetic": "/prɪˈdɒmɪnənt/",
+          "meaning": "chiếm ưu thế, chủ đạo",
+          "example": "English remains the predominant language in scientific publishing.",
+          "exampleVi": "Tiếng Anh vẫn là ngôn ngữ chiếm ưu thế trong xuất bản khoa học."
+        },
+        {
+          "word": "catalyst",
+          "pos": "n",
+          "phonetic": "/ˈkætəlɪst/",
+          "meaning": "chất xúc tác, động lực thúc đẩy",
+          "example": "Affordable internet acted as a catalyst for digital education.",
+          "exampleVi": "Internet giá cả phải chăng đóng vai trò là chất xúc tác cho giáo dục kỹ thuật số."
+        },
+        {
+          "word": "pragmatic",
+          "pos": "adj",
+          "phonetic": "/præɡˈmætɪk/",
+          "meaning": "thực tế, thực dụng",
+          "example": "We need a pragmatic solution that fits our current budget.",
+          "exampleVi": "Chúng tôi cần một giải pháp thực tế phù hợp với ngân sách hiện tại của chúng tôi."
+        },
+        {
+          "word": "deteriorate",
+          "pos": "v",
+          "phonetic": "/dɪˈtɪəriəreɪt/",
+          "meaning": "xuống cấp, trở nên tệ hơn",
+          "example": "Water quality may deteriorate without strict industrial rules.",
+          "exampleVi": "Chất lượng nước có thể xấu đi nếu không có các quy tắc công nghiệp nghiêm ngặt."
+        },
+        {
+          "word": "comprehensive",
+          "pos": "adj",
+          "phonetic": "/ˌkɒmprɪˈhensɪv/",
+          "meaning": "toàn diện, bao quát",
+          "example": "The course offers a comprehensive guide to essay structure.",
+          "exampleVi": "Khóa học cung cấp hướng dẫn toàn diện về cấu trúc bài luận."
+        },
+        {
+          "word": "conducive",
+          "pos": "adj",
+          "phonetic": "/kənˈdjuːsɪv/",
+          "meaning": "có lợi, tạo điều kiện cho",
+          "example": "A quiet library is conducive to deep concentration.",
+          "exampleVi": "Một thư viện yên tĩnh có lợi cho sự tập trung sâu sắc."
+        },
+        {
+          "word": "inevitable",
+          "pos": "adj",
+          "phonetic": "/ɪnˈevɪtəbl/",
+          "meaning": "không thể tránh khỏi",
+          "example": "Some job shifts are inevitable as technology evolves.",
+          "exampleVi": "Một số thay đổi công việc là không thể tránh khỏi khi công nghệ phát triển."
+        },
+        {
+          "word": "plausible",
+          "pos": "adj",
+          "phonetic": "/ˈplɔːzəbl/",
+          "meaning": "hợp lý, có vẻ đúng",
+          "example": "She offered a plausible explanation for the sudden drop.",
+          "exampleVi": "Cô đưa ra lời giải thích hợp lý cho sự sụt giảm đột ngột."
+        },
+        {
+          "word": "repercussion",
+          "pos": "n",
+          "phonetic": "/ˌriːpəˈkʌʃn/",
+          "meaning": "hệ lụy, tác động gián tiếp",
+          "example": "Short-term cuts can have serious repercussions for morale.",
+          "exampleVi": "Việc cắt giảm ngắn hạn có thể gây ảnh hưởng nghiêm trọng đến tinh thần."
+        },
+        {
+          "word": "substantiate",
+          "pos": "v",
+          "phonetic": "/səbˈstænʃieɪt/",
+          "meaning": "chứng minh bằng dẫn chứng",
+          "example": "Always substantiate your opinion with clear examples.",
+          "exampleVi": "Luôn chứng minh ý kiến ​​​​của bạn bằng các ví dụ rõ ràng."
+        },
+        {
+          "word": "trajectory",
+          "pos": "n",
+          "phonetic": "/trəˈdʒektəri/",
+          "meaning": "quỹ đạo, xu hướng phát triển",
+          "example": "Clean energy is on an upward growth trajectory.",
+          "exampleVi": "Năng lượng sạch đang trên đà tăng trưởng đi lên."
+        },
+        {
+          "word": "stringent",
+          "pos": "adj",
+          "phonetic": "/ˈstrɪndʒənt/",
+          "meaning": "nghiêm ngặt, khắt khe",
+          "example": "Airlines enforce stringent safety checks before every flight.",
+          "exampleVi": "Các hãng hàng không thực hiện kiểm tra an toàn nghiêm ngặt trước mỗi chuyến bay."
+        },
+        {
+          "word": "resilient",
+          "pos": "adj",
+          "phonetic": "/rɪˈzɪliənt/",
+          "meaning": "kiên cường, phục hồi nhanh",
+          "example": "Diverse ecosystems are more resilient to climate shocks.",
+          "exampleVi": "Các hệ sinh thái đa dạng có khả năng phục hồi tốt hơn trước các cú sốc khí hậu."
+        },
+        {
+          "word": "paradigm",
+          "pos": "n",
+          "phonetic": "/ˈpærədaɪm/",
+          "meaning": "mô hình, hệ tư duy",
+          "example": "Cloud computing created a new paradigm for software teams.",
+          "exampleVi": "Điện toán đám mây đã tạo ra một mô hình mới cho các nhóm phần mềm."
+        },
+        {
+          "word": "allocate",
+          "pos": "v",
+          "phonetic": "/ˈæləkeɪt/",
+          "meaning": "phân bổ, cấp phát",
+          "example": "Cities should allocate more funds to public transit.",
+          "exampleVi": "Các thành phố nên phân bổ nhiều kinh phí hơn cho giao thông công cộng."
+        },
+        {
+          "word": "culminate",
+          "pos": "v",
+          "phonetic": "/ˈkʌlmɪneɪt/",
+          "meaning": "lên đến đỉnh điểm, kết thúc bằng",
+          "example": "Months of practice will culminate in the final exam.",
+          "exampleVi": "Nhiều tháng luyện tập sẽ đạt đến đỉnh cao trong kỳ thi cuối khóa."
+        }
       ]
     },
     {
@@ -44,36 +254,246 @@
       "level": "B1–B2",
       "description": "30 từ và cụm từ thiết yếu khi viết email, họp nhóm và trình bày dự án.",
       "words": [
-        { "word": "agenda", "pos": "n", "phonetic": "/əˈdʒendə/", "meaning": "chương trình nghị sự, nội dung họp", "example": "Please review the meeting agenda before we start at nine." },
-        { "word": "consensus", "pos": "n", "phonetic": "/kənˈsensəs/", "meaning": "sự đồng thuận", "example": "The team reached a consensus on the launch date." },
-        { "word": "delegate", "pos": "v", "phonetic": "/ˈdelɪɡeɪt/", "meaning": "ủy quyền, giao việc", "example": "Good managers delegate routine tasks to build trust." },
-        { "word": "deliverable", "pos": "n", "phonetic": "/dɪˈlɪvərəbl/", "meaning": "sản phẩm bàn giao", "example": "Our main deliverable for Friday is the revised design deck." },
-        { "word": "bottleneck", "pos": "n", "phonetic": "/ˈbɒtlnek/", "meaning": "nút thắt cổ chai, điểm nghẽn", "example": "Manual approvals created a bottleneck in the release cycle." },
-        { "word": "stakeholder", "pos": "n", "phonetic": "/ˈsteɪkhəʊldə(r)/", "meaning": "bên liên quan", "example": "We invited key stakeholders to test the prototype." },
-        { "word": "streamline", "pos": "v", "phonetic": "/ˈstriːmlaɪn/", "meaning": "tinh gọn, tối ưu quy trình", "example": "The new form will streamline customer onboarding." },
-        { "word": "prioritize", "pos": "v", "phonetic": "/praɪˈɒrətaɪz/", "meaning": "ưu tiên", "example": "Let us prioritize urgent bug fixes before adding features." },
-        { "word": "clarify", "pos": "v", "phonetic": "/ˈklærəfaɪ/", "meaning": "làm rõ", "example": "Could you clarify the timeline for the client demo?" },
-        { "word": "escalate", "pos": "v", "phonetic": "/ˈeskəleɪt/", "meaning": "báo cáo lên cấp trên", "example": "If the outage lasts ten minutes, escalate it immediately." },
-        { "word": "expedite", "pos": "v", "phonetic": "/ˈekspədaɪt/", "meaning": "đẩy nhanh tiến độ", "example": "Paying online helps expedite invoice processing." },
-        { "word": "feasible", "pos": "adj", "phonetic": "/ˈfiːzəbl/", "meaning": "khả thi", "example": "Finishing the migration by Monday seems feasible." },
-        { "word": "collaborate", "pos": "v", "phonetic": "/kəˈlæbəreɪt/", "meaning": "hợp tác, phối hợp", "example": "Designers and engineers collaborate closely every sprint." },
-        { "word": "proactive", "pos": "adj", "phonetic": "/prəʊˈæktɪv/", "meaning": "chủ động", "example": "Taking a proactive approach prevents last-minute surprises." },
-        { "word": "constructive", "pos": "adj", "phonetic": "/kənˈstrʌktɪv/", "meaning": "mang tính xây dựng", "example": "She gave constructive feedback on my presentation slides." },
-        { "word": "benchmark", "pos": "n", "phonetic": "/ˈbentʃmɑːk/", "meaning": "chuẩn so sánh, thước đo", "example": "Last quarter's retention rate sets our new benchmark." },
-        { "word": "milestone", "pos": "n", "phonetic": "/ˈmaɪlstəʊn/", "meaning": "cột mốc quan trọng", "example": "Passing one thousand users was an exciting milestone." },
-        { "word": "tentative", "pos": "adj", "phonetic": "/ˈtentətɪv/", "meaning": "dự kiến, chưa chốt hẳn", "example": "We set a tentative workshop date for next Thursday." },
-        { "word": "acknowledge", "pos": "v", "phonetic": "/əkˈnɒlɪdʒ/", "meaning": "xác nhận đã nhận, ghi nhận", "example": "Please acknowledge receipt of the signed contract." },
-        { "word": "reiterate", "pos": "v", "phonetic": "/riˈɪtəreɪt/", "meaning": "nhấn mạnh lại, nhắc lại", "example": "I want to reiterate our commitment to data privacy." },
-        { "word": "concise", "pos": "adj", "phonetic": "/kənˈsaɪs/", "meaning": "ngắn gọn, súc tích", "example": "Keep status updates concise so busy teammates read them." },
-        { "word": "transparently", "pos": "adv", "phonetic": "/trænsˈpærəntli/", "meaning": "một cách minh bạch", "example": "Leaders should communicate budget changes transparently." },
-        { "word": "postpone", "pos": "v", "phonetic": "/pəˈspəʊn/", "meaning": "trì hoãn, dời lại", "example": "We had to postpone the review until everyone returned." },
-        { "word": "rectify", "pos": "v", "phonetic": "/ˈrektɪfaɪ/", "meaning": "khắc phục, sửa chữa", "example": "Support worked quickly to rectify the billing error." },
-        { "word": "alignment", "pos": "n", "phonetic": "/əˈlaɪnmənt/", "meaning": "sự thống nhất mục tiêu", "example": "Weekly standups keep product and sales in alignment." },
-        { "word": "turnover", "pos": "n", "phonetic": "/ˈtɜːnəʊvə(r)/", "meaning": "tỷ lệ nghỉ việc; doanh thu", "example": "Flexible hours helped lower staff turnover this year." },
-        { "word": "briefing", "pos": "n", "phonetic": "/ˈbriːfɪŋ/", "meaning": "buổi họp giao ban ngắn", "example": "The morning briefing takes only ten minutes." },
-        { "word": "confidential", "pos": "adj", "phonetic": "/ˌkɒnfɪˈdenʃl/", "meaning": "bảo mật, kín", "example": "Never share confidential client files on public networks." },
-        { "word": "incentive", "pos": "n", "phonetic": "/ɪnˈsentɪv/", "meaning": "phần thưởng khích lệ", "example": "Year-end bonuses serve as a strong performance incentive." },
-        { "word": "onboard", "pos": "v", "phonetic": "/ˈɒnbɔːd/", "meaning": "hướng dẫn hội nhập nhân viên mới", "example": "Our checklist helps onboard new hires smoothly." }
+        {
+          "word": "agenda",
+          "pos": "n",
+          "phonetic": "/əˈdʒendə/",
+          "meaning": "chương trình nghị sự, nội dung họp",
+          "example": "Please review the meeting agenda before we start at nine.",
+          "exampleVi": "Vui lòng xem lại chương trình họp trước khi chúng ta bắt đầu lúc 9 giờ."
+        },
+        {
+          "word": "consensus",
+          "pos": "n",
+          "phonetic": "/kənˈsensəs/",
+          "meaning": "sự đồng thuận",
+          "example": "The team reached a consensus on the launch date.",
+          "exampleVi": "Nhóm đã đạt được sự đồng thuận về ngày ra mắt."
+        },
+        {
+          "word": "delegate",
+          "pos": "v",
+          "phonetic": "/ˈdelɪɡeɪt/",
+          "meaning": "ủy quyền, giao việc",
+          "example": "Good managers delegate routine tasks to build trust.",
+          "exampleVi": "Người quản lý giỏi giao phó các công việc thường ngày để xây dựng lòng tin."
+        },
+        {
+          "word": "deliverable",
+          "pos": "n",
+          "phonetic": "/dɪˈlɪvərəbl/",
+          "meaning": "sản phẩm bàn giao",
+          "example": "Our main deliverable for Friday is the revised design deck.",
+          "exampleVi": "Sản phẩm chính của chúng tôi giao cho ngày thứ Sáu là bản thiết kế đã được sửa đổi."
+        },
+        {
+          "word": "bottleneck",
+          "pos": "n",
+          "phonetic": "/ˈbɒtlnek/",
+          "meaning": "nút thắt cổ chai, điểm nghẽn",
+          "example": "Manual approvals created a bottleneck in the release cycle.",
+          "exampleVi": "Phê duyệt thủ công đã tạo ra một nút thắt cổ chai trong chu kỳ phát hành."
+        },
+        {
+          "word": "stakeholder",
+          "pos": "n",
+          "phonetic": "/ˈsteɪkhəʊldə(r)/",
+          "meaning": "bên liên quan",
+          "example": "We invited key stakeholders to test the prototype.",
+          "exampleVi": "Chúng tôi đã mời các bên liên quan chính thử nghiệm nguyên mẫu."
+        },
+        {
+          "word": "streamline",
+          "pos": "v",
+          "phonetic": "/ˈstriːmlaɪn/",
+          "meaning": "tinh gọn, tối ưu quy trình",
+          "example": "The new form will streamline customer onboarding.",
+          "exampleVi": "Biểu mẫu mới sẽ hợp lý hóa quá trình giới thiệu của khách hàng."
+        },
+        {
+          "word": "prioritize",
+          "pos": "v",
+          "phonetic": "/praɪˈɒrətaɪz/",
+          "meaning": "ưu tiên",
+          "example": "Let us prioritize urgent bug fixes before adding features.",
+          "exampleVi": "Hãy để chúng tôi ưu tiên sửa các lỗi khẩn cấp trước khi thêm tính năng."
+        },
+        {
+          "word": "clarify",
+          "pos": "v",
+          "phonetic": "/ˈklærəfaɪ/",
+          "meaning": "làm rõ",
+          "example": "Could you clarify the timeline for the client demo?",
+          "exampleVi": "Bạn có thể làm rõ dòng thời gian cho bản demo khách hàng không?"
+        },
+        {
+          "word": "escalate",
+          "pos": "v",
+          "phonetic": "/ˈeskəleɪt/",
+          "meaning": "báo cáo lên cấp trên",
+          "example": "If the outage lasts ten minutes, escalate it immediately.",
+          "exampleVi": "Nếu thời gian ngừng hoạt động kéo dài mười phút, hãy báo cáo ngay lập tức."
+        },
+        {
+          "word": "expedite",
+          "pos": "v",
+          "phonetic": "/ˈekspədaɪt/",
+          "meaning": "đẩy nhanh tiến độ",
+          "example": "Paying online helps expedite invoice processing.",
+          "exampleVi": "Thanh toán trực tuyến giúp đẩy nhanh quá trình xử lý hóa đơn."
+        },
+        {
+          "word": "feasible",
+          "pos": "adj",
+          "phonetic": "/ˈfiːzəbl/",
+          "meaning": "khả thi",
+          "example": "Finishing the migration by Monday seems feasible.",
+          "exampleVi": "Việc hoàn tất quá trình di chuyển vào thứ Hai có vẻ khả thi."
+        },
+        {
+          "word": "collaborate",
+          "pos": "v",
+          "phonetic": "/kəˈlæbəreɪt/",
+          "meaning": "hợp tác, phối hợp",
+          "example": "Designers and engineers collaborate closely every sprint.",
+          "exampleVi": "Các nhà thiết kế và kỹ sư cộng tác chặt chẽ trong mỗi lần chạy nước rút."
+        },
+        {
+          "word": "proactive",
+          "pos": "adj",
+          "phonetic": "/prəʊˈæktɪv/",
+          "meaning": "chủ động",
+          "example": "Taking a proactive approach prevents last-minute surprises.",
+          "exampleVi": "Thực hiện cách tiếp cận chủ động sẽ ngăn ngừa những bất ngờ vào phút cuối."
+        },
+        {
+          "word": "constructive",
+          "pos": "adj",
+          "phonetic": "/kənˈstrʌktɪv/",
+          "meaning": "mang tính xây dựng",
+          "example": "She gave constructive feedback on my presentation slides.",
+          "exampleVi": "Cô ấy đã đưa ra những phản hồi mang tính xây dựng trên các slide thuyết trình của tôi."
+        },
+        {
+          "word": "benchmark",
+          "pos": "n",
+          "phonetic": "/ˈbentʃmɑːk/",
+          "meaning": "chuẩn so sánh, thước đo",
+          "example": "Last quarter's retention rate sets our new benchmark.",
+          "exampleVi": "Tỷ lệ giữ chân của quý trước đặt ra tiêu chuẩn mới của chúng tôi."
+        },
+        {
+          "word": "milestone",
+          "pos": "n",
+          "phonetic": "/ˈmaɪlstəʊn/",
+          "meaning": "cột mốc quan trọng",
+          "example": "Passing one thousand users was an exciting milestone.",
+          "exampleVi": "Vượt qua một nghìn người dùng là một cột mốc thú vị."
+        },
+        {
+          "word": "tentative",
+          "pos": "adj",
+          "phonetic": "/ˈtentətɪv/",
+          "meaning": "dự kiến, chưa chốt hẳn",
+          "example": "We set a tentative workshop date for next Thursday.",
+          "exampleVi": "Chúng tôi ấn định ngày hội thảo dự kiến ​​vào thứ Năm tới."
+        },
+        {
+          "word": "acknowledge",
+          "pos": "v",
+          "phonetic": "/əkˈnɒlɪdʒ/",
+          "meaning": "xác nhận đã nhận, ghi nhận",
+          "example": "Please acknowledge receipt of the signed contract.",
+          "exampleVi": "Vui lòng xác nhận đã nhận được hợp đồng đã ký."
+        },
+        {
+          "word": "reiterate",
+          "pos": "v",
+          "phonetic": "/riˈɪtəreɪt/",
+          "meaning": "nhấn mạnh lại, nhắc lại",
+          "example": "I want to reiterate our commitment to data privacy.",
+          "exampleVi": "Tôi muốn nhắc lại cam kết của chúng tôi về quyền riêng tư dữ liệu."
+        },
+        {
+          "word": "concise",
+          "pos": "adj",
+          "phonetic": "/kənˈsaɪs/",
+          "meaning": "ngắn gọn, súc tích",
+          "example": "Keep status updates concise so busy teammates read them.",
+          "exampleVi": "Giữ cập nhật trạng thái ngắn gọn để những người đồng đội bận rộn có thể đọc chúng."
+        },
+        {
+          "word": "transparently",
+          "pos": "adv",
+          "phonetic": "/trænsˈpærəntli/",
+          "meaning": "một cách minh bạch",
+          "example": "Leaders should communicate budget changes transparently.",
+          "exampleVi": "Các nhà lãnh đạo nên truyền đạt những thay đổi về ngân sách một cách minh bạch."
+        },
+        {
+          "word": "postpone",
+          "pos": "v",
+          "phonetic": "/pəˈspəʊn/",
+          "meaning": "trì hoãn, dời lại",
+          "example": "We had to postpone the review until everyone returned.",
+          "exampleVi": "Chúng tôi phải hoãn việc xem xét lại cho đến khi mọi người quay trở lại."
+        },
+        {
+          "word": "rectify",
+          "pos": "v",
+          "phonetic": "/ˈrektɪfaɪ/",
+          "meaning": "khắc phục, sửa chữa",
+          "example": "Support worked quickly to rectify the billing error.",
+          "exampleVi": "Bộ phận hỗ trợ đã làm việc nhanh chóng để khắc phục lỗi thanh toán."
+        },
+        {
+          "word": "alignment",
+          "pos": "n",
+          "phonetic": "/əˈlaɪnmənt/",
+          "meaning": "sự thống nhất mục tiêu",
+          "example": "Weekly standups keep product and sales in alignment.",
+          "exampleVi": "Kế hoạch dự phòng hàng tuần giúp sản phẩm và doanh số bán hàng luôn phù hợp."
+        },
+        {
+          "word": "turnover",
+          "pos": "n",
+          "phonetic": "/ˈtɜːnəʊvə(r)/",
+          "meaning": "tỷ lệ nghỉ việc; doanh thu",
+          "example": "Flexible hours helped lower staff turnover this year.",
+          "exampleVi": "Giờ giấc linh hoạt đã giúp giảm tỷ lệ luân chuyển nhân viên trong năm nay."
+        },
+        {
+          "word": "briefing",
+          "pos": "n",
+          "phonetic": "/ˈbriːfɪŋ/",
+          "meaning": "buổi họp giao ban ngắn",
+          "example": "The morning briefing takes only ten minutes.",
+          "exampleVi": "Cuộc họp giao ban buổi sáng chỉ mất mười phút."
+        },
+        {
+          "word": "confidential",
+          "pos": "adj",
+          "phonetic": "/ˌkɒnfɪˈdenʃl/",
+          "meaning": "bảo mật, kín",
+          "example": "Never share confidential client files on public networks.",
+          "exampleVi": "Không bao giờ chia sẻ các tập tin bí mật của khách hàng trên mạng công cộng."
+        },
+        {
+          "word": "incentive",
+          "pos": "n",
+          "phonetic": "/ɪnˈsentɪv/",
+          "meaning": "phần thưởng khích lệ",
+          "example": "Year-end bonuses serve as a strong performance incentive.",
+          "exampleVi": "Tiền thưởng cuối năm đóng vai trò như một động lực khuyến khích hiệu suất mạnh mẽ."
+        },
+        {
+          "word": "onboard",
+          "pos": "v",
+          "phonetic": "/ˈɒnbɔːd/",
+          "meaning": "hướng dẫn hội nhập nhân viên mới",
+          "example": "Our checklist helps onboard new hires smoothly.",
+          "exampleVi": "Danh sách kiểm tra của chúng tôi giúp nhân viên mới tiếp nhận một cách suôn sẻ."
+        }
       ]
     },
     {
@@ -82,36 +502,246 @@
       "level": "B1–C1",
       "description": "30 cụm động từ tự nhiên giúp nói và viết tiếng Anh trôi chảy như người bản xứ.",
       "words": [
-        { "word": "bring up", "pos": "phr.v", "phonetic": "/brɪŋ ʌp/", "meaning": "đề cập đến; nuôi dưỡng", "example": "She decided to bring up the budget issue during the call." },
-        { "word": "figure out", "pos": "phr.v", "phonetic": "/ˈfɪɡər aʊt/", "meaning": "tìm ra cách giải quyết, hiểu ra", "example": "It took an hour to figure out why the script failed." },
-        { "word": "carry out", "pos": "phr.v", "phonetic": "/ˈkæri aʊt/", "meaning": "tiến hành, thực hiện", "example": "The lab will carry out further tests next week." },
-        { "word": "come across", "pos": "phr.v", "phonetic": "/kʌm əˈkrɒs/", "meaning": "tình cờ bắt gặp", "example": "You often come across useful idioms when reading novels." },
-        { "word": "follow up", "pos": "phr.v", "phonetic": "/ˈfɒləʊ ʌp/", "meaning": "theo dõi tiếp, liên hệ lại", "example": "Remember to follow up with the candidate by Friday." },
-        { "word": "put off", "pos": "phr.v", "phonetic": "/pʊt ɒf/", "meaning": "trì hoãn", "example": "Do not put off studying until the night before the test." },
-        { "word": "turn down", "pos": "phr.v", "phonetic": "/tɜːn daʊn/", "meaning": "từ chối; vặn nhỏ", "example": "He had to turn down the job offer because of relocation." },
-        { "word": "take over", "pos": "phr.v", "phonetic": "/teɪk ˈəʊvə(r)/", "meaning": "tiếp quản, đảm nhận", "example": "Maya will take over the project while Leo is away." },
-        { "word": "look into", "pos": "phr.v", "phonetic": "/lʊk ˈɪntuː/", "meaning": "xem xét, điều tra", "example": "Engineers are going to look into the login delay." },
-        { "word": "back up", "pos": "phr.v", "phonetic": "/bæk ʌp/", "meaning": "sao lưu; ủng hộ, chứng minh", "example": "Always back up your vocabulary deck before resetting." },
-        { "word": "break down", "pos": "phr.v", "phonetic": "/breɪk daʊn/", "meaning": "chia nhỏ; hỏng hóc", "example": "Let us break down the task into smaller daily steps." },
-        { "word": "catch up", "pos": "phr.v", "phonetic": "/kætʃ ʌp/", "meaning": "bắt kịp, cập nhật tình hình", "example": "We met for coffee to catch up after two months." },
-        { "word": "cut down on", "pos": "phr.v", "phonetic": "/kʌt daʊn ɒn/", "meaning": "cắt giảm", "example": "Try to cut down on sugar and late-night screen time." },
-        { "word": "get along", "pos": "phr.v", "phonetic": "/ɡet əˈlɒŋ/", "meaning": "hòa thuận, ăn ý", "example": "Our new teammates get along really well." },
-        { "word": "give in", "pos": "phr.v", "phonetic": "/ɡɪv ɪn/", "meaning": "nhượng bộ, bỏ cuộc", "example": "Keep practicing every day and never give in." },
-        { "word": "keep up with", "pos": "phr.v", "phonetic": "/kiːp ʌp wɪð/", "meaning": "theo kịp", "example": "Short daily reviews help you keep up with new words." },
-        { "word": "make up for", "pos": "phr.v", "phonetic": "/meɪk ʌp fɔː(r)/", "meaning": "bù đắp cho", "example": "Extra practice on Sunday will make up for missed days." },
-        { "word": "point out", "pos": "phr.v", "phonetic": "/pɔɪnt aʊt/", "meaning": "chỉ ra", "example": "The tutor pointed out two subtle grammar mistakes." },
-        { "word": "run out of", "pos": "phr.v", "phonetic": "/rʌn aʊt əv/", "meaning": "hết, cạn kiệt", "example": "We might run out of time if we skip the checklist." },
-        { "word": "set up", "pos": "phr.v", "phonetic": "/set ʌp/", "meaning": "thiết lập, thành lập", "example": "It takes one minute to set up your cloud account." },
-        { "word": "sort out", "pos": "phr.v", "phonetic": "/sɔːt aʊt/", "meaning": "sắp xếp, giải quyết ổn thỏa", "example": "Let us sort out the schedule before booking tickets." },
-        { "word": "stand out", "pos": "phr.v", "phonetic": "/stænd aʊt/", "meaning": "nổi bật", "example": "Strong examples make your essay stand out." },
-        { "word": "stick to", "pos": "phr.v", "phonetic": "/stɪk tuː/", "meaning": "kiên trì bám sát", "example": "Stick to fifteen words a day and you will see progress." },
-        { "word": "take off", "pos": "phr.v", "phonetic": "/teɪk ɒf/", "meaning": "cất cánh; phát triển nhanh", "example": "Her side project began to take off after the demo." },
-        { "word": "wrap up", "pos": "phr.v", "phonetic": "/ræp ʌp/", "meaning": "hoàn tất, gói gọn", "example": "Let us wrap up the session with five quick flashcards." },
-        { "word": "call off", "pos": "phr.v", "phonetic": "/kɔːl ɒf/", "meaning": "hủy bỏ", "example": "They had to call off the outdoor picnic due to rain." },
-        { "word": "check in", "pos": "phr.v", "phonetic": "/tʃek ɪn/", "meaning": "làm thủ tục; hỏi thăm tiến độ", "example": "I will check in with the team tomorrow morning." },
-        { "word": "fill in", "pos": "phr.v", "phonetic": "/fɪl ɪn/", "meaning": "điền vào; thay thế tạm", "example": "Fill in the missing letters using the context clue." },
-        { "word": "hang on", "pos": "phr.v", "phonetic": "/hæŋ ɒn/", "meaning": "chờ một chút; giữ chặt", "example": "Hang on while I check the pronunciation for you." },
-        { "word": "zero in on", "pos": "phr.v", "phonetic": "/ˈzɪərəʊ ɪn ɒn/", "meaning": "tập trung vào đúng trọng tâm", "example": "Spaced repetition helps zero in on your weakest words." }
+        {
+          "word": "bring up",
+          "pos": "phr.v",
+          "phonetic": "/brɪŋ ʌp/",
+          "meaning": "đề cập đến; nuôi dưỡng",
+          "example": "She decided to bring up the budget issue during the call.",
+          "exampleVi": "Cô quyết định nêu vấn đề ngân sách trong cuộc gọi."
+        },
+        {
+          "word": "figure out",
+          "pos": "phr.v",
+          "phonetic": "/ˈfɪɡər aʊt/",
+          "meaning": "tìm ra cách giải quyết, hiểu ra",
+          "example": "It took an hour to figure out why the script failed.",
+          "exampleVi": "Phải mất một giờ để tìm ra lý do tại sao kịch bản thất bại."
+        },
+        {
+          "word": "carry out",
+          "pos": "phr.v",
+          "phonetic": "/ˈkæri aʊt/",
+          "meaning": "tiến hành, thực hiện",
+          "example": "The lab will carry out further tests next week.",
+          "exampleVi": "Phòng thí nghiệm sẽ tiến hành các thử nghiệm tiếp theo vào tuần tới."
+        },
+        {
+          "word": "come across",
+          "pos": "phr.v",
+          "phonetic": "/kʌm əˈkrɒs/",
+          "meaning": "tình cờ bắt gặp",
+          "example": "You often come across useful idioms when reading novels.",
+          "exampleVi": "Bạn thường gặp những thành ngữ hữu ích khi đọc tiểu thuyết."
+        },
+        {
+          "word": "follow up",
+          "pos": "phr.v",
+          "phonetic": "/ˈfɒləʊ ʌp/",
+          "meaning": "theo dõi tiếp, liên hệ lại",
+          "example": "Remember to follow up with the candidate by Friday.",
+          "exampleVi": "Hãy nhớ theo dõi ứng viên trước thứ Sáu."
+        },
+        {
+          "word": "put off",
+          "pos": "phr.v",
+          "phonetic": "/pʊt ɒf/",
+          "meaning": "trì hoãn",
+          "example": "Do not put off studying until the night before the test.",
+          "exampleVi": "Đừng trì hoãn việc học cho đến đêm trước ngày thi."
+        },
+        {
+          "word": "turn down",
+          "pos": "phr.v",
+          "phonetic": "/tɜːn daʊn/",
+          "meaning": "từ chối; vặn nhỏ",
+          "example": "He had to turn down the job offer because of relocation.",
+          "exampleVi": "Anh ấy đã phải từ chối lời mời làm việc vì phải chuyển nơi ở."
+        },
+        {
+          "word": "take over",
+          "pos": "phr.v",
+          "phonetic": "/teɪk ˈəʊvə(r)/",
+          "meaning": "tiếp quản, đảm nhận",
+          "example": "Maya will take over the project while Leo is away.",
+          "exampleVi": "Maya sẽ tiếp quản dự án khi Leo đi vắng."
+        },
+        {
+          "word": "look into",
+          "pos": "phr.v",
+          "phonetic": "/lʊk ˈɪntuː/",
+          "meaning": "xem xét, điều tra",
+          "example": "Engineers are going to look into the login delay.",
+          "exampleVi": "Các kỹ sư sẽ xem xét độ trễ đăng nhập."
+        },
+        {
+          "word": "back up",
+          "pos": "phr.v",
+          "phonetic": "/bæk ʌp/",
+          "meaning": "sao lưu; ủng hộ, chứng minh",
+          "example": "Always back up your vocabulary deck before resetting.",
+          "exampleVi": "Luôn sao lưu vốn từ vựng của bạn trước khi thiết lập lại."
+        },
+        {
+          "word": "break down",
+          "pos": "phr.v",
+          "phonetic": "/breɪk daʊn/",
+          "meaning": "chia nhỏ; hỏng hóc",
+          "example": "Let us break down the task into smaller daily steps.",
+          "exampleVi": "Chúng ta hãy chia nhiệm vụ thành các bước nhỏ hơn hàng ngày."
+        },
+        {
+          "word": "catch up",
+          "pos": "phr.v",
+          "phonetic": "/kætʃ ʌp/",
+          "meaning": "bắt kịp, cập nhật tình hình",
+          "example": "We met for coffee to catch up after two months.",
+          "exampleVi": "Chúng tôi hẹn nhau uống cà phê để trò chuyện sau hai tháng."
+        },
+        {
+          "word": "cut down on",
+          "pos": "phr.v",
+          "phonetic": "/kʌt daʊn ɒn/",
+          "meaning": "cắt giảm",
+          "example": "Try to cut down on sugar and late-night screen time.",
+          "exampleVi": "Cố gắng cắt giảm lượng đường và thời gian xem màn hình vào đêm khuya."
+        },
+        {
+          "word": "get along",
+          "pos": "phr.v",
+          "phonetic": "/ɡet əˈlɒŋ/",
+          "meaning": "hòa thuận, ăn ý",
+          "example": "Our new teammates get along really well.",
+          "exampleVi": "Những người đồng đội mới của chúng tôi rất hợp nhau."
+        },
+        {
+          "word": "give in",
+          "pos": "phr.v",
+          "phonetic": "/ɡɪv ɪn/",
+          "meaning": "nhượng bộ, bỏ cuộc",
+          "example": "Keep practicing every day and never give in.",
+          "exampleVi": "Hãy tiếp tục luyện tập mỗi ngày và không bao giờ bỏ cuộc."
+        },
+        {
+          "word": "keep up with",
+          "pos": "phr.v",
+          "phonetic": "/kiːp ʌp wɪð/",
+          "meaning": "theo kịp",
+          "example": "Short daily reviews help you keep up with new words.",
+          "exampleVi": "Đánh giá ngắn hàng ngày giúp bạn theo kịp các từ mới."
+        },
+        {
+          "word": "make up for",
+          "pos": "phr.v",
+          "phonetic": "/meɪk ʌp fɔː(r)/",
+          "meaning": "bù đắp cho",
+          "example": "Extra practice on Sunday will make up for missed days.",
+          "exampleVi": "Tập thêm vào ngày chủ nhật sẽ bù cho những ngày nghỉ."
+        },
+        {
+          "word": "point out",
+          "pos": "phr.v",
+          "phonetic": "/pɔɪnt aʊt/",
+          "meaning": "chỉ ra",
+          "example": "The tutor pointed out two subtle grammar mistakes.",
+          "exampleVi": "Gia sư đã chỉ ra hai lỗi ngữ pháp rất tinh vi."
+        },
+        {
+          "word": "run out of",
+          "pos": "phr.v",
+          "phonetic": "/rʌn aʊt əv/",
+          "meaning": "hết, cạn kiệt",
+          "example": "We might run out of time if we skip the checklist.",
+          "exampleVi": "Chúng ta có thể hết thời gian nếu bỏ qua danh sách kiểm tra."
+        },
+        {
+          "word": "set up",
+          "pos": "phr.v",
+          "phonetic": "/set ʌp/",
+          "meaning": "thiết lập, thành lập",
+          "example": "It takes one minute to set up your cloud account.",
+          "exampleVi": "Phải mất một phút để thiết lập tài khoản đám mây của bạn."
+        },
+        {
+          "word": "sort out",
+          "pos": "phr.v",
+          "phonetic": "/sɔːt aʊt/",
+          "meaning": "sắp xếp, giải quyết ổn thỏa",
+          "example": "Let us sort out the schedule before booking tickets.",
+          "exampleVi": "Hãy để chúng tôi sắp xếp lịch trình trước khi đặt vé."
+        },
+        {
+          "word": "stand out",
+          "pos": "phr.v",
+          "phonetic": "/stænd aʊt/",
+          "meaning": "nổi bật",
+          "example": "Strong examples make your essay stand out.",
+          "exampleVi": "Những ví dụ mạnh mẽ làm cho bài luận của bạn nổi bật."
+        },
+        {
+          "word": "stick to",
+          "pos": "phr.v",
+          "phonetic": "/stɪk tuː/",
+          "meaning": "kiên trì bám sát",
+          "example": "Stick to fifteen words a day and you will see progress.",
+          "exampleVi": "Hãy kiên trì với mười lăm từ mỗi ngày và bạn sẽ thấy sự tiến bộ."
+        },
+        {
+          "word": "take off",
+          "pos": "phr.v",
+          "phonetic": "/teɪk ɒf/",
+          "meaning": "cất cánh; phát triển nhanh",
+          "example": "Her side project began to take off after the demo.",
+          "exampleVi": "Dự án phụ của cô bắt đầu thành công sau bản demo."
+        },
+        {
+          "word": "wrap up",
+          "pos": "phr.v",
+          "phonetic": "/ræp ʌp/",
+          "meaning": "hoàn tất, gói gọn",
+          "example": "Let us wrap up the session with five quick flashcards.",
+          "exampleVi": "Chúng ta hãy kết thúc buổi học bằng năm thẻ ghi chú nhanh."
+        },
+        {
+          "word": "call off",
+          "pos": "phr.v",
+          "phonetic": "/kɔːl ɒf/",
+          "meaning": "hủy bỏ",
+          "example": "They had to call off the outdoor picnic due to rain.",
+          "exampleVi": "Họ phải hủy chuyến dã ngoại ngoài trời vì trời mưa."
+        },
+        {
+          "word": "check in",
+          "pos": "phr.v",
+          "phonetic": "/tʃek ɪn/",
+          "meaning": "làm thủ tục; hỏi thăm tiến độ",
+          "example": "I will check in with the team tomorrow morning.",
+          "exampleVi": "Tôi sẽ kiểm tra với đội vào sáng mai."
+        },
+        {
+          "word": "fill in",
+          "pos": "phr.v",
+          "phonetic": "/fɪl ɪn/",
+          "meaning": "điền vào; thay thế tạm",
+          "example": "Fill in the missing letters using the context clue.",
+          "exampleVi": "Điền các chữ cái còn thiếu bằng cách sử dụng manh mối ngữ cảnh."
+        },
+        {
+          "word": "hang on",
+          "pos": "phr.v",
+          "phonetic": "/hæŋ ɒn/",
+          "meaning": "chờ một chút; giữ chặt",
+          "example": "Hang on while I check the pronunciation for you.",
+          "exampleVi": "Hãy đợi trong khi tôi kiểm tra cách phát âm cho bạn."
+        },
+        {
+          "word": "zero in on",
+          "pos": "phr.v",
+          "phonetic": "/ˈzɪərəʊ ɪn ɒn/",
+          "meaning": "tập trung vào đúng trọng tâm",
+          "example": "Spaced repetition helps zero in on your weakest words.",
+          "exampleVi": "Sự lặp lại cách đều nhau giúp tập trung vào những từ yếu nhất của bạn."
+        }
       ]
     }
   ]

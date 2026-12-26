@@ -135,6 +135,7 @@ def normalize_word_item(raw: Any, fallback_id: int = 1) -> Optional[dict]:
         "phonetic": str(raw.get("phonetic") or "").strip()[:120],
         "meaning": str(raw.get("meaning") or "").strip()[:400],
         "example": str(raw.get("example") or "").strip()[:600],
+        "exampleVi": str(raw.get("exampleVi") or "").strip()[:800],
         "topic": str(raw.get("topic") or "Chưa phân loại").strip()[:120] or "Chưa phân loại",
         "collocation": str(raw.get("collocation") or "").strip()[:180],
         "semanticCluster": str(raw.get("semanticCluster") or "").strip()[:120],
