@@ -280,6 +280,43 @@
             return ch.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
         }
 
+        function splitMeaningAndNotes(rawMeaning) {
+            const text = String(rawMeaning || '').trim();
+            if (!text) return { core: '', notes: [] };
+            const parts = text.split(/\s*(?:·|•)\s*(?=(?:Pattern|Band|Collocation|Word\s*Family|Note|Ghi\s*chú|Sắc\s*thái)\b)/i);
+            const coreRaw = parts[0] || text;
+            const pipeSplit = coreRaw.split(/\s*\|\s*/);
+            const core = (pipeSplit[0] || '').trim();
+            const notes = [];
+            if (pipeSplit.length > 1) {
+                notes.push(pipeSplit.slice(1).join(' · ').trim());
+            }
+            for (let i = 1; i < parts.length; i++) {
+                const p = parts[i].trim();
+                if (!p || /^Band\s*\d/i.test(p)) continue;
+                notes.push(p);
+            }
+            return { core: core || text, notes };
+        }
+
+        function renderFlashcardMeaning(rawMeaning) {
+            const parsed = splitMeaningAndNotes(rawMeaning);
+            const mEl = document.getElementById('fcMeaning');
+            const nEl = document.getElementById('fcNotes');
+            if (mEl) mEl.textContent = parsed.core;
+            if (nEl) {
+                if (parsed.notes.length > 0) {
+                    nEl.innerHTML = parsed.notes.map(note =>
+                        `<div class="rounded-xl bg-amber-50/90 border border-[#F2DFC1] px-3 py-1.5 text-xs font-semibold text-[#7A6252] leading-snug">${escapeHtml(note)}</div>`
+                    ).join('');
+                    nEl.classList.remove('hidden');
+                } else {
+                    nEl.innerHTML = '';
+                    nEl.classList.add('hidden');
+                }
+            }
+        }
+
         function normalizeWordItem(item) {
             const rawM = item.mastery;
             const parsedM = (rawM === undefined || rawM === null || rawM === '') ? 0 : Number(rawM);
@@ -3462,7 +3499,7 @@
                 document.getElementById('fcPos').textContent = currentWordObj.pos || 'n';
                 document.getElementById('fcPhonetic').textContent = currentWordObj.phonetic || '';
                 document.getElementById('fcBackWord').textContent = `${currentWordObj.word} (${currentWordObj.pos || 'n'})`;
-                document.getElementById('fcMeaning').textContent = currentWordObj.meaning;
+                renderFlashcardMeaning(currentWordObj.meaning);
                 document.getElementById('fcExample').textContent = currentWordObj.example || '';
                 if (!muteAudioExercisesForSession) speakCurrentWord(1.0);
                 return;
@@ -3481,7 +3518,7 @@
                     choiceEl.classList.add('flex');
 
                     document.getElementById('choicePosHint').textContent = currentWordObj.pos || 'n';
-                    document.getElementById('choiceMeaningText').textContent = currentWordObj.meaning;
+                    document.getElementById('choiceMeaningText').textContent = splitMeaningAndNotes(currentWordObj.meaning).core;
                     const grid = document.getElementById('choiceOptionsGrid');
                     grid.innerHTML = data.options.map((opt, idx) => `
                         <button type="button" data-choice-idx="${idx}" onclick="pickChoice(${idx})"
@@ -3555,7 +3592,7 @@
                     meaningEl.textContent = 'Chọn nghĩa của từ được gạch chân';
                     renderUnderlinedSentence();
                 } else if (exType === 'meaning_to_word_mcq') {
-                    meaningEl.textContent = `${currentWordObj.meaning} (${currentWordObj.pos})`;
+                    meaningEl.textContent = `${splitMeaningAndNotes(currentWordObj.meaning).core} (${currentWordObj.pos})`;
                 } else if (exType === 'context_word_mcq') {
                     meaningEl.textContent = effectiveLvl <= 3
                         ? `Gợi ý nghĩa: ${currentWordObj.meaning} (${currentWordObj.pos})`
@@ -3565,7 +3602,7 @@
                     meaningEl.textContent = 'Nghe phát âm và chọn nghĩa đúng';
                     if (!muteAudioExercisesForSession) speakCurrentWord(1.0);
                 } else if (exType === 'meaning_to_audio') {
-                    meaningEl.textContent = `${currentWordObj.meaning} (${currentWordObj.pos})`;
+                    meaningEl.textContent = `${splitMeaningAndNotes(currentWordObj.meaning).core} (${currentWordObj.pos})`;
                 } else if (exType === 'context_to_audio') {
                     meaningEl.textContent = 'Nghe và chọn phát âm điền vào chỗ trống';
                     renderBlankSentence();
@@ -3585,7 +3622,7 @@
                         : 'Ghép thẻ từ đúng vào chỗ trống';
                     renderBlankSentence();
                 } else if (exType === 'scramble_letters') {
-                    meaningEl.textContent = `${currentWordObj.meaning} (${currentWordObj.pos})`;
+                    meaningEl.textContent = `${splitMeaningAndNotes(currentWordObj.meaning).core} (${currentWordObj.pos})`;
                 } else if (exType === 'sentence_order') {
                     meaningEl.textContent = effectiveLvl <= 4
                         ? `Sắp xếp câu với "${currentWordObj.word}" (${currentWordObj.meaning})`
@@ -3615,7 +3652,7 @@
             revealBtn.classList.remove('hidden');
 
             if (exType === 'collocation_blank') {
-                meaningEl.textContent = `${currentWordObj.meaning} (${currentWordObj.pos})`;
+                meaningEl.textContent = `${splitMeaningAndNotes(currentWordObj.meaning).core} (${currentWordObj.pos})`;
                 const collWin = extractCollocationWindow(currentWordObj.example, currentWordObj.word);
                 if (collWin && contextEl) {
                     contextEl.innerHTML = `${escapeHtml(collWin.before)}<span class="context-highlight">________</span>${escapeHtml(collWin.after)}`;
@@ -3629,7 +3666,7 @@
                     : 'Điền từ tiếng Anh vào chỗ trống';
                 renderBlankSentence();
             } else {
-                meaningEl.textContent = `${currentWordObj.meaning} (${currentWordObj.pos})`;
+                meaningEl.textContent = `${splitMeaningAndNotes(currentWordObj.meaning).core} (${currentWordObj.pos})`;
             }
 
             targetChars = Array.from(currentWordObj.word.trim());
@@ -4441,7 +4478,10 @@
                 : `Chưa đúng rồi! (Về Cấp ${newMastery})`;
             document.getElementById('fbWordTitle').textContent = `${currentWordObj.word} (${currentWordObj.pos})`;
             document.getElementById('fbPhonetic').textContent = currentWordObj.phonetic || '';
-            document.getElementById('fbMeaning').textContent = currentWordObj.meaning;
+            const parsedFb = splitMeaningAndNotes(currentWordObj.meaning);
+            document.getElementById('fbMeaning').textContent = parsedFb.notes.length > 0
+                ? `${parsedFb.core} — ${parsedFb.notes[0]}`
+                : parsedFb.core;
             document.getElementById('fbExample').textContent = currentWordObj.example || '';
 
             const diffEl = document.getElementById('fbUserDiff');
@@ -6700,7 +6740,7 @@
                 if (fcBackWord) fcBackWord.textContent = item.word;
                 if (fcPos) fcPos.textContent = item.pos || 'n';
                 if (fcPhonetic) fcPhonetic.textContent = item.phonetic || '';
-                if (fcMeaning) fcMeaning.textContent = item.meaning;
+                if (fcMeaning) renderFlashcardMeaning(item.meaning);
                 if (fcExample) fcExample.textContent = item.example || '';
             }
 
@@ -6900,15 +6940,14 @@
                 const key = String(item.w || '').toLowerCase().trim();
                 if (!key || existing.has(key)) continue;
                 existing.add(key);
-                const meaningParts = [item.m || ''];
-                if (item.pat) meaningParts.push(`Pattern: ${item.pat}`);
-                if (item.note) meaningParts.push(item.note);
                 vocabDeck.unshift({
                     id: nextId++,
                     word: item.w,
                     pos: item.p || 'n',
                     phonetic: item.ipa || '',
-                    meaning: meaningParts.filter(Boolean).join(' · '),
+                    meaning: String(item.m || '').trim(),
+                    collocation: String(item.pat || '').trim(),
+                    semanticCluster: String(item.t || '').trim(),
                     example: item.ex || '',
                     topic: topicTag || 'Khóa học IELTS',
                     mastery: 0,
