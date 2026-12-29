@@ -2399,14 +2399,51 @@
         }
     }
 
+    function hydrateStudyBridgePill() {
+        const pill = document.getElementById('arenaStudyDuePill');
+        if (!pill) return;
+        let dueCount = 0;
+        try {
+            const raw = localStorage.getItem(DECK_STORAGE_KEY);
+            const parsed = raw ? JSON.parse(raw) : null;
+            if (Array.isArray(parsed)) {
+                const now = Date.now();
+                dueCount = parsed.filter((w) => {
+                    if (!w || typeof w !== 'object' || w.dormant) return false;
+                    const lvl = Number(w.mastery !== undefined ? w.mastery : w.level) || 0;
+                    if (lvl < 1) return false;
+                    const nextAt = Number(w.nextReviewAt !== undefined ? w.nextReviewAt : w.nextReview) || 0;
+                    return nextAt <= now;
+                }).length;
+            }
+        } catch (e) {
+            dueCount = 0;
+        }
+        if (dueCount > 0) {
+            pill.textContent = `${dueCount} từ đến hạn`;
+            pill.classList.remove('hidden');
+        } else {
+            pill.textContent = '';
+            pill.classList.add('hidden');
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         initArenaTheme();
+        hydrateStudyBridgePill();
         if (state.pendingInviteId) {
             switchRightTab('friends');
         }
         if (document.getElementById('arenaHeroEmblem')) {
             setView('arenaLobbyView');
             loadProfile();
+        }
+    });
+
+    window.addEventListener('focus', hydrateStudyBridgePill);
+    window.addEventListener('storage', (e) => {
+        if (!e || !e.key || e.key === DECK_STORAGE_KEY) {
+            hydrateStudyBridgePill();
         }
     });
 
@@ -2764,5 +2801,6 @@
             loadProfile();
         },
         saveSelectedPassageWord,
+        hydrateStudyBridgePill,
     };
 })();

@@ -247,10 +247,10 @@
                     `
                     : '';
                 return `
-                    <article class="bento-card w-[305px] sm:w-[345px] shrink-0 snap-start p-5 flex flex-col justify-between gap-4 ${isSelected ? 'ring-2 ring-[#F59E0B]' : ''}">
+                    <article class="bento-card course-tier-card course-band-${esc(c.id)} w-[305px] sm:w-[345px] shrink-0 snap-start p-5 flex flex-col justify-between gap-4 ${isSelected ? 'ring-2 ring-[#F59E0B] is-selected' : ''}">
                         <div class="space-y-2.5">
                             <div class="flex items-center justify-between gap-2">
-                                <span class="px-2.5 py-0.5 rounded-md border border-[#F2DFC1] text-[11px] font-extrabold text-white" style="background:${esc(c.accentColor)}">${esc(c.band)}</span>
+                                <span class="px-2.5 py-0.5 rounded-md border border-[#F2DFC1] text-[11px] font-extrabold font-mono tabular-nums tracking-wide text-white" style="background:${esc(c.accentColor)}">${esc(c.band)}</span>
                                 ${freePill}
                             </div>
                             <h3 class="text-base sm:text-lg font-extrabold text-neutral-900 leading-snug">${esc(c.title)}</h3>
@@ -262,31 +262,31 @@
 
                         <div class="space-y-3 pt-1">
                             <div class="grid grid-cols-3 gap-2 text-center">
-                                <div class="rounded-xl bg-amber-50/70 px-2 py-2">
+                                <div class="rounded-xl bg-amber-50/70 border border-[#F2DFC1]/70 px-2 py-2">
                                     <div class="text-[10px] font-bold text-neutral-600">Từ vựng</div>
-                                    <div class="text-xs font-extrabold font-mono text-neutral-900 mt-0.5">${c.totalWords.toLocaleString('vi-VN')}</div>
+                                    <div class="text-xs font-extrabold font-mono tabular-nums text-neutral-900 mt-0.5">${c.totalWords.toLocaleString('vi-VN')}</div>
                                 </div>
-                                <div class="rounded-xl bg-amber-50/70 px-2 py-2">
+                                <div class="rounded-xl bg-amber-50/70 border border-[#F2DFC1]/70 px-2 py-2">
                                     <div class="text-[10px] font-bold text-neutral-600">Chủ đề</div>
-                                    <div class="text-xs font-extrabold font-mono text-neutral-900 mt-0.5">${c.topicCount}</div>
+                                    <div class="text-xs font-extrabold font-mono tabular-nums text-neutral-900 mt-0.5">${c.topicCount}</div>
                                 </div>
                                 <div class="rounded-xl bg-amber-50 border border-amber-300 px-2 py-2">
                                     <div class="text-[10px] font-bold text-amber-900 whitespace-nowrap">Khuyến nghị</div>
-                                    <div class="text-xs font-extrabold font-mono text-amber-950 whitespace-nowrap mt-0.5">${c.recommendedDays} ngày</div>
+                                    <div class="text-xs font-extrabold font-mono tabular-nums text-amber-950 whitespace-nowrap mt-0.5">${c.recommendedDays} ngày</div>
                                 </div>
                             </div>
 
                             ${doneCount > 0 ? `
                                 <div class="space-y-1">
                                     <div class="flex justify-between text-[11px] font-extrabold text-neutral-700">
-                                        <span>Tiến độ: Ngày ${doneCount}/${plan.totalDays}</span>
-                                        <span>${pct}%</span>
+                                        <span>Tiến độ: Ngày <span class="font-mono tabular-nums">${doneCount}/${plan.totalDays}</span></span>
+                                        <span class="font-mono tabular-nums">${pct}%</span>
                                     </div>
                                     <div class="h-2 rounded-full bg-amber-100 border border-[#F2DFC1] overflow-hidden">
                                         <div class="h-full bg-[#22C55E]" style="width:${pct}%"></div>
                                     </div>
                                 </div>
-                            ` : `<div class="text-xs font-bold text-neutral-600 text-center">Tốc độ gợi ý: ~${recWpd} từ/ngày</div>`}
+                            ` : `<div class="text-xs font-bold text-neutral-600 text-center">Tốc độ gợi ý: <span class="font-mono tabular-nums font-extrabold text-neutral-800">~${recWpd}</span> từ/ngày</div>`}
 
                             ${previewBox}
 
@@ -303,10 +303,10 @@
                 `;
             })
             .join('') + `
-                <article class="bento-card w-[305px] sm:w-[345px] shrink-0 snap-start p-5 flex flex-col justify-between gap-4">
+                <article class="bento-card course-tier-card w-[305px] sm:w-[345px] shrink-0 snap-start p-5 flex flex-col justify-between gap-4">
                     <div class="space-y-2.5">
                         <div class="flex items-center justify-between gap-2">
-                            <span class="px-2.5 py-0.5 rounded-md border border-[#F2DFC1] text-[11px] font-extrabold text-[#3B2314] bg-[#FFD23F]">Thực chiến B1–C1</span>
+                            <span class="px-2.5 py-0.5 rounded-md border border-[#F2DFC1] text-[11px] font-extrabold font-mono tabular-nums tracking-wide text-[#3B2314] bg-[#FFD23F]">Thực chiến B1–C1</span>
                             <span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-[10px] font-extrabold">MIỄN PHÍ</span>
                         </div>
                         <h3 class="text-base sm:text-lg font-extrabold text-neutral-900 leading-snug">Giao tiếp Công sở &amp; Collocations</h3>
@@ -317,17 +317,17 @@
                     </div>
                     <div class="space-y-3 pt-1">
                         <div class="grid grid-cols-3 gap-2 text-center">
-                            <div class="rounded-lg bg-amber-50/70 px-2 py-1.5">
+                            <div class="rounded-lg bg-amber-50/70 border border-[#F2DFC1]/70 px-2 py-1.5">
                                 <div class="text-[10px] font-bold text-neutral-600">Từ &amp; Cụm</div>
-                                <div class="text-xs font-extrabold font-mono text-neutral-900">90+</div>
+                                <div class="text-xs font-extrabold font-mono tabular-nums text-neutral-900">90+</div>
                             </div>
-                            <div class="rounded-lg bg-amber-50/70 px-2 py-1.5">
+                            <div class="rounded-lg bg-amber-50/70 border border-[#F2DFC1]/70 px-2 py-1.5">
                                 <div class="text-[10px] font-bold text-neutral-600">Bộ mẫu</div>
-                                <div class="text-xs font-extrabold font-mono text-neutral-900">3</div>
+                                <div class="text-xs font-extrabold font-mono tabular-nums text-neutral-900">3</div>
                             </div>
                             <div class="rounded-lg bg-amber-50 border border-amber-300 px-2 py-1.5">
                                 <div class="text-[10px] font-bold text-amber-900">Khuyến nghị</div>
-                                <div class="text-xs font-extrabold font-mono text-amber-950">14 ngày</div>
+                                <div class="text-xs font-extrabold font-mono tabular-nums text-amber-950">14 ngày</div>
                             </div>
                         </div>
                         <div class="flex items-center gap-2">

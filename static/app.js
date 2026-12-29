@@ -605,6 +605,12 @@
                 btn.innerHTML = `<svg class="ic ic-lg" aria-hidden="true"><use href="#i-${safe === 'dark' ? 'sun' : 'moon'}"/></svg>`;
                 btn.setAttribute('aria-pressed', String(safe === 'dark'));
             }
+            const quickBtn = document.getElementById('btnStudyQuickTheme');
+            const quickIcon = document.getElementById('studyQuickThemeIcon');
+            const quickLabel = document.getElementById('studyQuickThemeLabel');
+            if (quickBtn) quickBtn.setAttribute('aria-pressed', String(safe === 'dark'));
+            if (quickIcon) quickIcon.textContent = safe === 'dark' ? '☀️' : '🌙';
+            if (quickLabel) quickLabel.textContent = safe === 'dark' ? 'Ngày' : 'Đêm';
             const toggle = document.getElementById('settingDarkModeToggle');
             if (toggle) toggle.checked = safe === 'dark';
             document.querySelectorAll('#themePrefGroup [data-theme-pref]').forEach(el => {
@@ -1188,6 +1194,100 @@
             refreshAllViews();
         }
 
+        let lastArenaPortalFetchAt = 0;
+
+        function renderStudyArenaPortal(data) {
+            try {
+                const rank = (data && data.rank && typeof data.rank === 'object') ? data.rank : {};
+                const prof = (data && data.profile && typeof data.profile === 'object') ? data.profile : {};
+                const loggedIn = Boolean(data && data.loggedIn);
+                const rankKey = String(rank.key || 'bronze').trim() || 'bronze';
+                const rp = Math.max(0, Math.round(Number(prof.rp) || 0));
+                const matchesPlayed = Math.max(0, Math.trunc(Number(prof.matchesPlayed) || 0));
+                const bandNum = Number(prof.bandEstimate);
+                const band = Number.isFinite(bandNum) && bandNum > 0 ? bandNum.toFixed(1) : '5.0';
+                const rpFmt = rp.toLocaleString('en-US');
+
+                const emblems = (typeof window !== 'undefined' && window.RankEmblems) ? window.RankEmblems : null;
+                const meta = (emblems && typeof emblems.meta === 'function') ? emblems.meta(rankKey) : null;
+                const baseName = (meta && meta.name) ? meta.name : String(rank.label || 'ĐỒNG').toUpperCase();
+                const divSuffix = rank.division ? ` ${rank.division}` : '';
+                const cleanRankName = `${baseName}${divSuffix}`.trim() || 'ĐỒNG III';
+                const rankColor = (meta && meta.color) ? meta.color : '#D97706';
+                const rankGlow = (meta && meta.glow) ? meta.glow : 'rgba(217, 119, 6, 0.48)';
+
+                const headerEmblem = document.getElementById('studyHeaderRankEmblem');
+                const headerRp = document.getElementById('studyHeaderRankRp');
+                const stripEmblem = document.getElementById('realmStripRankEmblem');
+                const stripText = document.getElementById('realmStripRankText');
+                const portalEmblem = document.getElementById('studyPortalRankEmblem');
+                const portalName = document.getElementById('studyPortalRankName');
+                const portalMeta = document.getElementById('studyPortalRankMeta');
+
+                if (emblems && typeof emblems.svg === 'function') {
+                    if (headerEmblem) headerEmblem.innerHTML = emblems.svg(rankKey, 20);
+                    if (stripEmblem) stripEmblem.innerHTML = emblems.svg(rankKey, 18);
+                    if (portalEmblem) portalEmblem.innerHTML = emblems.svg(rankKey, 40);
+                }
+
+                if (headerRp) {
+                    headerRp.textContent = (!loggedIn && rp === 0 && matchesPlayed === 0)
+                        ? 'Leo Rank'
+                        : `${rpFmt} RP`;
+                }
+                if (stripText) {
+                    stripText.textContent = (matchesPlayed === 0 && rp === 0)
+                        ? 'Leo 8 Bậc · 20p'
+                        : `${cleanRankName} · ${rpFmt} RP`;
+                }
+                if (portalName) {
+                    portalName.textContent = (matchesPlayed === 0 && rp === 0)
+                        ? `Đấu Trường · ${cleanRankName}`
+                        : cleanRankName;
+                }
+                if (portalMeta) {
+                    portalMeta.textContent = `${rpFmt} RP · Band ${band} · Vào trận →`;
+                }
+
+                [
+                    document.getElementById('studyArenaHeaderPortal'),
+                    document.getElementById('studyArenaPortalCard'),
+                    stripEmblem ? stripEmblem.closest('a') : null
+                ].forEach(el => {
+                    if (!el || !el.style) return;
+                    el.style.setProperty('--portal-rank-color', rankColor);
+                    el.style.setProperty('--portal-rank-glow', rankGlow);
+                });
+            } catch (e) {}
+        }
+
+        async function loadStudyArenaPortal(force = false) {
+            const now = Date.now();
+            if (!force && now - lastArenaPortalFetchAt < 10000) return;
+            lastArenaPortalFetchAt = now;
+            try {
+                const res = await fetch('/api/arena/profile', {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                });
+                if (!res.ok) throw new Error('Arena profile unavailable');
+                const data = await res.json();
+                renderStudyArenaPortal(data);
+            } catch (e) {
+                try {
+                    const headerEmblem = document.getElementById('studyHeaderRankEmblem');
+                    if (headerEmblem && !headerEmblem.innerHTML.trim()) {
+                        renderStudyArenaPortal({
+                            loggedIn: false,
+                            rank: { key: 'bronze', tier: 1, division: 'III', label: 'Đồng' },
+                            profile: { rp: 0, bandEstimate: 5.0, matchesPlayed: 0, globalRank: null }
+                        });
+                    }
+                } catch (fallbackErr) {}
+            }
+        }
+
         async function initAppConfigAndSession() {
             updateAiQuotaIndicator();
             updateSyncIndicator('local', 'Đăng nhập');
@@ -1308,6 +1408,7 @@
                 updateSyncIndicator('ok', currentUser.displayName || 'Đã đồng bộ');
                 closeModal('authModal');
                 playSfx('win');
+                loadStudyArenaPortal(true);
                 showToast(`Xin chào ${currentUser.displayName}! Đã đồng bộ sổ tay của bạn.`, 'success');
                 maybeRedirectAfterAuth();
                 fetch('/api/config', { cache: 'no-store', credentials: 'same-origin' })
@@ -1562,6 +1663,7 @@
                 if (confirmInput) confirmInput.value = '';
                 closeModal('authModal');
                 playSfx('win');
+                loadStudyArenaPortal(true);
                 showToast(`Xin chào ${currentUser.displayName}! Sổ tay đã được đồng bộ.`, 'success');
                 maybeRedirectAfterAuth();
                 // Cập nhật quota theo tài khoản
@@ -1608,6 +1710,7 @@
             } catch (e) {}
             updateSyncIndicator('local', 'Đăng nhập');
             refreshAllViews();
+            loadStudyArenaPortal(true);
             closeModal('authModal');
             showToast('Đã đăng xuất. Dữ liệu tài khoản của bạn vẫn được giữ an toàn!', 'info');
         }
@@ -2713,7 +2816,7 @@
             return { streak: 0, shieldUsed: false, shieldAvailable: false };
         }
 
-        function computeDayStreak(log, todayKey = localDateKey()) {
+        function computeDayStreak(log = dailyLog, todayKey = localDateKey()) {
             return getStreakInfo(log, todayKey).streak;
         }
 
@@ -2750,12 +2853,25 @@
                 }
             }
 
+            // Live Realm Telemetry Strip sync (Streak · Daily Goal · Active Non-Dormant Due)
+            const nowMs = Date.now();
+            const activeNonDormantPool = (vocabDeck || []).filter(w => w && !w.dormant && (Number(w.mastery) || 0) >= 1);
+            const dueNonDormantCount = activeNonDormantPool.filter(w => {
+                if (typeof getWordSrsStatus === 'function') return getWordSrsStatus(w, nowMs).isDue;
+                return !w.nextReviewAt || Number(w.nextReviewAt) <= nowMs;
+            }).length;
+            const realmStripStreak = document.getElementById('realmStripStreak');
+            const realmStripGoal = document.getElementById('realmStripGoal');
+            const realmStripDue = document.getElementById('realmStripDue');
+            if (realmStripStreak) realmStripStreak.textContent = String(computeDayStreak(dailyLog, todayKey));
+            if (realmStripGoal) realmStripGoal.textContent = `${learnedToday}/${goal}`;
+            if (realmStripDue) realmStripDue.textContent = String(dueNonDormantCount);
+
             // Behavioral Nudge #1: Show 2-min Micro-Sprint when today not started or >= 20 due
             const sprintBanner = document.getElementById('microSprintBanner');
             const sprintCopy = document.getElementById('microSprintCopy');
             if (sprintBanner && sprintCopy) {
                 const activePool = (vocabDeck || []).filter(w => (Number(w.mastery) || 0) >= 1);
-                const nowMs = Date.now();
                 const dueNow = activePool.filter(w => !w.nextReviewAt || w.nextReviewAt <= nowMs).length;
                 if (activePool.length > 0 && (learnedToday === 0 || dueNow >= 20)) {
                     sprintCopy.textContent = dueNow >= 20
@@ -3569,17 +3685,23 @@
             return hints;
         }
 
+        function syncQuizFocusStreakUI() {
+            const focusStreak = document.getElementById('quizFocusStreakNum');
+            const focusStreakBadge = document.getElementById('quizFocusStreakBadge');
+            if (focusStreak) focusStreak.textContent = String(streakCount);
+            if (focusStreakBadge) focusStreakBadge.classList.toggle('is-hot-streak', streakCount >= 3);
+        }
+
         function updateQuizProgressUI() {
             const total = Math.max(1, sessionQueue.length);
             const pct = Math.max(6, Math.round(((currentIndex + 1) / total) * 100));
             const bar = document.getElementById('quizProgressBar');
             const mascot = document.getElementById('quizProgressMascot');
             const counter = document.getElementById('quizCounterText');
-            const focusStreak = document.getElementById('quizFocusStreakNum');
             if (bar) bar.style.width = `${pct}%`;
             if (mascot) mascot.style.left = `${pct}%`;
             if (counter) counter.textContent = `${currentIndex + 1}/${total}`;
-            if (focusStreak) focusStreak.textContent = String(streakCount);
+            syncQuizFocusStreakUI();
         }
 
         function loadQuestion() {
@@ -4520,6 +4642,7 @@
                 }
                 playSfx('wrong');
             }
+            syncQuizFocusStreakUI();
 
             const deckWord = vocabDeck.find(w => w.id === currentWordObj.id);
             if (deckWord) {
@@ -4708,6 +4831,7 @@
             if (!isAnswered) {
                 correctCount++;
                 streakCount++;
+                syncQuizFocusStreakUI();
                 bumpDailyLog(true, currentWordObj.id, null);
             }
             // Loại bỏ mọi lượt lặp lại sau này của từ này trong phiên hiện tại
@@ -7212,6 +7336,10 @@
                 switchTab(initialHashTab, { skipHash: true, silent: true });
             }
             await initAppConfigAndSession();
+            loadStudyArenaPortal(true);
+            window.addEventListener('focus', () => {
+                loadStudyArenaPortal(false);
+            });
             try {
                 const params = new URLSearchParams(window.location.search);
                 if (params.get('auth') === 'login' && !currentUser) {
