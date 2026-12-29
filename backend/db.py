@@ -8,7 +8,7 @@ import threading
 import time
 from typing import Any, Optional
 
-MAX_DECK_WORDS = 5000
+MAX_DECK_WORDS = 40_000
 MAX_WRITING_HISTORY = 50
 DEFAULT_DAILY_GOAL = 15
 MAX_DAILY_LOG_DAYS = 120
@@ -148,6 +148,7 @@ def normalize_word_item(raw: Any, fallback_id: int = 1) -> Optional[dict]:
         "nextReviewAt": _clamp_int(raw.get("nextReviewAt"), default=0, lo=0),
         "wrongCount": _clamp_int(raw.get("wrongCount"), default=0, lo=0),
         "reviewCount": _clamp_int(raw.get("reviewCount"), default=0, lo=0),
+        "dormant": bool(raw.get("dormant", False)),
         "addedAt": _clamp_int(raw.get("addedAt"), default=now_ms, lo=0),
     }
 
@@ -353,8 +354,16 @@ def merge_vocab_states(cloud_state: dict, local_state: dict) -> dict:
                 c["phonetic"] = w["phonetic"]
             if not c["example"] and w["example"]:
                 c["example"] = w["example"]
+            if not c.get("exampleVi") and w.get("exampleVi"):
+                c["exampleVi"] = w["exampleVi"]
             if not c["meaning"] and w["meaning"]:
                 c["meaning"] = w["meaning"]
+            if w_last > c_last:
+                c["dormant"] = bool(w.get("dormant", False))
+            elif c_last > w_last:
+                c["dormant"] = bool(c.get("dormant", False))
+            else:
+                c["dormant"] = bool(c.get("dormant", False) or w.get("dormant", False))
             if not c.get("collocation") and w.get("collocation"):
                 c["collocation"] = w["collocation"]
             if not c.get("semanticCluster") and w.get("semanticCluster"):

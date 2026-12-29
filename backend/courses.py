@@ -3,10 +3,12 @@
 import json
 import math
 import os
+import threading
 from typing import Any, Optional
 
 VALID_COURSE_IDS = frozenset({"b45", "b6", "b7", "b8"})
 
+_CACHE_LOCK = threading.RLock()
 _CATALOG_CACHE: dict[str, dict[str, Any]] = {}
 _WORDS_CACHE: dict[tuple[str, str], list[dict[str, Any]]] = {}
 
@@ -18,15 +20,16 @@ def _courses_dir(base_dir: Optional[str] = None) -> str:
 
 def load_courses_catalog(base_dir: Optional[str] = None) -> dict[str, Any]:
     cdir = _courses_dir(base_dir)
-    if cdir in _CATALOG_CACHE:
-        return _CATALOG_CACHE[cdir]
-    path = os.path.join(cdir, "catalog.json")
-    if not os.path.isfile(path):
-        return {"version": 1, "courses": []}
-    with open(path, "r", encoding="utf-8") as f:
-        data = json.load(f)
-    _CATALOG_CACHE[cdir] = data
-    return data
+    with _CACHE_LOCK:
+        if cdir in _CATALOG_CACHE:
+            return _CATALOG_CACHE[cdir]
+        path = os.path.join(cdir, "catalog.json")
+        if not os.path.isfile(path):
+            return {"version": 1, "courses": []}
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        _CATALOG_CACHE[cdir] = data
+        return data
 
 
 def load_course_words(course_id: str, base_dir: Optional[str] = None) -> list[dict[str, Any]]:
@@ -35,15 +38,16 @@ def load_course_words(course_id: str, base_dir: Optional[str] = None) -> list[di
         return []
     cdir = _courses_dir(base_dir)
     key = (cdir, cid)
-    if key in _WORDS_CACHE:
-        return _WORDS_CACHE[key]
-    path = os.path.join(cdir, f"{cid}.json")
-    if not os.path.isfile(path):
-        return []
-    with open(path, "r", encoding="utf-8") as f:
-        words = json.load(f)
-    _WORDS_CACHE[key] = words
-    return words
+    with _CACHE_LOCK:
+        if key in _WORDS_CACHE:
+            return _WORDS_CACHE[key]
+        path = os.path.join(cdir, f"{cid}.json")
+        if not os.path.isfile(path):
+            return []
+        with open(path, "r", encoding="utf-8") as f:
+            words = json.load(f)
+        _WORDS_CACHE[key] = words
+        return words
 
 
 def evaluate_pace(words_per_day: int) -> dict[str, Any]:
@@ -66,6 +70,15 @@ def evaluate_pace(words_per_day: int) -> dict[str, Any]:
         "paceLabel": "Quá tải — Nên tăng số ngày hoặc chọn ít chủ đề hơn",
         "estMinutes": est_min,
     }
+
+
+def _safe_int(val: Any, default: int) -> int:
+    if isinstance(val, bool) or val is None:
+        return default
+    try:
+        return int(val)
+    except (TypeError, ValueError, OverflowError):
+        return default
 
 
 def get_course_batch(
@@ -95,21 +108,30 @@ def get_course_batch(
         pool = all_words
 
     total_words = len(pool)
-    safe_days = max(1, min(365, int(total_days or meta.get("recommendedDays") or 120)))
-    safe_day = max(1, min(safe_days, int(day or 1)))
+    default_days = _safe_int(meta.get("recommendedDays"), 120)
+    raw_days = _safe_int(total_days, default_days)
+    safe_days = max(1, min(365, raw_days if raw_days > 0 else default_days))
+    safe_day = max(1, min(safe_days, _safe_int(day, 1)))
 
     if total_words == 0:
         batch = []
         wpd = 0
+        pace = {
+            "paceLevel": "empty",
+            "paceLabel": "Không có từ phù hợp với chủ đề đã chọn",
+            "estMinutes": 0,
+        }
+    elif total_words < safe_days:
+        batch = [pool[safe_day - 1]] if safe_day <= total_words else []
+        wpd = 1
+        pace = evaluate_pace(wpd)
     else:
         start = ((safe_day - 1) * total_words) // safe_days
         end = (safe_day * total_words) // safe_days
-        if end == start and start < total_words:
-            end = start + 1
         batch = pool[start:end]
         wpd = math.ceil(total_words / safe_days)
+        pace = evaluate_pace(wpd)
 
-    pace = evaluate_pace(wpd if wpd > 0 else 1)
     return {
         "ok": True,
         "courseId": cid,

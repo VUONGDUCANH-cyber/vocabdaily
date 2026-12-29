@@ -23,288 +23,535 @@
     <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700;800&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="/static/arena.css">
 </head>
-<body class="relative min-h-screen text-[#0F2926] selection:bg-teal-200 selection:text-[#0F2926]">
+<body class="arena-body relative min-h-screen">
     <div class="arena-backdrop" aria-hidden="true"></div>
 
-    <!-- Top Game HUD Bar -->
+    <!-- TOP ESPORTS CLIENT BAR -->
     <header class="arena-hud-bar sticky top-0 z-30">
-        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <div class="max-w-[1440px] mx-auto px-3 sm:px-6 h-[60px] flex items-center justify-between gap-3">
+            <!-- Left: Chamfered Cyan-Glow Brand Plate -->
             <div class="flex items-center gap-3 min-w-0">
                 <div class="arena-brand-plate flex items-center gap-2.5 shrink-0">
                     <div id="hudMiniEmblem" class="w-8 h-8 flex items-center justify-center shrink-0"></div>
                     <div class="leading-tight min-w-0">
-                        <div class="text-sm sm:text-base font-extrabold tracking-wide text-white truncate">
-                            IELTS <span class="text-sky-400">ARENA</span>
+                        <div class="arena-brand-title text-sm sm:text-base font-extrabold truncate">
+                            IELTS <span class="arena-brand-accent">ARENA</span>
                         </div>
-                        <div class="text-[10px] font-bold text-slate-400 truncate">Đấu Trường Xếp Hạng</div>
+                        <div class="arena-brand-sub text-[9px] font-extrabold truncate">Ranked Client</div>
                     </div>
                 </div>
-                <div class="hidden md:flex items-center gap-1.5">
-                    <a href="/" class="arena-back-btn px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0">
-                        <span>←</span>
+            </div>
+
+            <!-- Center: Esports Client Navigation Tabs (Desktop) -->
+            <nav class="hidden lg:flex items-center gap-1" aria-label="Điều hướng Đấu trường">
+                <button type="button" data-lobby-nav="stage" onclick="window.IeltsArena.switchLobbyView('stage')" class="arena-client-nav is-active">
+                    ĐẤU TRƯỜNG
+                </button>
+                <button type="button" data-lobby-nav="ladder" onclick="window.IeltsArena.switchLobbyView('ladder')" class="arena-client-nav">
+                    XẾP HẠNG 8 BẬC
+                </button>
+                <button type="button" data-lobby-nav="history" onclick="window.IeltsArena.switchLobbyView('history')" class="arena-client-nav">
+                    LỊCH SỬ ĐẤU
+                </button>
+                <button type="button" onclick="window.IeltsArena.openRulesModal()" class="arena-client-nav">
+                    LUẬT CHƠI
+                </button>
+            </nav>
+
+            <!-- Right: Season Crest, Admin, Player Telemetry Pill & Theme Toggle -->
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="arena-season-badge hidden sm:inline-flex">
+                    <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z"/>
+                    </svg>
+                    <span>MÙA 1</span>
+                </span>
+                <button type="button" id="btnAdminExamManager" onclick="window.IeltsArena.openAdminExamsModal()" class="hidden arena-btn-gold px-3 py-1.5 text-xs">
+                    Admin · Kho đề
+                </button>
+                <div id="hudPlayerPill" class="arena-player-pill">
+                    0 RP
+                </div>
+                <button type="button" id="btnArenaThemeToggle" onclick="window.IeltsArena.toggleArenaTheme()" aria-label="Chuyển giao diện Sáng / Tối" aria-pressed="true" class="arena-back-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold">
+                    <span id="arenaThemeIcon">☀️</span>
+                    <span id="arenaThemeLabel" class="hidden xl:inline">Sáng</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Compact Mobile Sub-Nav (<lg screens) -->
+        <nav class="arena-mobile-subnav lg:hidden flex items-center px-2 overflow-x-auto" aria-label="Điều hướng Đấu trường di động">
+            <button type="button" data-lobby-nav="stage" onclick="window.IeltsArena.switchLobbyView('stage')" class="arena-client-nav is-active">
+                Đấu trường
+            </button>
+            <button type="button" data-lobby-nav="ladder" onclick="window.IeltsArena.switchLobbyView('ladder')" class="arena-client-nav">
+                8 Bậc Rank
+            </button>
+            <button type="button" data-lobby-nav="history" onclick="window.IeltsArena.switchLobbyView('history')" class="arena-client-nav">
+                Lịch sử
+            </button>
+            <button type="button" onclick="window.IeltsArena.openRulesModal()" class="arena-client-nav">
+                Luật chơi
+            </button>
+        </nav>
+    </header>
+
+    <!-- MAIN GAME CLIENT CONTAINER -->
+    <main class="relative z-10 max-w-[1440px] mx-auto px-3 sm:px-6 py-4 pb-12">
+
+        <!-- ================================================================
+             1. ESPORTS LOBBY VIEW (`#arenaLobbyView`)
+             ================================================================ -->
+        <section id="arenaLobbyView" class="space-y-4">
+
+            <!-- Mode Switch & Quick Telemetry Strip (Top-left: [← Chế độ Học tập] [★ Đấu Trường Rank]) -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+                <div class="arena-mode-switch-strip">
+                    <a href="/" class="arena-mode-link-study">
+                        <span aria-hidden="true">←</span>
                         <span>Chế độ Học tập</span>
                     </a>
-                    <span class="arena-mode-pill-active px-3.5 py-1.5 text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0">
-                        <span>★</span>
+                    <span class="arena-mode-pill-active">
+                        <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                            <path d="M12 2L14.8 8.6L22 9.3L16.5 14L18.2 21L12 17.3L5.8 21L7.5 14L2 9.3L9.2 8.6L12 2Z"/>
+                        </svg>
                         <span>Đấu Trường Rank</span>
                     </span>
                 </div>
-            </div>
 
-            <div class="flex items-center gap-2 shrink-0">
-                <a href="/" class="md:hidden arena-back-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold">← Học</a>
-                <span class="arena-season-badge hidden sm:inline-flex items-center px-3 py-1 text-[11px] font-extrabold tracking-wider">MÙA 1</span>
-                <button type="button" id="btnAdminExamManager" onclick="window.IeltsArena.openAdminExamsModal()" class="hidden px-3 py-1.5 rounded-lg bg-amber-400/15 border border-amber-400/60 text-amber-300 hover:bg-amber-400/25 text-xs font-extrabold">
-                    Admin · Kho đề
-                </button>
-                <button type="button" id="btnArenaThemeToggle" onclick="window.IeltsArena.toggleArenaTheme()" aria-label="Chuyển giao diện Sáng / Tối" aria-pressed="true" class="arena-back-btn px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1">
-                    <span id="arenaThemeIcon">☀️</span>
-                    <span id="arenaThemeLabel" class="hidden sm:inline">Sáng</span>
-                </button>
-                <button type="button" onclick="window.IeltsArena.openRulesModal()" class="arena-back-btn px-3 py-1.5 rounded-lg text-xs font-extrabold inline-flex items-center gap-1" aria-label="Xem luật chơi Đấu trường">
-                    <span>?</span>
-                    <span class="hidden sm:inline">Luật chơi</span>
-                </button>
-                <div id="hudPlayerPill" class="px-3 py-1.5 rounded-lg bg-[#122036] border border-sky-400/40 text-xs font-extrabold text-amber-300 font-mono">
-                    0 RP
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="window.IeltsArena.downloadRankShareCard()" class="arena-back-btn px-3 py-1.5 rounded-lg text-[11px] font-extrabold">
+                        <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/>
+                        </svg>
+                        <span>Tải ảnh Rank</span>
+                    </button>
+                    <button type="button" id="btnCopyChallengeLink" onclick="window.IeltsArena.copyChallengeLink()" class="arena-back-btn px-3 py-1.5 rounded-lg text-[11px] font-extrabold">
+                        <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                        </svg>
+                        <span>Link thách đấu</span>
+                    </button>
                 </div>
             </div>
-        </div>
-    </header>
 
-    <!-- Main Game Container -->
-    <main class="relative z-10 max-w-[1440px] mx-auto px-4 sm:px-6 py-5 pb-14">
+            <!-- SUB-VIEW A: 3-COLUMN ESPORTS LOBBY STAGE (`#arenaStageSubView`) -->
+            <div id="arenaStageSubView" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
 
-        <!-- 1. 3-COLUMN ESPORTS GAME LOBBY -->
-        <section id="arenaLobbyView" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-
-            <!-- LEFT COLUMN (3 cols): BẢNG XẾP HẠNG (2 TAB: CÙNG BẬC RANK / TỔNG QUAN) -->
-            <aside class="lg:col-span-3 arena-panel overflow-hidden flex flex-col lg:max-h-[calc(100vh-7rem)]">
-                <div class="p-4 border-b border-[#CBE5DF] space-y-3 shrink-0">
-                    <div class="flex items-center justify-between gap-2">
-                        <h2 class="text-sm font-extrabold text-[#0F2926] tracking-tight">Bảng xếp hạng</h2>
-                        <button type="button" onclick="window.IeltsArena.refreshLeaderboard()" class="text-[11px] font-extrabold text-[#D97706] hover:underline">Làm mới</button>
-                    </div>
-                    <div class="grid grid-cols-2 gap-1 bg-[#F2FAF8] p-1 rounded-xl border border-[#CBE5DF]">
-                        <button type="button" data-lb-tab="tier" onclick="window.IeltsArena.switchLeaderboardTab('tier')" class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold bg-[#0D9488] text-white transition-colors">
-                            Cùng bậc Rank
-                        </button>
-                        <button type="button" data-lb-tab="global" onclick="window.IeltsArena.switchLeaderboardTab('global')" class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold text-[#335450] hover:text-[#0F2926] transition-colors">
-                            Tổng quan
-                        </button>
-                    </div>
-                </div>
-                <div id="arenaLeaderboardList" class="p-3 space-y-2 overflow-y-auto flex-1 min-h-[260px]">
-                    <div class="text-center py-8 text-xs font-bold text-[#557470]">Đang tải bảng xếp hạng...</div>
-                </div>
-            </aside>
-
-            <!-- CENTER COLUMN (6 cols): RANK CREST & TÌM TRẬN -->
-            <div class="lg:col-span-6 order-first lg:order-none space-y-5">
-                <div class="arena-hero-stage p-5 sm:p-7 text-center space-y-5">
-                    <!-- Giant Animated Holographic Rank Showcase -->
-                    <div class="flex flex-col items-center gap-1">
-                        <div class="rank-showcase-stage">
-                            <div class="rank-radar-outer" aria-hidden="true"></div>
-                            <div class="rank-radar-inner" aria-hidden="true"></div>
-                            <div class="rank-aura-pulse" aria-hidden="true"></div>
-                            <div class="rank-holo-beam" aria-hidden="true"></div>
-                            <div class="rank-sparks" aria-hidden="true">
-                                <span class="rank-spark"></span>
-                                <span class="rank-spark"></span>
-                                <span class="rank-spark"></span>
-                                <span class="rank-spark"></span>
-                                <span class="rank-spark"></span>
-                                <span class="rank-spark"></span>
+                <!-- LEFT COLUMN (3 cols): BẢNG XẾP HẠNG -->
+                <aside class="lg:col-span-3 arena-panel arena-panel-chamfer overflow-hidden flex flex-col lg:max-h-[calc(100vh-8.75rem)]">
+                    <div class="arena-panel-header p-3.5 space-y-2.5 shrink-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M5 3h14v2h2a1 1 0 011 1v3a4 4 0 01-3.16 3.91A7.01 7.01 0 0113 16.92V19h4v2H7v-2h4v-2.08a7.01 7.01 0 01-5.84-3.99A4 4 0 012 9V6a1 1 0 011-1h2V3zm-1 4v2a2 2 0 001.1 1.79A7.1 7.1 0 015 9V7H4zm16 0h-1v2c0 .63-.04 1.23-.1 1.79A2 2 0 0020 9V7z"/>
+                                </svg>
+                                <h2 class="text-xs font-extrabold tracking-wider uppercase truncate">BẢNG XẾP HẠNG</h2>
                             </div>
-                            <div class="rank-pedestal">
-                                <div id="arenaHeroEmblem" class="flex items-center justify-center relative z-10"></div>
-                                <div class="rank-shimmer-sweep" aria-hidden="true"></div>
-                            </div>
-                            <div class="rank-holo-base" aria-hidden="true"></div>
-                        </div>
-                        <span id="arenaHeroTierTag" class="px-3 py-0.5 rounded bg-sky-500/10 border border-sky-400/35 text-[11px] font-extrabold text-sky-300 font-mono tracking-wider">
-                            TIER 1 / 8 · BẬC III
-                        </span>
-                    </div>
-
-                    <!-- Rank Title & Telemetry -->
-                    <div class="space-y-1.5">
-                        <div class="flex flex-wrap items-center justify-center gap-2.5">
-                            <span class="text-amber-400 text-lg" aria-hidden="true">❖</span>
-                            <h1 id="arenaRankLabel" class="arena-rank-title-gold text-3xl sm:text-4xl font-extrabold">ĐỒNG III</h1>
-                            <span id="arenaRankRp" class="text-lg sm:text-xl font-extrabold text-sky-300 font-mono">0 RP</span>
-                            <span id="arenaBandEst" class="px-2.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/40 text-xs font-extrabold text-sky-300 font-mono">Band 5.0</span>
-                        </div>
-                        <p id="arenaStatsText" class="text-xs sm:text-sm font-semibold text-slate-400">Chưa xếp hạng · 0 trận · 0 thắng · Chuỗi thắng 0</p>
-                    </div>
-
-                    <!-- Animated Glowing RP Progress Bar -->
-                    <div class="max-w-md mx-auto space-y-1.5">
-                        <div class="flex items-center gap-2.5">
-                            <span class="text-[11px] font-extrabold text-sky-400 font-mono shrink-0">+RP</span>
-                            <div class="arena-rp-track flex-1">
-                                <div id="arenaRpBar" class="arena-rp-fill" style="width: 0%;"></div>
-                            </div>
-                            <span class="text-[11px] font-extrabold text-amber-400 font-mono shrink-0">RANK UP</span>
-                        </div>
-                        <div id="arenaNextTierText" class="text-xs font-bold text-slate-300 font-mono">Còn 66 RP để lên ĐỒNG II</div>
-                    </div>
-
-                    <!-- 3 Tactical Mode Cards (matching Liên Quân x Valorant lobby) -->
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 max-w-xl mx-auto pt-1">
-                        <button type="button" onclick="window.IeltsArena.joinQueue({ mode: 'ranked' })" class="tactical-mode-card is-active">
-                            <div class="text-xs font-extrabold text-sky-300">Đấu Rank 1v1</div>
-                            <div class="text-[11px] font-semibold text-slate-400 mt-0.5">IELTS Reading · 20 Phút</div>
-                        </button>
-                        <button type="button" onclick="window.IeltsArena.joinQueue({ mode: 'practice' })" class="tactical-mode-card">
-                            <div class="text-xs font-extrabold text-amber-300">Đấu Tập Luyện</div>
-                            <div class="text-[11px] font-semibold text-slate-400 mt-0.5">Không mất RP · Thử sức</div>
-                        </button>
-                        <button type="button" onclick="document.getElementById('arenaTierLadder')?.scrollIntoView({ behavior: 'smooth', block: 'center' })" class="tactical-mode-card">
-                            <div class="text-xs font-extrabold text-slate-200">Lộ Trình 8 Rank</div>
-                            <div class="text-[11px] font-semibold text-slate-400 mt-0.5">Đồng → Immortal</div>
-                        </button>
-                    </div>
-
-                    <!-- Giant Crimson Tactical PLAY CTA -->
-                    <div class="max-w-sm mx-auto space-y-2.5 pt-1">
-                        <div class="flex items-center justify-center gap-3">
-                            <span class="text-rose-500/70 font-mono text-lg font-extrabold select-none" aria-hidden="true">»</span>
-                            <button type="button" id="btnArenaQuickMatch" onclick="window.IeltsArena.joinQueue({ mode: 'ranked' })"
-                                class="btn-play-rank flex-1 px-7 py-3.5 text-base sm:text-lg">
-                                TÌM TRẬN NGAY
+                            <button type="button" onclick="window.IeltsArena.refreshLeaderboard()" class="text-[11px] font-extrabold text-sky-400 hover:text-sky-300 transition-colors">
+                                Làm mới
                             </button>
-                            <span class="text-rose-500/70 font-mono text-lg font-extrabold select-none" aria-hidden="true">«</span>
                         </div>
+                        <div class="arena-tab-strip grid-cols-2">
+                            <button type="button" data-lb-tab="tier" onclick="window.IeltsArena.switchLeaderboardTab('tier')" class="arena-tab-btn is-active">
+                                Cùng bậc Rank
+                            </button>
+                            <button type="button" data-lb-tab="global" onclick="window.IeltsArena.switchLeaderboardTab('global')" class="arena-tab-btn">
+                                Tổng quan
+                            </button>
+                        </div>
+                    </div>
 
-                        <!-- Active Matchmaking Queue Panel -->
-                        <div id="arenaQueuePanel" class="hidden rounded-2xl bg-[#F2FAF8] border-2 border-[#0D9488] p-4 space-y-2.5 text-left">
-                            <div class="flex items-center justify-between gap-2">
-                                <div class="flex items-center gap-2">
-                                    <span class="w-2.5 h-2.5 rounded-full bg-[#0D9488] animate-ping"></span>
-                                    <span class="text-xs font-extrabold text-[#0F2926]">Đang tìm đối thủ đồng bậc...</span>
+                    <div id="arenaLeaderboardList" class="p-3 space-y-2 overflow-y-auto flex-1 min-h-[260px]">
+                        <div class="text-center py-10 text-xs font-bold text-slate-400">Đang tải bảng xếp hạng...</div>
+                    </div>
+                </aside>
+
+                <!-- CENTER COLUMN (6 cols): FLOATING RANK CREST & MATCHMAKING STAGE -->
+                <div class="lg:col-span-6 order-first lg:order-none flex flex-col">
+                    <div class="arena-hero-stage arena-panel-chamfer flex-1 p-5 sm:p-6 flex flex-col justify-between text-center gap-4">
+
+                        <!-- Multi-Layer Animated Holographic Rank Showcase -->
+                        <div class="flex flex-col items-center">
+                            <div class="rank-showcase-stage">
+                                <!-- Degree-tick tactical reticle SVG -->
+                                <svg class="rank-reticle-ring" viewBox="0 0 280 280" fill="none" aria-hidden="true">
+                                    <circle cx="140" cy="140" r="134" stroke="currentColor" stroke-opacity="0.32" stroke-width="1"/>
+                                    <circle cx="140" cy="140" r="118" stroke="currentColor" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="3 7"/>
+                                    <line x1="140" y1="2" x2="140" y2="16" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5"/>
+                                    <line x1="140" y1="264" x2="140" y2="278" stroke="currentColor" stroke-opacity="0.4" stroke-width="1.5"/>
+                                    <line x1="2" y1="140" x2="16" y2="140" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5"/>
+                                    <line x1="264" y1="140" x2="278" y2="140" stroke="currentColor" stroke-opacity="0.6" stroke-width="1.5"/>
+                                    <line x1="42" y1="42" x2="50" y2="50" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+                                    <line x1="238" y1="42" x2="230" y2="50" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.2"/>
+                                </svg>
+                                <div class="rank-radar-outer" aria-hidden="true"></div>
+                                <div class="rank-radar-inner" aria-hidden="true"></div>
+                                <div class="rank-aura-pulse" aria-hidden="true"></div>
+                                <div class="rank-holo-beam" aria-hidden="true"></div>
+                                <div class="rank-sparks" aria-hidden="true">
+                                    <span class="rank-spark"></span>
+                                    <span class="rank-spark"></span>
+                                    <span class="rank-spark"></span>
+                                    <span class="rank-spark"></span>
+                                    <span class="rank-spark"></span>
+                                    <span class="rank-spark"></span>
+                                    <span class="rank-spark"></span>
+                                    <span class="rank-spark"></span>
                                 </div>
-                                <span id="arenaQueueTimer" class="text-sm font-extrabold text-[#0D9488] font-mono">00:00</span>
+                                <div class="rank-pedestal">
+                                    <div id="arenaHeroEmblem" class="flex items-center justify-center relative z-10"></div>
+                                    <div class="rank-shimmer-sweep" aria-hidden="true"></div>
+                                </div>
+                                <div class="rank-holo-base" aria-hidden="true"></div>
                             </div>
-                            <div id="arenaQueueSubtext" class="text-[11px] font-semibold text-[#557470]">Ưu tiên ghép người chơi thật cùng bậc Rank</div>
-                            <button type="button" onclick="window.IeltsArena.cancelQueue()" class="w-full py-2 rounded-xl bg-white hover:bg-rose-50 border border-[#CBE5DF] hover:border-rose-300 text-xs font-extrabold text-rose-700 transition">
-                                Hủy tìm trận
+
+                            <div class="mt-1 flex flex-wrap items-center justify-center gap-2">
+                                <span id="arenaHeroTierTag" class="arena-badge badge-cyan font-mono tracking-wider px-2.5 py-0.5">
+                                    TIER 1 / 8 · BẬC III
+                                </span>
+                                <span id="arenaBandEst" class="arena-badge badge-gold font-mono px-2.5 py-0.5">
+                                    Band 5.0
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Rank Title & Telemetry -->
+                        <div class="space-y-1">
+                            <div class="flex items-center justify-center gap-2.5">
+                                <span class="text-amber-400 text-lg select-none" aria-hidden="true">❖</span>
+                                <h1 id="arenaRankLabel" class="arena-rank-title-gold text-3xl sm:text-4xl font-extrabold leading-none">
+                                    ĐỒNG III
+                                </h1>
+                            </div>
+                            <p id="arenaStatsText" class="text-xs font-semibold text-slate-400">
+                                Chưa xếp hạng · 0 trận · 0 thắng · Chuỗi thắng 0
+                            </p>
+                        </div>
+
+                        <!-- RP Telemetry Bar (Matching Reference Screenshot) -->
+                        <div class="w-full max-w-md mx-auto space-y-1.5">
+                            <div class="flex items-center gap-2.5">
+                                <span id="arenaRpGainLeft" class="text-[11px] font-extrabold text-sky-400 font-mono shrink-0">+28 RP</span>
+                                <div class="arena-rp-track flex-1">
+                                    <div id="arenaRpBar" class="arena-rp-fill" style="width: 0%;"></div>
+                                </div>
+                                <span id="arenaRpGainRight" class="text-[11px] font-extrabold text-amber-400 font-mono shrink-0">RANK UP</span>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-center gap-2 text-xs font-mono">
+                                <span id="arenaRankRp" class="font-extrabold text-amber-300">0 RP</span>
+                                <span id="arenaRpProgressNums" class="text-slate-400 font-bold"></span>
+                            </div>
+                            <div id="arenaNextTierText" class="text-[11px] font-bold text-slate-400 font-mono">
+                                Còn 66 RP để lên ĐỒNG II
+                            </div>
+                        </div>
+
+                        <!-- 3 Chamfered Tactical Mode Cards (Crisp Inline SVGs, Zero Emojis) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full max-w-xl mx-auto">
+                            <button type="button" data-arena-mode="ranked" onclick="window.IeltsArena.selectLobbyMode ? window.IeltsArena.selectLobbyMode('ranked') : window.IeltsArena.joinQueue({ mode: 'ranked' })" class="tactical-mode-card is-active">
+                                <span class="tactical-mode-icon" aria-hidden="true">
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 6.5L21 18v3h-3L6.5 9.5M11 5L5 11M8 8L4 4M5 3L3 5"/>
+                                    </svg>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold truncate">Đấu Rank 1v1</div>
+                                    <div class="text-[10px] font-semibold text-slate-400 truncate mt-0.5">Đối kháng Reading · 20 Phút</div>
+                                </div>
+                            </button>
+
+                            <button type="button" data-arena-mode="practice" onclick="window.IeltsArena.selectLobbyMode ? window.IeltsArena.selectLobbyMode('practice') : window.IeltsArena.joinQueue({ mode: 'practice' })" class="tactical-mode-card">
+                                <span class="tactical-mode-icon text-amber-400" aria-hidden="true">
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                                    </svg>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold truncate">Đấu Tập Luyện</div>
+                                    <div class="text-[10px] font-semibold text-slate-400 truncate mt-0.5">Không mất RP · Thử sức đề thật</div>
+                                </div>
+                            </button>
+
+                            <button type="button" onclick="window.IeltsArena.switchLobbyView('ladder')" class="tactical-mode-card">
+                                <span class="tactical-mode-icon text-emerald-400" aria-hidden="true">
+                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                        <circle cx="12" cy="12" r="8"/>
+                                        <circle cx="12" cy="12" r="3"/>
+                                        <path stroke-linecap="round" d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+                                    </svg>
+                                </span>
+                                <div class="min-w-0">
+                                    <div class="text-xs font-extrabold truncate">Lộ Trình 8 Rank</div>
+                                    <div class="text-[10px] font-semibold text-slate-400 truncate mt-0.5">Đồng III → Top 100 Immortal</div>
+                                </div>
                             </button>
                         </div>
 
-                        <div class="flex flex-wrap items-center justify-center gap-3">
-                            <span class="text-[11px] font-semibold text-[#557470]">Ghép đối thủ đồng bậc · Đề ngẫu nhiên</span>
-                            <button type="button" onclick="window.IeltsArena.downloadRankShareCard()" class="text-[11px] font-extrabold text-[#D97706] hover:underline shrink-0">Tải ảnh Rank</button>
-                            <button type="button" id="btnCopyChallengeLink" onclick="window.IeltsArena.copyChallengeLink()" class="text-[11px] font-extrabold text-[#0F766E] hover:underline shrink-0">Sao chép link thách đấu</button>
+                        <!-- Primary Chamfered Crimson PLAY CTA + Queue HUD + Notices -->
+                        <div class="w-full max-w-md mx-auto space-y-2.5 pt-1">
+                            <div class="flex items-center justify-center gap-2.5">
+                                <span class="arena-cta-wing hidden sm:block" aria-hidden="true"></span>
+                                <span class="text-rose-500/80 font-mono text-base font-extrabold select-none" aria-hidden="true">»</span>
+                                <button type="button" id="btnArenaQuickMatch" onclick="window.IeltsArena.startSelectedMode ? window.IeltsArena.startSelectedMode() : window.IeltsArena.joinQueue({ mode: 'ranked' })" class="btn-play-rank flex-1 max-w-[260px] px-7 py-3.5 text-base">
+                                    TÌM TRẬN NGAY
+                                </button>
+                                <span class="text-rose-500/80 font-mono text-base font-extrabold select-none" aria-hidden="true">«</span>
+                                <span class="arena-cta-wing arena-cta-wing-right hidden sm:block" aria-hidden="true"></span>
+                            </div>
+
+                            <!-- Active Matchmaking Radar Queue HUD -->
+                            <div id="arenaQueuePanel" class="hidden arena-subcard-accent p-4 space-y-2.5 text-left">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-sky-400 animate-ping"></span>
+                                        <span class="text-xs font-extrabold">Đang dò tìm đối thủ đồng bậc...</span>
+                                    </div>
+                                    <span id="arenaQueueTimer" class="text-sm font-extrabold text-amber-400 font-mono">00:00</span>
+                                </div>
+                                <div id="arenaQueueSubtext" class="text-[11px] font-semibold text-slate-400">
+                                    Ưu tiên ghép người chơi thật cùng bậc Rank
+                                </div>
+                                <button type="button" onclick="window.IeltsArena.cancelQueue()" class="arena-btn-danger w-full py-2 text-xs">
+                                    Hủy tìm trận
+                                </button>
+                            </div>
+
+                            <!-- Friend Challenge Invite Banner (?invite=ID) -->
+                            <div id="arenaInviteBanner" class="hidden arena-subcard-accent px-4 py-3 text-xs font-bold flex flex-wrap items-center justify-between gap-2 text-left">
+                                <span id="arenaInviteBannerText">Bạn nhận được lời mời thách đấu IELTS Reading!</span>
+                                <button type="button" id="btnAcceptChallengeInvite" onclick="window.IeltsArena.acceptChallengeInvite()" class="arena-btn-primary px-3.5 py-1.5 text-xs shrink-0">
+                                    Kết bạn ngay
+                                </button>
+                            </div>
+
+                            <!-- Guest Notice -->
+                            <div id="arenaGuestNotice" class="hidden arena-subcard px-4 py-3 border-amber-400/50 text-xs font-bold flex flex-wrap items-center justify-between gap-2 text-left">
+                                <span class="text-slate-300">Đăng nhập để tính điểm RP, leo 8 bậc Rank và lưu lịch sử giải đề.</span>
+                                <a href="/?auth=login&amp;next=/arena" class="arena-btn-gold px-3.5 py-1.5 text-xs shrink-0">
+                                    Đăng nhập ngay
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RIGHT COLUMN (3 cols): NHIỆM VỤ RANK & TỔ ĐỘI -->
+                <aside class="lg:col-span-3 arena-panel arena-panel-chamfer overflow-hidden flex flex-col lg:max-h-[calc(100vh-8.75rem)]">
+                    <div class="arena-panel-header p-3.5 space-y-2.5 shrink-0">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <svg class="w-4 h-4 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9"/>
+                                    <circle cx="12" cy="12" r="4"/>
+                                    <path stroke-linecap="round" d="M12 3v2M12 19v2M3 12h2M19 12h2"/>
+                                </svg>
+                                <h2 class="text-xs font-extrabold tracking-wider uppercase truncate">NHIỆM VỤ &amp; TỔ ĐỘI</h2>
+                            </div>
+                            <span class="arena-badge badge-emerald">Mùa 1</span>
+                        </div>
+
+                        <div class="arena-tab-strip grid-cols-2">
+                            <button type="button" data-right-tab="quests" onclick="window.IeltsArena.switchRightTab('quests')" class="arena-tab-btn is-active">
+                                Nhiệm vụ Rank
+                            </button>
+                            <button type="button" data-right-tab="friends" onclick="window.IeltsArena.switchRightTab('friends')" class="arena-tab-btn">
+                                <span>Bạn bè</span>
+                                <span id="arenaFriendsCount" class="font-mono text-amber-400">(0)</span>
+                            </button>
                         </div>
                     </div>
 
-                    <!-- Friend Challenge Invite Banner (?invite=ID) -->
-                    <div id="arenaInviteBanner" class="hidden rounded-xl bg-teal-50 border border-teal-300 px-4 py-3 text-xs font-bold text-[#0F5C56] flex flex-wrap items-center justify-between gap-2 text-left">
-                        <span id="arenaInviteBannerText">Bạn nhận được lời mời thách đấu IELTS Reading!</span>
-                        <button type="button" id="btnAcceptChallengeInvite" onclick="window.IeltsArena.acceptChallengeInvite()" class="px-3.5 py-1.5 rounded-lg bg-[#0D9488] text-white text-xs font-extrabold shrink-0">Kết bạn ngay</button>
+                    <!-- TAB 1: NHIỆM VỤ RANK (`#arenaQuestsPane`, visible by default) -->
+                    <div id="arenaQuestsPane" class="p-3.5 flex-1 flex flex-col justify-between gap-3 overflow-y-auto min-h-[260px]">
+                        <div id="arenaQuestsList" class="space-y-2.5">
+                            <div class="arena-quest-card">
+                                <div class="flex items-center justify-between gap-2 text-xs font-bold">
+                                    <span>Thắng 3 trận Rank 1v1</span>
+                                    <span class="font-mono font-extrabold text-sky-400">0/3</span>
+                                </div>
+                                <div class="arena-quest-track">
+                                    <div class="arena-quest-fill" style="width: 0%;"></div>
+                                </div>
+                            </div>
+
+                            <div class="arena-quest-card">
+                                <div class="flex items-center justify-between gap-2 text-xs font-bold">
+                                    <span>Đạt ≥85% chính xác bài đọc</span>
+                                    <span class="font-mono font-extrabold text-sky-400">0/1</span>
+                                </div>
+                                <div class="arena-quest-track">
+                                    <div class="arena-quest-fill" style="width: 0%;"></div>
+                                </div>
+                            </div>
+
+                            <div class="arena-quest-card">
+                                <div class="flex items-center justify-between gap-2 text-xs font-bold">
+                                    <span>Chuỗi 3 trận thắng liên tiếp</span>
+                                    <span class="font-mono font-extrabold text-sky-400">0/3</span>
+                                </div>
+                                <div class="arena-quest-track">
+                                    <div class="arena-quest-fill" style="width: 0%;"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Bottom Telemetry & Season Rank Chest Summary -->
+                        <div id="arenaLastMatchBox" class="arena-subcard p-3 space-y-2 text-xs">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5 font-bold text-slate-300 truncate">
+                                    <svg class="w-3.5 h-3.5 text-sky-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.5 17.5L3 6V3h3l11.5 11.5M9.5 6.5L21 18v3h-3L6.5 9.5"/>
+                                    </svg>
+                                    <span class="truncate">Trận trước: Chưa có trận</span>
+                                </div>
+                                <span class="font-mono font-extrabold text-slate-400">—</span>
+                            </div>
+                            <div class="pt-1.5 border-t border-slate-700/50 flex items-center justify-between gap-2 text-[11px] font-bold text-amber-300">
+                                <div class="flex items-center gap-1.5 truncate">
+                                    <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M20 12v8H4v-8M2 7h20v5H2V7zm10 0v13m0-13c-1.5-3-5-3-5 0m5 0c1.5-3 5-3 5 0"/>
+                                    </svg>
+                                    <span class="truncate">Hộp Quà Rank Mùa 1</span>
+                                </div>
+                                <span class="arena-badge badge-gold">Đang mở</span>
+                            </div>
+                        </div>
                     </div>
 
-                    <!-- Guest Notice -->
-                    <div id="arenaGuestNotice" class="hidden rounded-xl bg-amber-50 border border-amber-400/40 px-4 py-3 text-xs font-bold text-amber-900 flex flex-wrap items-center justify-between gap-2 text-left">
-                        <span>Đăng nhập để tính điểm RP, leo 8 bậc Rank và kết bạn đấu Duo.</span>
-                        <a href="/?auth=login&amp;next=/arena" class="px-3.5 py-1.5 rounded-lg bg-[#0D9488] text-white text-xs font-extrabold shrink-0">Đăng nhập ngay</a>
+                    <!-- TAB 2: BẠN BÈ & DUO (`#arenaFriendsPane`, hidden by default) -->
+                    <div id="arenaFriendsPane" class="hidden p-3.5 flex-1 flex flex-col gap-3 overflow-y-auto min-h-[260px]">
+                        <!-- Player's Own Friend ID -->
+                        <div id="arenaMyIdBar" class="hidden arena-subcard px-3 py-2 flex items-center justify-between gap-2">
+                            <div class="text-xs font-bold text-slate-300">
+                                Mã ID: <b id="arenaMyIdValue" class="text-amber-400 font-mono">#0</b>
+                            </div>
+                            <button type="button" onclick="window.IeltsArena.copyMyFriendId()" class="arena-btn-secondary px-2.5 py-1 text-[11px]">
+                                Sao chép
+                            </button>
+                        </div>
+
+                        <!-- Add Friend by ID -->
+                        <form id="arenaAddFriendForm" onsubmit="event.preventDefault(); window.IeltsArena.sendFriendRequest();" class="flex items-center gap-1.5">
+                            <input id="arenaFriendIdInput" type="text" inputmode="numeric" placeholder="Nhập mã ID (vd: 12)" aria-label="Nhập mã ID bạn bè" class="arena-input flex-1 min-w-0 px-3 py-2 text-xs font-bold">
+                            <button type="submit" class="arena-btn-primary px-3 py-2 text-xs shrink-0">
+                                Kết bạn
+                            </button>
+                        </form>
+
+                        <!-- Friends & Incoming Requests Body -->
+                        <div id="arenaFriendsBody" class="space-y-2.5 flex-1">
+                            <div class="text-center py-8 text-xs font-bold text-slate-400">
+                                Đăng nhập để kết bạn theo ID và thách đấu Reading.
+                            </div>
+                        </div>
                     </div>
+                </aside>
+            </div>
+
+            <!-- SUB-VIEW B: 8-TIER RANK LADDER & PRACTICE EXAM LIBRARY (`#arenaLadderSubView`) -->
+            <div id="arenaLadderSubView" class="hidden space-y-5">
+                <div class="arena-panel arena-panel-chamfer p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-700/50">
+                        <div>
+                            <h2 class="text-base sm:text-lg font-extrabold tracking-wide uppercase">
+                                Lộ Trình 8 Bậc Xếp Hạng (Đồng → Bất Tử Immortal)
+                            </h2>
+                            <p class="text-xs font-semibold text-slate-400 mt-0.5">
+                                Bấm vào từng huy hiệu để xem chuẩn Band IELTS, khung điểm RP và kho đề luyện tập tương ứng.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2.5">
+                            <span class="arena-badge badge-gold font-mono px-2.5 py-1">Top 100 &amp; ≥2000 RP → IMMORTAL</span>
+                            <button type="button" onclick="window.IeltsArena.switchLobbyView('stage')" class="arena-btn-secondary px-3.5 py-2 text-xs">
+                                ← Quay lại Sảnh Đấu
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="arenaTierLadder" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5"></div>
+                    <div id="arenaTierInfoCard" class="hidden arena-subcard-accent p-4 flex items-start justify-between gap-3 text-left"></div>
                 </div>
 
-                <!-- 8-Tier Rank Ladder Showcase -->
-                <div class="arena-panel p-4 sm:p-5 space-y-3">
+                <!-- Practice & Ranked Exam Library -->
+                <div class="arena-panel p-5 space-y-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="text-xs sm:text-sm font-extrabold text-[#0F2926]">8 Bậc Xếp Hạng (Đồng → Bất Tử Immortal)</h2>
-                        <span class="text-[11px] font-bold text-[#557470] font-mono">Top 100 &amp; ≥2000 RP → IMMORTAL</span>
+                        <div>
+                            <h3 class="text-sm sm:text-base font-extrabold uppercase tracking-wide">Kho Đề Đấu Trường IELTS Reading</h3>
+                            <p class="text-xs font-semibold text-slate-400">Chọn bậc Rank để lọc đề thi tiêu chuẩn 20 phút.</p>
+                        </div>
                     </div>
-                    <div id="arenaTierLadder" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
-                    <div id="arenaTierInfoCard" class="hidden rounded-xl bg-[#F2FAF8] border border-[#94CFC1] p-3.5 flex items-start justify-between gap-3 text-left"></div>
-                </div>
-
-                <!-- Match History Panel -->
-                <div id="arenaHistoryPanel" class="arena-panel p-4 sm:p-5 space-y-3">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <h2 class="text-xs sm:text-sm font-extrabold text-[#0F2926]">Lịch sử đấu gần đây</h2>
-                        <span id="arenaHistoryCount" class="text-[11px] font-bold text-[#557470] font-mono">0 trận</span>
-                    </div>
-                    <div id="arenaHistoryList" class="space-y-2 max-h-80 overflow-y-auto pr-1">
-                        <div class="text-center py-6 text-xs font-semibold text-[#557470]">Hoàn thành trận đầu tiên để lưu lịch sử và xem lại giải thích chi tiết.</div>
-                    </div>
+                    <div id="arenaRankFilters" class="flex items-center gap-2 overflow-x-auto pb-1"></div>
+                    <div id="arenaExamGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
                 </div>
             </div>
 
-            <!-- RIGHT COLUMN (3 cols): BẠN BÈ & CHUẨN BỊ CHẾ ĐỘ DUO -->
-            <aside class="lg:col-span-3 arena-panel overflow-hidden flex flex-col lg:max-h-[calc(100vh-7rem)]">
-                <div class="p-4 border-b border-[#CBE5DF] space-y-3 shrink-0">
-                    <div class="flex items-center justify-between gap-2">
-                        <h2 class="text-sm font-extrabold text-[#0F2926] tracking-tight">Bạn bè <span id="arenaFriendsCount" class="text-[#D97706] font-mono">(0)</span></h2>
-                        <span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-400/40 text-emerald-800 text-[10px] font-extrabold">Duo sắp mở</span>
-                    </div>
-
-                    <!-- Player's Own Friend ID -->
-                    <div id="arenaMyIdBar" class="hidden rounded-xl bg-[#F2FAF8] border border-[#CBE5DF] px-3 py-2 flex items-center justify-between gap-2">
-                        <div class="text-xs font-bold text-[#335450]">Mã ID của bạn: <b id="arenaMyIdValue" class="text-[#D97706] font-mono">#0</b></div>
-                        <button type="button" onclick="window.IeltsArena.copyMyFriendId()" class="px-2.5 py-1 rounded-lg bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-[11px] font-extrabold text-[#1E3A38]">Sao chép</button>
-                    </div>
-
-                    <!-- Add Friend by ID -->
-                    <form id="arenaAddFriendForm" onsubmit="event.preventDefault(); window.IeltsArena.sendFriendRequest();" class="flex items-center gap-1.5">
-                        <input id="arenaFriendIdInput" type="text" inputmode="numeric" placeholder="Nhập mã ID (vd: 12)" aria-label="Nhập mã ID bạn bè"
-                            class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#F2FAF8] border border-[#B6DCD3] focus:border-[#0D9488] text-xs font-bold text-[#0F2926] placeholder:text-[#64827E] focus:outline-none">
-                        <button type="submit" class="px-3 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold shrink-0">
-                            Kết bạn
+            <!-- SUB-VIEW C: MATCH HISTORY (`#arenaHistorySubView`) -->
+            <div id="arenaHistorySubView" class="hidden">
+                <div id="arenaHistoryPanel" class="arena-panel arena-panel-chamfer p-5 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-700/50">
+                        <div class="flex items-center gap-2.5">
+                            <h2 class="text-base sm:text-lg font-extrabold tracking-wide uppercase">Lịch Sử Đấu Gần Đây</h2>
+                            <span id="arenaHistoryCount" class="arena-badge badge-cyan font-mono">0 trận</span>
+                        </div>
+                        <button type="button" onclick="window.IeltsArena.switchLobbyView('stage')" class="arena-btn-secondary px-3.5 py-2 text-xs">
+                            ← Quay lại Sảnh Đấu
                         </button>
-                    </form>
-                </div>
+                    </div>
 
-                <!-- Friends & Incoming Requests Body -->
-                <div id="arenaFriendsBody" class="p-3 space-y-3 overflow-y-auto flex-1 min-h-[260px]">
-                    <div class="text-center py-8 text-xs font-bold text-[#557470]">Đăng nhập để kết bạn theo ID và chuẩn bị đấu Duo.</div>
+                    <div id="arenaHistoryList" class="space-y-2.5 max-h-[65vh] overflow-y-auto pr-1">
+                        <div class="text-center py-10 text-xs font-semibold text-slate-400">
+                            Hoàn thành trận đầu tiên để lưu lịch sử và xem lại giải thích chi tiết.
+                        </div>
+                    </div>
                 </div>
-            </aside>
+            </div>
         </section>
 
-        <!-- 2. SPLIT-SCREEN ACTIVE MATCH VIEW (20-MIN TACTICAL HUD) -->
+        <!-- ================================================================
+             2. SPLIT-SCREEN ACTIVE MATCH VIEW (`#arenaMatchView`)
+             ================================================================ -->
         <section id="arenaMatchView" class="hidden space-y-4">
+            <!-- Match Top Tactical HUD Bar -->
             <div class="arena-panel px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
                 <div class="flex items-center gap-3 min-w-0">
-                    <button type="button" onclick="window.IeltsArena.exitMatchToLobby()" title="Thoát trận" class="w-9 h-9 rounded-xl bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-[#1E3A38] flex items-center justify-center shrink-0 font-extrabold">
+                    <button type="button" onclick="window.IeltsArena.exitMatchToLobby()" title="Thoát trận" aria-label="Thoát trận" class="arena-btn-secondary w-9 h-9 shrink-0 text-xs">
                         ✕
                     </button>
                     <div class="min-w-0">
-                        <div id="arenaMatchTitle" class="text-xs sm:text-sm font-extrabold text-[#0F2926] truncate">Đề IELTS Reading</div>
-                        <div id="arenaMatchMeta" class="text-[11px] font-bold text-[#557470] truncate"></div>
+                        <div id="arenaMatchTitle" class="text-xs sm:text-sm font-extrabold truncate">Đề IELTS Reading</div>
+                        <div id="arenaMatchMeta" class="text-[11px] font-bold text-slate-400 truncate"></div>
                     </div>
                 </div>
+
                 <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
-                    <div class="inline-flex items-center rounded-lg border border-[#B6DCD3] bg-[#F2FAF8] overflow-hidden" role="group" aria-label="Cỡ chữ bài đọc">
-                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.adjustPassageFont(-1)" title="Giảm cỡ chữ" aria-label="Giảm cỡ chữ" class="px-2 py-1.5 text-[11px] font-extrabold text-[#0F2926] hover:bg-[#E6F4F0]">A−</button>
-                        <span id="arenaFontSizeLabel" class="px-1.5 text-[10px] font-extrabold text-[#0F766E] font-mono">15px</span>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.adjustPassageFont(1)" title="Tăng cỡ chữ" aria-label="Tăng cỡ chữ" class="px-2 py-1.5 text-[11px] font-extrabold text-[#0F2926] hover:bg-[#E6F4F0]">A+</button>
+                    <div class="inline-flex items-center rounded-lg border border-slate-600/70 overflow-hidden" role="group" aria-label="Cỡ chữ bài đọc">
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.adjustPassageFont(-1)" title="Giảm cỡ chữ" aria-label="Giảm cỡ chữ" class="arena-btn-secondary rounded-none border-0 px-2.5 py-1.5 text-[11px]">A−</button>
+                        <span id="arenaFontSizeLabel" class="px-2 py-1 text-[10px] font-extrabold text-sky-400 font-mono">15px</span>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.adjustPassageFont(1)" title="Tăng cỡ chữ" aria-label="Tăng cỡ chữ" class="arena-btn-secondary rounded-none border-0 px-2.5 py-1.5 text-[11px]">A+</button>
                     </div>
-                    <span id="arenaOppProgressPill" class="hidden px-3 py-1.5 rounded-lg bg-teal-50 border border-teal-300 text-xs font-extrabold text-[#0F766E] font-mono">Đối thủ: 0/13</span>
-                    <span id="arenaAnsweredCount" class="px-3 py-1.5 rounded-lg bg-[#E6F4F0] border border-[#B6DCD3] text-xs font-extrabold text-[#1E3A38] font-mono">0/13 câu</span>
-                    <span id="arenaTimerText" class="px-3.5 py-1.5 rounded-lg bg-amber-50 border border-amber-400/50 text-sm font-extrabold text-[#D97706] font-mono">20:00</span>
-                    <button type="button" id="btnArenaFullMode" onclick="window.IeltsArena.toggleFullMode()" title="Chế độ toàn màn hình (F)" aria-pressed="false" class="px-3 py-2 rounded-xl bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-[#0F2926] text-xs font-extrabold">
+                    <span id="arenaOppProgressPill" class="hidden arena-badge badge-cyan px-3 py-1.5 text-xs font-mono">Đối thủ: 0/13</span>
+                    <span id="arenaAnsweredCount" class="arena-badge badge-muted px-3 py-1.5 text-xs font-mono">0/13 câu</span>
+                    <span id="arenaTimerText" class="arena-badge badge-gold px-3.5 py-1.5 text-sm font-mono">20:00</span>
+                    <button type="button" id="btnArenaFullMode" onclick="window.IeltsArena.toggleFullMode()" title="Chế độ toàn màn hình (F)" aria-pressed="false" class="arena-btn-secondary px-3 py-2 text-xs">
                         ⛶ Toàn màn hình
                     </button>
-                    <button type="button" onclick="window.IeltsArena.submitMatch(false)" class="px-4 py-2 rounded-xl bg-[#D91B42] hover:bg-[#BE123C] text-white text-xs font-extrabold">
+                    <button type="button" onclick="window.IeltsArena.submitMatch(false)" class="arena-btn-danger px-4 py-2 text-xs">
                         Nộp bài
                     </button>
                 </div>
             </div>
 
+            <!-- Split-Screen Reading Paper (Left) + Tactical Question HUD (Right) -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                <!-- Left Pane: Clean Reading Paper (Selection Popover appears ONLY when text is highlighted) -->
-                <div class="arena-passage-pane p-5 space-y-3 lg:max-h-[70vh] lg:overflow-y-auto relative">
-                    <!-- Floating Selection Popover (only shown on text selection) -->
-                    <div id="arenaSelectionPopover" class="hidden fixed z-50 bg-[#0F2926] border border-[#1E4A45] text-white rounded-xl shadow-2xl px-2.5 py-2 flex items-center gap-1.5 text-xs">
-                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('yellow')" aria-label="Bôi vàng" class="w-5 h-5 rounded-full bg-[#fef08a] border border-white/60"></button>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('green')" aria-label="Bôi xanh lá" class="w-5 h-5 rounded-full bg-[#bbf7d0] border border-white/60"></button>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('blue')" aria-label="Bôi xanh dương" class="w-5 h-5 rounded-full bg-[#bfdbfe] border border-white/60"></button>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('pink')" aria-label="Bôi hồng" class="w-5 h-5 rounded-full bg-[#fbcfe8] border border-white/60"></button>
+                <!-- Left Pane: Glare-Free Warm Academic Paper (#FAF8F3) -->
+                <div class="arena-passage-pane p-5 sm:p-6 space-y-3 lg:max-h-[71vh] lg:overflow-y-auto relative">
+                    <!-- Floating 4-Color Highlighter Popover -->
+                    <div id="arenaSelectionPopover" class="hidden fixed z-50 arena-floating-popover px-2.5 py-2 flex items-center gap-1.5 text-xs">
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('yellow')" aria-label="Bôi vàng" class="w-5 h-5 rounded-full bg-[#FEF08A] border border-white/70"></button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('green')" aria-label="Bôi xanh lá" class="w-5 h-5 rounded-full bg-[#BBF7D0] border border-white/70"></button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('blue')" aria-label="Bôi xanh dương" class="w-5 h-5 rounded-full bg-[#BFDBFE] border border-white/70"></button>
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlight('pink')" aria-label="Bôi hồng" class="w-5 h-5 rounded-full bg-[#FBCFE8] border border-white/70"></button>
                         <span class="w-px h-4 bg-white/20 mx-0.5"></span>
                         <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlightWithNote()" class="px-2 py-0.5 rounded hover:bg-white/15 font-bold">Ghi chú</button>
                         <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.applyHighlightAndLink()" class="px-2 py-0.5 rounded hover:bg-white/15 font-bold">↗ Gắn câu</button>
@@ -312,69 +559,74 @@
 
                     <div id="arenaPassageBody" class="select-text"></div>
 
-                    <div id="arenaNotesPanel" class="hidden pt-3 border-t border-stone-300 space-y-2">
+                    <div id="arenaNotesPanel" class="hidden pt-3 space-y-2">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-extrabold text-stone-800">Ghi chú &amp; Liên kết (<span id="arenaNotesCount">0</span>)</span>
-                            <button type="button" onclick="window.IeltsArena.clearAllHighlights()" class="text-[11px] font-bold text-rose-600 hover:underline">Xóa tất cả</button>
+                            <span class="text-xs font-extrabold">Ghi chú &amp; Liên kết (<span id="arenaNotesCount">0</span>)</span>
+                            <button type="button" onclick="window.IeltsArena.clearAllHighlights()" class="text-[11px] font-extrabold text-rose-700 hover:underline">
+                                Xóa tất cả
+                            </button>
                         </div>
                         <div id="arenaNotesList" class="space-y-1.5"></div>
                     </div>
                 </div>
 
-                <!-- Right Pane: Questions 1-13 (Clean, zero sticky header overlap) -->
-                <div class="arena-questions-pane p-5 space-y-4 lg:max-h-[70vh] lg:overflow-y-auto">
+                <!-- Right Pane: Tactical Questions 1-13 -->
+                <div class="arena-questions-pane p-5 space-y-4 lg:max-h-[71vh] lg:overflow-y-auto">
                     <div id="arenaQuestionsBody" class="space-y-5"></div>
                 </div>
             </div>
 
-            <!-- Docked Bottom Match Bar: Question Navigator (Left) + Live Opponent Progress Bar (Right) -->
+            <!-- Docked Bottom Match Bar: Question Navigator + Live Opponent Telemetry -->
             <div id="arenaMatchFooterBar" class="arena-panel px-4 py-3 flex flex-wrap items-center justify-between gap-3 sticky bottom-2 z-20">
                 <div class="flex flex-wrap items-center gap-2">
                     <div id="arenaQuestionNav" class="flex flex-wrap items-center gap-1.5"></div>
                     <div class="inline-flex items-center gap-1 shrink-0 ml-1">
-                        <button type="button" onclick="window.IeltsArena.stepQuestion(-1)" title="Câu trước" aria-label="Câu trước" class="px-2.5 py-1 rounded-lg bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-xs font-extrabold text-[#1E3A38]">←</button>
-                        <button type="button" onclick="window.IeltsArena.stepQuestion(1)" title="Câu tiếp theo" aria-label="Câu tiếp theo" class="px-2.5 py-1 rounded-lg bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-xs font-extrabold text-[#1E3A38]">→</button>
+                        <button type="button" onclick="window.IeltsArena.stepQuestion(-1)" title="Câu trước" aria-label="Câu trước" class="arena-btn-secondary px-2.5 py-1 text-xs">←</button>
+                        <button type="button" onclick="window.IeltsArena.stepQuestion(1)" title="Câu tiếp theo" aria-label="Câu tiếp theo" class="arena-btn-secondary px-2.5 py-1 text-xs">→</button>
                     </div>
                 </div>
 
-                <!-- Visual Opponent Live Progress Bar -->
+                <!-- Live Opponent Progress Bar -->
                 <div id="arenaOppFooterWrap" class="flex items-center gap-2.5 min-w-[200px] sm:min-w-[250px] flex-1 sm:flex-initial justify-end">
-                    <div class="flex-1 sm:w-44 space-y-1">
+                    <div class="flex-1 sm:w-48 space-y-1">
                         <div class="flex items-center justify-between text-[11px] font-extrabold">
-                            <span id="arenaOppFooterName" class="text-[#0F2926] truncate max-w-[130px]">Đối thủ</span>
-                            <span id="arenaOppFooterCount" class="text-[#0F766E] font-mono">0/13</span>
+                            <span id="arenaOppFooterName" class="truncate max-w-[140px]">Đối thủ</span>
+                            <span id="arenaOppFooterCount" class="text-sky-400 font-mono">0/13</span>
                         </div>
-                        <div class="w-full h-2 rounded-full bg-[#E6F4F0] border border-[#CBE5DF] overflow-hidden">
-                            <div id="arenaOppProgressBar" class="h-full rounded-full bg-gradient-to-r from-[#0D9488] to-[#D97706] transition-all duration-500" style="width: 0%;"></div>
+                        <div class="arena-quest-track h-2">
+                            <div id="arenaOppProgressBar" class="h-full rounded-full bg-gradient-to-r from-sky-500 via-cyan-400 to-amber-400 transition-all duration-500" style="width: 0%;"></div>
                         </div>
                     </div>
                 </div>
             </div>
         </section>
 
-        <!-- 3. POST-MATCH RESULT & FULL SPLIT-SCREEN REVIEW VIEW -->
-        <section id="arenaResultView" class="hidden space-y-5 max-w-[1400px] mx-auto">
-            <div class="arena-hero-stage p-5 sm:p-7 text-center space-y-4">
-                <div id="arenaRankUpBanner" class="hidden inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#0D9488] text-white text-xs sm:text-sm font-extrabold shadow-lg">
+        <!-- ================================================================
+             3. POST-MATCH VICTORY / DEFEAT & SPLIT-SCREEN REVIEW (`#arenaResultView`)
+             ================================================================ -->
+        <section id="arenaResultView" class="hidden space-y-5 max-w-[1440px] mx-auto">
+            <div class="arena-hero-stage arena-panel-chamfer p-5 sm:p-7 text-center space-y-4">
+                <div id="arenaRankUpBanner" class="hidden arena-badge badge-gold px-4 py-1.5 text-xs sm:text-sm uppercase tracking-wider shadow-lg">
                     THĂNG HẠNG MỚI!
                 </div>
                 <div id="arenaResEmblem" class="flex justify-center"></div>
                 <div class="space-y-1">
-                    <h2 id="arenaResTitle" class="text-2xl sm:text-3xl font-extrabold text-emerald-700">CHIẾN THẮNG!</h2>
-                    <p id="arenaResExamMeta" class="text-xs font-extrabold text-[#D97706]"></p>
-                    <p id="arenaResRpSummary" class="text-xs sm:text-sm font-bold text-[#335450]"></p>
+                    <h2 id="arenaResTitle" class="text-2xl sm:text-3xl font-extrabold tracking-wide text-emerald-400">CHIẾN THẮNG!</h2>
+                    <p id="arenaResExamMeta" class="text-xs font-extrabold text-amber-400"></p>
+                    <p id="arenaResRpSummary" class="text-xs sm:text-sm font-bold text-slate-300"></p>
                 </div>
 
+                <!-- 1v1 Duel Telemetry Comparison -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-left max-w-2xl mx-auto">
-                    <div class="p-4 rounded-xl bg-amber-50 border border-amber-400/50 space-y-1">
-                        <div class="text-[11px] font-extrabold text-[#D97706]">BẠN</div>
-                        <div id="arenaDuelYouScore" class="text-2xl font-extrabold text-[#0F2926] font-mono">0/13 câu</div>
-                        <div id="arenaDuelYouTime" class="text-xs font-bold text-[#335450]">Thời gian: 00:00</div>
+                    <div class="arena-subcard-accent p-4 space-y-1">
+                        <div class="text-[11px] font-extrabold text-sky-400 uppercase tracking-wider">BẠN</div>
+                        <div id="arenaDuelYouScore" class="text-2xl font-extrabold font-mono">0/13 câu</div>
+                        <div id="arenaDuelYouTime" class="text-xs font-bold text-slate-400">Thời gian: 00:00</div>
                     </div>
-                    <div class="p-4 rounded-xl bg-[#E6F4F0] border border-[#B6DCD3] space-y-1">
-                        <div id="arenaDuelOppName" class="text-[11px] font-extrabold text-[#557470]">ĐỐI THỦ</div>
-                        <div id="arenaDuelOppScore" class="text-2xl font-extrabold text-[#0F2926] font-mono">0/13 câu</div>
-                        <div id="arenaDuelOppTime" class="text-xs font-bold text-[#557470]">Thời gian: 00:00</div>
+                    <div class="arena-subcard p-4 space-y-1">
+                        <div id="arenaDuelOppName" class="text-[11px] font-extrabold text-amber-400 uppercase tracking-wider">ĐỐI THỦ</div>
+                        <div id="arenaDuelOppScore" class="text-2xl font-extrabold font-mono">0/13 câu</div>
+                        <div id="arenaDuelOppTime" class="text-xs font-bold text-slate-400">Thời gian: 00:00</div>
                     </div>
                 </div>
 
@@ -382,86 +634,97 @@
                     <button type="button" onclick="window.IeltsArena.exitMatchToLobby(); window.IeltsArena.joinQueue({ mode: 'ranked' });" class="btn-play-rank px-6 py-2.5 text-sm">
                         ĐÁNH TRẬN TIẾP THEO
                     </button>
-                    <button type="button" onclick="window.IeltsArena.downloadRankShareCard()" class="px-5 py-2.5 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-sm font-extrabold">
+                    <button type="button" onclick="window.IeltsArena.downloadRankShareCard()" class="arena-btn-primary px-5 py-2.5 text-sm">
                         Tải ảnh khoe Rank (PNG)
                     </button>
-                    <button type="button" id="btnArenaReviewFullMode" onclick="window.IeltsArena.toggleFullMode()" aria-pressed="false" class="arena-back-btn px-4 py-2.5 rounded-xl text-sm font-extrabold">
+                    <button type="button" id="btnArenaReviewFullMode" onclick="window.IeltsArena.toggleFullMode()" aria-pressed="false" class="arena-btn-secondary px-4 py-2.5 text-sm">
                         ⛶ Toàn màn hình
                     </button>
-                    <button type="button" onclick="window.IeltsArena.exitMatchToLobby()" class="arena-back-btn px-5 py-2.5 rounded-xl text-sm font-extrabold">
+                    <button type="button" onclick="window.IeltsArena.exitMatchToLobby()" class="arena-btn-secondary px-5 py-2.5 text-sm">
                         ← Về sảnh Đấu trường
                     </button>
                 </div>
             </div>
 
-            <!-- Split-Screen Review: Passage (Left) + Detailed Explanations (Right) -->
+            <!-- Split-Screen Review: Warm Paper Passage (Left) + Detailed Explanations (Right) -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-                <div id="arenaResPassagePane" class="lg:col-span-6 arena-panel p-5 space-y-3 lg:sticky lg:top-20 lg:max-h-[78vh] lg:overflow-y-auto">
-                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#CBE5DF]">
+                <div id="arenaResPassagePane" class="lg:col-span-6 p-5 sm:p-6 space-y-3 lg:sticky lg:top-20 lg:max-h-[78vh] lg:overflow-y-auto">
+                    <div class="arena-paper-header flex flex-wrap items-center justify-between gap-2 pb-2.5">
                         <div>
-                            <h3 id="arenaResPassageTitle" class="text-sm sm:text-base font-extrabold text-[#0F2926]">Bài đọc gốc</h3>
-                            <p class="text-[11px] font-semibold text-[#557470]">Bôi đen bất kỳ từ vựng nào trên bài đọc để lưu vào Sổ tay, hoặc bấm "Xem dẫn chứng" bên phải.</p>
+                            <h3 id="arenaResPassageTitle" class="text-sm sm:text-base font-extrabold">Bài đọc gốc</h3>
+                            <p class="arena-paper-sub text-[11px] font-semibold">
+                                Bôi đen từ vựng bất kỳ trên bài đọc để lưu vào Sổ tay, hoặc bấm "Xem dẫn chứng" bên phải.
+                            </p>
                         </div>
-                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-3 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold shrink-0">
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="arena-btn-primary px-3 py-1.5 text-xs shrink-0">
                             + Lưu từ vào Sổ tay
                         </button>
                     </div>
-                    <!-- Floating Save Word Popover (Post-Match Review Only) -->
-                    <div id="arenaReviewSavePopover" class="hidden fixed z-50 bg-[#0F2926] border border-[#1E4A45] text-white rounded-xl shadow-2xl px-2.5 py-1.5 flex items-center gap-1.5 text-xs">
-                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="px-2.5 py-1 rounded-lg bg-[#0D9488] hover:bg-[#14B8A6] text-white font-extrabold">+ Lưu từ vào Sổ tay</button>
+
+                    <!-- Floating Save Word Popover -->
+                    <div id="arenaReviewSavePopover" class="hidden fixed z-50 arena-floating-popover px-2.5 py-1.5 flex items-center gap-1.5 text-xs">
+                        <button type="button" onmousedown="event.preventDefault()" onclick="window.IeltsArena.saveSelectedPassageWord()" class="arena-btn-primary px-2.5 py-1 text-xs">
+                            + Lưu từ vào Sổ tay
+                        </button>
                     </div>
-                    <div id="arenaResPassageBody" class="space-y-3.5 text-sm leading-relaxed text-[#1E3A38]"></div>
+
+                    <div id="arenaResPassageBody" class="space-y-3.5 text-sm leading-relaxed"></div>
                 </div>
 
                 <div id="arenaResReviewPane" class="lg:col-span-6 arena-panel p-5 space-y-3.5 lg:max-h-[78vh] lg:overflow-y-auto">
-                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#CBE5DF] sticky top-0 bg-white/95 backdrop-blur-xs z-10 -mx-1 px-1 py-1">
-                        <h3 id="arenaResReviewHeading" class="text-sm sm:text-base font-extrabold text-[#0F2926]">Đáp án &amp; giải thích chi tiết</h3>
+                    <div class="arena-review-sticky-head flex flex-wrap items-center justify-between gap-2 pb-2.5 sticky top-0 z-10 -mx-1 px-2 py-1.5 rounded-t-lg">
+                        <h3 id="arenaResReviewHeading" class="text-sm sm:text-base font-extrabold">Đáp án &amp; giải thích chi tiết</h3>
                         <div class="inline-flex items-center gap-1.5">
-                            <button type="button" data-review-filter="all" onclick="window.IeltsArena.setReviewFilter('all')" class="px-2.5 py-1 rounded-lg bg-[#0D9488] text-white text-[11px] font-extrabold">Tất cả</button>
-                            <button type="button" data-review-filter="wrong" onclick="window.IeltsArena.setReviewFilter('wrong')" class="px-2.5 py-1 rounded-lg bg-[#E6F4F0] text-[#335450] border border-[#B6DCD3] text-[11px] font-extrabold">Câu sai</button>
-                            <button type="button" data-review-filter="correct" onclick="window.IeltsArena.setReviewFilter('correct')" class="px-2.5 py-1 rounded-lg bg-[#E6F4F0] text-[#335450] border border-[#B6DCD3] text-[11px] font-extrabold">Câu đúng</button>
+                            <button type="button" data-review-filter="all" onclick="window.IeltsArena.setReviewFilter('all')" class="arena-tab-btn is-active">Tất cả</button>
+                            <button type="button" data-review-filter="wrong" onclick="window.IeltsArena.setReviewFilter('wrong')" class="arena-tab-btn">Câu sai</button>
+                            <button type="button" data-review-filter="correct" onclick="window.IeltsArena.setReviewFilter('correct')" class="arena-tab-btn">Câu đúng</button>
                         </div>
                     </div>
                     <div id="arenaResTypeBreakdown" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
                     <div id="arenaResReviewList" class="space-y-3"></div>
                 </div>
             </div>
-            <button type="button" id="btnArenaBackToQ" onclick="window.IeltsArena.jumpBackToReviewQ()" class="hidden fixed bottom-5 right-5 z-40 px-4 py-2.5 rounded-full bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold shadow-xl border border-white/25 transition">
+
+            <button type="button" id="btnArenaBackToQ" onclick="window.IeltsArena.jumpBackToReviewQ()" class="hidden fixed bottom-5 right-5 z-40 arena-btn-primary px-4 py-2.5 rounded-full text-xs shadow-2xl">
                 ↩ Về câu 1
             </button>
         </section>
     </main>
 
-    <!-- READY CHECK MODAL (15s Match Found Acceptance) -->
-    <div id="arenaReadyModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="arenaReadyTitle">
-        <div class="arena-panel w-full max-w-md p-6 text-center space-y-5 border-2 border-[#0D9488]">
-            <div class="space-y-1">
-                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-300 text-[#0F766E] text-[11px] font-extrabold">
+    <!-- ====================================================================
+         MODALS: READY CHECK, ADMIN EXAMS, RULES, TACTICAL DIALOG & TOAST
+         ==================================================================== -->
+
+    <!-- 1. READY CHECK MODAL (15s Match Found Acceptance) -->
+    <div id="arenaReadyModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="arenaReadyTitle">
+        <div class="arena-panel arena-panel-chamfer w-full max-w-md p-6 text-center space-y-5 border-sky-400/70">
+            <div class="space-y-1.5">
+                <div class="arena-badge badge-cyan px-3 py-1 text-[11px] uppercase tracking-wider">
                     ĐÃ TÌM THẤY ĐỐI THỦ
                 </div>
-                <h2 id="arenaReadyTitle" class="text-xl sm:text-2xl font-extrabold text-[#0F2926]">Trận đấu đã sẵn sàng!</h2>
-                <p class="text-xs font-semibold text-[#557470]">Cả 2 người chơi cần xác nhận sẵn sàng trong <b id="arenaReadyCountdown" class="text-[#D97706] font-mono">15s</b></p>
+                <h2 id="arenaReadyTitle" class="text-xl sm:text-2xl font-extrabold">Trận đấu đã sẵn sàng!</h2>
+                <p class="text-xs font-semibold text-slate-400">
+                    Cả 2 người chơi cần xác nhận sẵn sàng trong <b id="arenaReadyCountdown" class="text-amber-400 font-mono">15s</b>
+                </p>
             </div>
 
-            <!-- 15s Progress Bar -->
-            <div class="w-full h-2.5 rounded-full bg-[#E6F4F0] border border-[#CBE5DF] overflow-hidden">
-                <div id="arenaReadyBar" class="h-full bg-[#0D9488] transition-all duration-300" style="width: 100%;"></div>
+            <div class="arena-rp-track h-2.5">
+                <div id="arenaReadyBar" class="arena-rp-fill transition-all duration-300" style="width: 100%;"></div>
             </div>
 
-            <!-- 2 Player Ready Status Slots -->
             <div class="grid grid-cols-2 gap-3">
-                <div id="arenaReadyMeSlot" class="p-3.5 rounded-xl bg-[#F2FAF8] border border-[#CBE5DF] space-y-1">
-                    <div class="text-xs font-extrabold text-[#0F2926]">Bạn</div>
-                    <div id="arenaReadyMeStatus" class="text-[11px] font-bold text-[#557470]">Đang chờ...</div>
+                <div id="arenaReadyMeSlot" class="arena-subcard p-3.5 space-y-1">
+                    <div class="text-xs font-extrabold">Bạn</div>
+                    <div id="arenaReadyMeStatus" class="text-[11px] font-bold text-slate-400">Đang chờ...</div>
                 </div>
-                <div id="arenaReadyOppSlot" class="p-3.5 rounded-xl bg-[#F2FAF8] border border-[#CBE5DF] space-y-1">
-                    <div class="text-xs font-extrabold text-[#0F2926]">Đối thủ</div>
-                    <div id="arenaReadyOppStatus" class="text-[11px] font-bold text-[#557470]">Đang chờ...</div>
+                <div id="arenaReadyOppSlot" class="arena-subcard p-3.5 space-y-1">
+                    <div class="text-xs font-extrabold">Đối thủ</div>
+                    <div id="arenaReadyOppStatus" class="text-[11px] font-bold text-slate-400">Đang chờ...</div>
                 </div>
             </div>
 
             <div class="flex items-center gap-2.5">
-                <button type="button" id="btnArenaReadyDecline" onclick="window.IeltsArena.respondReady(false)" class="flex-1 py-3 rounded-xl bg-[#F2FAF8] hover:bg-rose-50 border border-[#CBE5DF] hover:border-rose-300 text-xs font-extrabold text-rose-700 transition">
+                <button type="button" id="btnArenaReadyDecline" onclick="window.IeltsArena.respondReady(false)" class="arena-btn-secondary flex-1 py-3 text-xs text-rose-400">
                     Từ chối
                 </button>
                 <button type="button" id="btnArenaReadyAccept" onclick="window.IeltsArena.respondReady(true)" class="flex-[2] btn-play-rank py-3 text-sm">
@@ -471,31 +734,31 @@
         </div>
     </div>
 
-    <!-- ADMIN-ONLY EXAM MANAGER MODAL (View, Test, Edit, Add Exams) -->
-    <div id="arenaAdminExamsModal" onclick="if(event.target===this)window.IeltsArena.closeAdminExamsModal()" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="arenaAdminTitle">
-        <div class="arena-panel w-full max-w-5xl max-h-[88vh] flex flex-col overflow-hidden">
-            <div class="px-5 py-4 border-b border-[#CBE5DF] flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <!-- 2. ADMIN-ONLY EXAM MANAGER MODAL -->
+    <div id="arenaAdminExamsModal" onclick="if(event.target===this)window.IeltsArena.closeAdminExamsModal()" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="arenaAdminTitle">
+        <div class="arena-panel arena-panel-chamfer w-full max-w-5xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div class="arena-panel-header px-5 py-4 flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <div>
-                    <h2 id="arenaAdminTitle" class="text-base sm:text-lg font-extrabold text-[#D97706]">Quản lý &amp; Kiểm thử Kho đề Reading (Admin)</h2>
-                    <p class="text-xs text-[#557470] font-semibold">Chỉ tài khoản Quản trị viên nhìn thấy bảng này để chạy thử, sửa hoặc thêm đề mới.</p>
+                    <h2 id="arenaAdminTitle" class="text-base sm:text-lg font-extrabold text-amber-400">Quản lý &amp; Kiểm thử Kho đề Reading (Admin)</h2>
+                    <p class="text-xs text-slate-400 font-semibold">Chỉ tài khoản Quản trị viên nhìn thấy bảng này để chạy thử, sửa hoặc thêm đề mới.</p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button type="button" onclick="window.IeltsArena.openAdminExamEditor(null)" class="px-3.5 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-extrabold">+ Thêm đề mới</button>
-                    <button type="button" onclick="window.IeltsArena.closeAdminExamsModal()" aria-label="Đóng quản lý đề" class="w-8 h-8 rounded-lg bg-[#E6F4F0] border border-[#B6DCD3] text-[#335450] hover:text-[#0F2926] font-extrabold">✕</button>
+                    <button type="button" onclick="window.IeltsArena.openAdminExamEditor(null)" class="arena-btn-primary px-3.5 py-2 text-xs">+ Thêm đề mới</button>
+                    <button type="button" onclick="window.IeltsArena.closeAdminExamsModal()" aria-label="Đóng quản lý đề" class="arena-btn-secondary w-8 h-8 text-xs">✕</button>
                 </div>
             </div>
+
             <div class="p-5 overflow-y-auto flex-1 space-y-4">
-                <!-- Editor Form (Hidden until Add/Edit clicked) -->
-                <form id="adminExamEditorForm" onsubmit="event.preventDefault(); window.IeltsArena.saveAdminExam();" class="hidden rounded-2xl bg-[#F2FAF8] border border-amber-400/50 p-4 space-y-3">
+                <form id="adminExamEditorForm" onsubmit="event.preventDefault(); window.IeltsArena.saveAdminExam();" class="hidden arena-subcard p-4 space-y-3 border-amber-400/50">
                     <div class="flex items-center justify-between">
-                        <h3 id="adminEditorHeading" class="text-sm font-extrabold text-[#D97706]">Chỉnh sửa đề thi</h3>
-                        <button type="button" onclick="window.IeltsArena.closeAdminExamEditor()" class="text-xs font-bold text-[#557470] hover:text-[#0F2926]">Hủy</button>
+                        <h3 id="adminEditorHeading" class="text-sm font-extrabold text-amber-400">Chỉnh sửa đề thi</h3>
+                        <button type="button" onclick="window.IeltsArena.closeAdminExamEditor()" class="text-xs font-bold text-slate-400 hover:text-white">Hủy</button>
                     </div>
                     <input type="hidden" id="adminExamIdInput">
                     <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                        <input id="adminExamTitleInput" type="text" required placeholder="Tiêu đề đề thi *" class="sm:col-span-6 px-3 py-2 rounded-xl bg-white border border-[#B6DCD3] text-xs font-bold text-[#0F2926]">
-                        <input id="adminExamTopicInput" type="text" placeholder="Chủ đề" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border border-[#B6DCD3] text-xs font-bold text-[#0F2926]">
-                        <select id="adminExamTierSelect" class="sm:col-span-3 px-3 py-2 rounded-xl bg-white border border-[#B6DCD3] text-xs font-bold text-[#0F2926]">
+                        <input id="adminExamTitleInput" type="text" required placeholder="Tiêu đề đề thi *" class="arena-input sm:col-span-6 px-3 py-2 text-xs font-bold">
+                        <input id="adminExamTopicInput" type="text" placeholder="Chủ đề" class="arena-input sm:col-span-3 px-3 py-2 text-xs font-bold">
+                        <select id="adminExamTierSelect" class="arena-input sm:col-span-3 px-3 py-2 text-xs font-bold">
                             <option value="1">Tier 1 · Đồng (4.5–5.0)</option>
                             <option value="2">Tier 2 · Bạc (5.5)</option>
                             <option value="3">Tier 3 · Vàng (6.0)</option>
@@ -507,70 +770,69 @@
                         </select>
                     </div>
                     <div>
-                        <label for="adminExamParagraphsInput" class="block text-[11px] font-bold text-[#557470] mb-1">Nội dung bài đọc (các đoạn cách nhau 1 dòng trống):</label>
-                        <textarea id="adminExamParagraphsInput" rows="5" class="w-full px-3 py-2 rounded-xl bg-white border border-[#B6DCD3] text-xs font-mono text-slate-100"></textarea>
+                        <label for="adminExamParagraphsInput" class="block text-[11px] font-bold text-slate-400 mb-1">Nội dung bài đọc (các đoạn cách nhau 1 dòng trống):</label>
+                        <textarea id="adminExamParagraphsInput" rows="5" class="arena-input w-full px-3 py-2 text-xs font-mono"></textarea>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
-                            <label for="adminExamGroupsInput" class="block text-[11px] font-bold text-[#557470] mb-1">Câu hỏi (JSON `questionGroups`):</label>
-                            <textarea id="adminExamGroupsInput" rows="5" class="w-full px-3 py-2 rounded-xl bg-white border border-[#B6DCD3] text-[11px] font-mono text-slate-100"></textarea>
+                            <label for="adminExamGroupsInput" class="block text-[11px] font-bold text-slate-400 mb-1">Câu hỏi (JSON `questionGroups`):</label>
+                            <textarea id="adminExamGroupsInput" rows="5" class="arena-input w-full px-3 py-2 text-[11px] font-mono"></textarea>
                         </div>
                         <div>
-                            <label for="adminExamAnswersInput" class="block text-[11px] font-bold text-[#557470] mb-1">Đáp án (JSON `answers`):</label>
-                            <textarea id="adminExamAnswersInput" rows="5" class="w-full px-3 py-2 rounded-xl bg-white border border-[#B6DCD3] text-[11px] font-mono text-slate-100"></textarea>
+                            <label for="adminExamAnswersInput" class="block text-[11px] font-bold text-slate-400 mb-1">Đáp án (JSON `answers`):</label>
+                            <textarea id="adminExamAnswersInput" rows="5" class="arena-input w-full px-3 py-2 text-[11px] font-mono"></textarea>
                         </div>
                     </div>
                     <div class="flex justify-end gap-2">
-                        <button type="button" onclick="window.IeltsArena.closeAdminExamEditor()" class="arena-back-btn px-4 py-2 rounded-xl text-xs font-extrabold">Hủy</button>
-                        <button type="submit" class="px-5 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-extrabold">Lưu đề thi</button>
+                        <button type="button" onclick="window.IeltsArena.closeAdminExamEditor()" class="arena-btn-secondary px-4 py-2 text-xs">Hủy</button>
+                        <button type="submit" class="arena-btn-primary px-5 py-2 text-xs">Lưu đề thi</button>
                     </div>
                 </form>
 
-                <!-- Admin Exam List -->
                 <div id="adminExamsList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
             </div>
         </div>
     </div>
 
-    <!-- Rules & Scoring Modal (? Luật chơi) -->
-    <div id="arenaRulesModal" onclick="if(event.target===this)window.IeltsArena.closeRulesModal()" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="arenaRulesTitle">
-        <div class="arena-panel w-full max-w-lg p-6 space-y-4">
-            <div class="flex items-center justify-between gap-2 pb-3 border-b border-[#273046]">
-                <h2 id="arenaRulesTitle" class="text-base sm:text-lg font-extrabold text-[#D97706]">Luật chơi Đấu trường IELTS Reading</h2>
-                <button type="button" onclick="window.IeltsArena.closeRulesModal()" aria-label="Đóng luật chơi" class="w-8 h-8 rounded-lg bg-[#E6F4F0] border border-[#B6DCD3] text-[#335450] hover:text-[#0F2926] font-extrabold">✕</button>
+    <!-- 3. RULES & SCORING MODAL -->
+    <div id="arenaRulesModal" onclick="if(event.target===this)window.IeltsArena.closeRulesModal()" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="arenaRulesTitle">
+        <div class="arena-panel arena-panel-chamfer w-full max-w-lg p-6 space-y-4">
+            <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-700/60">
+                <h2 id="arenaRulesTitle" class="text-base sm:text-lg font-extrabold text-amber-400">Luật chơi Đấu trường IELTS Reading</h2>
+                <button type="button" onclick="window.IeltsArena.closeRulesModal()" aria-label="Đóng luật chơi" class="arena-btn-secondary w-8 h-8 text-xs">✕</button>
             </div>
-            <ul class="space-y-2.5 text-xs sm:text-sm text-[#1E3A38] leading-relaxed">
-                <li><b class="text-[#0F2926]">• 20 phút / trận (13 câu):</b> Số câu đúng quyết định thắng thua trước.</li>
-                <li><b class="text-emerald-700">• Thưởng tốc độ (+6 RP):</b> Cộng thêm khi thắng sạch và nộp sớm; hòa điểm mới so thời gian (cộng ít RP hơn).</li>
-                <li><b class="text-[#D97706]">• 8 bậc Rank (III → II → I):</b> Đồng đến Cao Thủ chia 3 tiểu bậc. Đạt ≥ 2000 RP &amp; lọt Top 100 lên <b>IMMORTAL</b>.</li>
-                <li><b class="text-sky-300">• Bôi màu &amp; ghi chú:</b> Bôi đen để đánh dấu 4 màu (<kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-mono text-[11px]">Alt+1..4</kbd>), thêm ghi chú và bấm <b>↗ Gắn câu</b> để nối sang câu hỏi.</li>
+            <ul class="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
+                <li><b class="text-sky-400">• 20 phút / trận (13 câu):</b> Số câu đúng quyết định thắng thua trước tiên.</li>
+                <li><b class="text-emerald-400">• Thưởng tốc độ (+6 RP):</b> Cộng thêm khi thắng sạch và nộp sớm; khi hòa số câu đúng mới xét thời gian hoàn thành.</li>
+                <li><b class="text-amber-400">• 8 bậc Rank (III → II → I):</b> Từ Đồng đến Cao Thủ chia 3 tiểu bậc. Đạt ≥ 2000 RP &amp; lọt Top 100 toàn server thăng bậc <b>IMMORTAL</b>.</li>
+                <li><b class="text-rose-400">• Bôi màu &amp; ghi chú học thuật:</b> Bôi đen trên giấy đọc để đánh dấu 4 màu (<kbd class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 font-mono text-[11px] text-slate-200">Alt+1..4</kbd>), ghi chú nhanh và bấm <b>↗ Gắn câu</b> để nối dẫn chứng.</li>
             </ul>
             <div class="pt-2 text-right">
-                <button type="button" onclick="window.IeltsArena.closeRulesModal()" class="px-5 py-2 rounded-xl bg-[#0D9488] text-white text-xs font-extrabold">Đã hiểu</button>
+                <button type="button" onclick="window.IeltsArena.closeRulesModal()" class="arena-btn-primary px-5 py-2 text-xs">Đã hiểu</button>
             </div>
         </div>
     </div>
 
-    <!-- IN-APP JADE-WHITE DIALOG MODAL (replaces native confirm/prompt) -->
-    <div id="arenaDialogModal" class="hidden fixed inset-0 z-[60] bg-black/55 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="arenaDialogTitle">
-        <div class="arena-panel w-full max-w-md p-5 sm:p-6 space-y-4 border-2 border-[#0D9488] shadow-2xl">
+    <!-- 4. IN-APP TACTICAL DIALOG MODAL (replaces native confirm/prompt) -->
+    <div id="arenaDialogModal" class="hidden fixed inset-0 z-[60] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="arenaDialogTitle">
+        <div class="arena-panel arena-panel-chamfer w-full max-w-md p-5 sm:p-6 space-y-4 shadow-2xl">
             <div class="flex items-start justify-between gap-2">
-                <h2 id="arenaDialogTitle" class="text-base font-extrabold text-[#0F2926]">Xác nhận</h2>
-                <button type="button" id="arenaDialogCloseBtn" aria-label="Đóng hộp thoại" class="w-7 h-7 rounded-lg bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-[#335450] text-xs font-extrabold shrink-0">✕</button>
+                <h2 id="arenaDialogTitle" class="text-base font-extrabold">Xác nhận</h2>
+                <button type="button" id="arenaDialogCloseBtn" aria-label="Đóng hộp thoại" class="arena-btn-secondary w-7 h-7 text-xs shrink-0">✕</button>
             </div>
-            <p id="arenaDialogMessage" class="text-xs sm:text-sm font-semibold text-[#335450] leading-relaxed whitespace-pre-line"></p>
+            <p id="arenaDialogMessage" class="text-xs sm:text-sm font-semibold text-slate-300 leading-relaxed whitespace-pre-line"></p>
             <div id="arenaDialogInputWrap" class="hidden">
-                <input id="arenaDialogInput" type="text" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F2FAF8] border-2 border-[#B6DCD3] focus:border-[#0D9488] text-xs sm:text-sm font-bold text-[#0F2926] placeholder:text-[#64827E] focus:outline-none">
+                <input id="arenaDialogInput" type="text" autocomplete="off" class="arena-input w-full px-3.5 py-2.5 text-xs sm:text-sm font-bold">
             </div>
             <div class="flex items-center justify-end gap-2 pt-1">
-                <button type="button" id="arenaDialogCancelBtn" class="arena-back-btn px-4 py-2 rounded-xl text-xs font-extrabold">Hủy</button>
-                <button type="button" id="arenaDialogConfirmBtn" class="px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold transition-colors">Xác nhận</button>
+                <button type="button" id="arenaDialogCancelBtn" class="arena-btn-secondary px-4 py-2 text-xs">Hủy</button>
+                <button type="button" id="arenaDialogConfirmBtn" class="arena-btn-primary px-5 py-2 text-xs">Xác nhận</button>
             </div>
         </div>
     </div>
 
-    <!-- Standalone Toast -->
-    <div id="arenaToast" role="status" aria-live="polite" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-xl bg-slate-900 border border-amber-400/60 text-white text-xs sm:text-sm font-extrabold shadow-2xl"></div>
+    <!-- 5. STANDALONE TACTICAL TOAST -->
+    <div id="arenaToast" role="status" aria-live="polite" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-xl bg-slate-950/95 border border-amber-400/60 text-white text-xs sm:text-sm font-extrabold shadow-2xl"></div>
 
     <script src="/static/rank_emblems.js"></script>
     <script src="/static/arena.js"></script>

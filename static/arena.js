@@ -1,5 +1,6 @@
 /**
  * VocabDaily — IELTS Reading Solo Rank Arena (36 Standardized Exams, 8 Rank Tiers incl. Top-100 Immortal)
+ * Esports Ranked Client Edition (Liên Quân × Valorant Tactical HUD).
  * Zero inline scripts; all dynamic text escaped via esc().
  */
 (function () {
@@ -7,6 +8,7 @@
 
     const DEFAULT_DOC_TITLE = document.title || 'IELTS Reading Arena | VocabDaily';
     const THEME_KEY = 'vocabdaily_arena_theme';
+    const DECK_STORAGE_KEY = 'vocabdaily_mochi_deck_v2';
 
     function resolveArenaTheme(pref) {
         if (pref === 'system') {
@@ -51,9 +53,14 @@
         loggedIn: false,
         isAdmin: false,
         userId: null,
+        displayName: '',
         leaderboard: [],
         tierLeaderboard: [],
         lbTab: 'tier', // 'tier' | 'global'
+        lobbyView: 'stage', // 'stage' | 'ladder' | 'history'
+        selectedLobbyMode: 'ranked', // 'ranked' | 'practice'
+        rightTab: 'quests', // 'quests' | 'friends'
+        selectedRankFilter: 'ALL',
         friendsData: { friends: [], incoming: [], outgoing: [] },
         // Active match
         matchId: null,
@@ -92,7 +99,7 @@
         immortal: 'Đỉnh cao Top 100 server · Đề Passage 3 khó nhất, chuẩn tốc độ & tư duy Band 8.5–9.0.',
     };
 
-    // In-app Jade-White dialog modal (replaces all native window.confirm / window.prompt)
+    // In-app Tactical Esports dialog modal (replaces all native window.confirm / window.prompt)
     function openArenaDialog(opts = {}) {
         const modal = document.getElementById('arenaDialogModal');
         const titleEl = document.getElementById('arenaDialogTitle');
@@ -112,11 +119,13 @@
         confirmBtn.textContent = opts.confirmText || 'Xác nhận';
         cancelBtn.textContent = opts.cancelText || 'Hủy';
         confirmBtn.className = opts.danger
-            ? 'px-5 py-2 rounded-xl bg-[#D91B42] hover:bg-[#BE123C] text-white text-xs font-extrabold transition-colors'
-            : 'px-5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-extrabold transition-colors';
+            ? 'arena-btn-danger px-5 py-2 rounded-xl text-xs font-extrabold transition-colors'
+            : 'arena-btn-primary px-5 py-2 rounded-xl text-xs font-extrabold transition-colors';
+        cancelBtn.className = 'arena-btn-secondary px-4 py-2 rounded-xl text-xs font-extrabold transition-colors';
 
         if (isPrompt && inputWrap && inputEl) {
             inputWrap.classList.remove('hidden');
+            inputEl.classList.add('arena-input');
             inputEl.type = opts.inputType === 'number' ? 'number' : 'text';
             inputEl.value = opts.defaultValue != null ? String(opts.defaultValue) : '';
             inputEl.placeholder = opts.placeholder || '';
@@ -179,7 +188,7 @@
             if (!Ctx) return;
             const ctx = new Ctx();
             const now = ctx.currentTime;
-            // Crisp 3-note ascending Jade-bell arpeggio (C5 -> E5 -> G5)
+            // Crisp 3-note ascending tactical arpeggio (C5 -> E5 -> G5)
             [523.25, 659.25, 783.99].forEach((freq, idx) => {
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
@@ -269,11 +278,8 @@
                 if (sel) sel.value = strVal;
                 document.querySelectorAll(`[data-qopt="${num}"]`).forEach((btn) => {
                     const active = btn.dataset.val === strVal;
-                    btn.classList.toggle('bg-[#0D9488]', active);
-                    btn.classList.toggle('text-white', active);
-                    btn.classList.toggle('border-[#0D9488]', active);
-                    btn.classList.toggle('bg-white', !active);
-                    btn.classList.toggle('text-neutral-700', !active);
+                    btn.classList.toggle('is-selected', active);
+                    btn.setAttribute('aria-pressed', String(active));
                 });
             });
             if (restored > 0) {
@@ -283,38 +289,166 @@
         } catch (e) {}
     }
 
+    // ---- ESPORTS CLIENT NAVIGATION & MODE SELECTOR ----
+    function switchLobbyView(view) {
+        const safeView = (view === 'ladder' || view === 'history') ? view : 'stage';
+        state.lobbyView = safeView;
+
+        const stageEl = document.getElementById('arenaStageSubView');
+        const ladderEl = document.getElementById('arenaLadderSubView');
+        const historyEl = document.getElementById('arenaHistorySubView');
+
+        if (stageEl || ladderEl || historyEl) {
+            if (stageEl) stageEl.classList.toggle('hidden', safeView !== 'stage');
+            if (ladderEl) ladderEl.classList.toggle('hidden', safeView !== 'ladder');
+            if (historyEl) historyEl.classList.toggle('hidden', safeView !== 'history');
+        } else {
+            // Graceful fallback when subviews are rendered inline on a single lobby page
+            if (safeView === 'ladder') {
+                document.getElementById('arenaTierLadder')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else if (safeView === 'history') {
+                document.getElementById('arenaHistoryPanel')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        document.querySelectorAll('[data-lobby-nav]').forEach((btn) => {
+            const active = btn.getAttribute('data-lobby-nav') === safeView;
+            btn.classList.add('arena-client-nav');
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-current', active ? 'page' : 'false');
+        });
+    }
+
+    function syncLobbyModeUI() {
+        const mode = state.selectedLobbyMode === 'practice' ? 'practice' : 'ranked';
+        document.querySelectorAll('[data-arena-mode]').forEach((card) => {
+            const active = card.getAttribute('data-arena-mode') === mode;
+            card.classList.toggle('is-active', active);
+            card.setAttribute('aria-pressed', String(active));
+        });
+        const quickBtn = document.getElementById('btnArenaQuickMatch');
+        if (quickBtn) {
+            if (mode === 'practice' || !state.loggedIn) {
+                quickBtn.textContent = 'VÀO TẬP LUYỆN';
+            } else {
+                quickBtn.textContent = 'TÌM TRẬN NGAY';
+            }
+        }
+    }
+
+    function selectLobbyMode(mode) {
+        state.selectedLobbyMode = mode === 'practice' ? 'practice' : 'ranked';
+        syncLobbyModeUI();
+    }
+
+    function startSelectedMode() {
+        const effectiveMode = state.loggedIn ? (state.selectedLobbyMode || 'ranked') : 'practice';
+        return joinQueue({ mode: effectiveMode });
+    }
+
+    function switchRightTab(tab) {
+        const safeTab = tab === 'friends' ? 'friends' : 'quests';
+        state.rightTab = safeTab;
+        const questsPane = document.getElementById('arenaQuestsPane');
+        const friendsPane = document.getElementById('arenaFriendsPane');
+        if (questsPane) questsPane.classList.toggle('hidden', safeTab !== 'quests');
+        if (friendsPane) friendsPane.classList.toggle('hidden', safeTab !== 'friends');
+        document.querySelectorAll('[data-right-tab]').forEach((btn) => {
+            const active = btn.getAttribute('data-right-tab') === safeTab;
+            btn.classList.add('arena-tab-btn');
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-selected', String(active));
+        });
+    }
+
+    function renderRankFilterPills() {
+        const filterBox = document.getElementById('arenaRankFilters');
+        if (!filterBox) return;
+        const pills = [{ key: 'ALL', label: `Tất cả (${state.exams.length})` }].concat(
+            (state.tiers || []).map((t) => {
+                const meta = window.RankEmblems ? window.RankEmblems.meta(t.key) : { name: t.label };
+                const cnt = state.exams.filter((e) => e.rankKey === t.key).length;
+                return {
+                    key: t.key,
+                    label: `${meta.name || t.label} (${cnt})`,
+                };
+            })
+        );
+        filterBox.innerHTML = pills
+            .map((p) => {
+                const active = state.selectedRankFilter === p.key;
+                return `<button type="button" onclick="window.IeltsArena.setRankFilter('${esc(p.key)}')" class="arena-tab-btn ${active ? 'is-active' : ''} px-3.5 py-1.5 rounded-lg text-xs font-extrabold whitespace-nowrap">${esc(p.label)}</button>`;
+            })
+            .join('');
+    }
+
     function renderTierInfoCard(tierKey) {
         const card = document.getElementById('arenaTierInfoCard');
         if (!card) return;
-        if (!tierKey || state.selectedTierInfoKey === tierKey) {
+        if (!tierKey) {
             state.selectedTierInfoKey = null;
             card.classList.add('hidden');
             card.innerHTML = '';
             return;
         }
         const tier = (state.tiers || []).find((t) => t.key === tierKey);
-        if (!tier) return;
+        if (!tier) {
+            state.selectedTierInfoKey = null;
+            card.classList.add('hidden');
+            card.innerHTML = '';
+            return;
+        }
         state.selectedTierInfoKey = tierKey;
         const meta = window.RankEmblems ? window.RankEmblems.meta(tier.key) : { name: tier.label, color: '#D97706' };
         const rpRange = tier.key === 'immortal'
-            ? 'Top 100 toàn server · ≥ 2000 RP'
-            : (tier.maxRp == null ? '2000+ RP' : `${tier.minRp} – ${tier.maxRp} RP`);
+            ? 'Top 100 toàn server · ≥ 2,000 RP'
+            : (tier.maxRp == null ? '2,000+ RP' : `${Number(tier.minRp || 0).toLocaleString('en-US')} – ${Number(tier.maxRp || 0).toLocaleString('en-US')} RP`);
         const diffDesc = TIER_DIFFICULTY_INFO[tier.key] || 'Đề IELTS Reading tiêu chuẩn 20 phút · 13 câu.';
+        card.className = 'arena-subcard-accent rounded-xl p-3.5 flex items-start justify-between gap-3 text-left';
         card.innerHTML = `
             <div class="flex items-start gap-3 min-w-0">
-                <div class="shrink-0">${emblemSvg(tier.key, 44)}</div>
+                <div class="shrink-0">${emblemSvg(tier.key, 46)}</div>
                 <div class="space-y-1 min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="text-xs sm:text-sm font-extrabold" style="color:${meta.color}">${esc(meta.name)}</span>
-                        <span class="px-2 py-0.5 rounded-md bg-[#E6F4F0] border border-[#B6DCD3] text-[10px] font-extrabold text-[#0F766E] font-mono">Band ${esc(tier.band || '5.0+')}</span>
-                        <span class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-400/50 text-[10px] font-extrabold text-[#D97706] font-mono">${esc(rpRange)}</span>
+                        <span class="arena-badge badge-cyan font-mono">Band ${esc(tier.band || '5.0+')}</span>
+                        <span class="arena-badge badge-gold font-mono">${esc(rpRange)}</span>
                     </div>
-                    <p class="text-xs font-semibold text-[#335450] leading-relaxed">${esc(diffDesc)}</p>
+                    <p class="text-xs font-semibold leading-relaxed" style="color:var(--arena-ink-2)">${esc(diffDesc)}</p>
                 </div>
             </div>
-            <button type="button" onclick="window.IeltsArena.setRankFilter('')" aria-label="Đóng thông tin bậc Rank" class="w-7 h-7 rounded-lg bg-white hover:bg-[#E6F4F0] border border-[#B6DCD3] text-[#335450] text-xs font-extrabold shrink-0">✕</button>
+            <button type="button" onclick="window.IeltsArena.setRankFilter('')" aria-label="Đóng thông tin bậc Rank" class="arena-btn-secondary w-7 h-7 rounded-lg text-xs font-extrabold inline-flex items-center justify-center shrink-0">✕</button>
         `;
         card.classList.remove('hidden');
+    }
+
+    function setRankFilter(tierKey) {
+        const ladderSubView = document.getElementById('arenaLadderSubView');
+        const wasLadderOpen = Boolean(ladderSubView && !ladderSubView.classList.contains('hidden'));
+
+        if (!tierKey) {
+            state.selectedRankFilter = 'ALL';
+            renderTierInfoCard('');
+        } else if (tierKey === 'ALL') {
+            state.selectedRankFilter = 'ALL';
+            renderTierInfoCard('');
+        } else if (state.selectedTierInfoKey === tierKey && state.selectedRankFilter === tierKey) {
+            state.selectedRankFilter = 'ALL';
+            renderTierInfoCard('');
+        } else {
+            state.selectedRankFilter = tierKey;
+            renderTierInfoCard(tierKey);
+            if (ladderSubView && !wasLadderOpen && state.lobbyView === 'ladder') {
+                switchLobbyView('ladder');
+            }
+        }
+
+        if (wasLadderOpen) {
+            switchLobbyView('ladder');
+        }
+        renderTierLadderCards();
+        renderRankFilterPills();
+        renderExamGrid();
     }
 
     function esc(str) {
@@ -349,8 +483,13 @@
     }
 
     function emblemSvg(rankKey, size = 48, extraClass = '') {
-        if (window.RankEmblems && typeof window.RankEmblems.render === 'function') {
-            return window.RankEmblems.render(rankKey, size, extraClass);
+        if (window.RankEmblems) {
+            if (typeof window.RankEmblems.svg === 'function') {
+                return window.RankEmblems.svg(rankKey, size, extraClass);
+            }
+            if (typeof window.RankEmblems.render === 'function') {
+                return window.RankEmblems.render(rankKey, size, extraClass);
+            }
         }
         return '';
     }
@@ -385,8 +524,9 @@
             state.loggedIn = Boolean(data.loggedIn);
             state.isAdmin = Boolean(data.isAdmin);
             state.userId = data.userId || null;
+            state.displayName = String(data.displayName || (data.profile && data.profile.displayName) || '').trim();
             state.profile = data.profile || {};
-            state.rank = data.rank || { key: 'bronze', label: '🥉 Đồng', tier: 1, band: '4.5–5.0', minRp: 0, maxRp: 199 };
+            state.rank = data.rank || { key: 'bronze', label: 'Đồng', tier: 1, band: '4.5–5.0', minRp: 0, maxRp: 199 };
             state.tiers = Array.isArray(data.tiers) ? data.tiers : [];
             state.exams = Array.isArray(data.exams) ? data.exams : [];
             const adminBtn = document.getElementById('btnAdminExamManager');
@@ -420,13 +560,163 @@
                 incoming: Array.isArray(data.incoming) ? data.incoming : [],
                 outgoing: Array.isArray(data.outgoing) ? data.outgoing : [],
             };
+            if (state.friendsData.incoming.length > 0 || state.pendingInviteId) {
+                switchRightTab('friends');
+            }
             renderFriends();
         } catch (e) {}
     }
 
+    function renderTierLadderCards() {
+        const ladderEl = document.getElementById('arenaTierLadder');
+        if (!ladderEl || !state.tiers.length) return;
+        const rank = state.rank || { key: 'bronze' };
+        ladderEl.innerHTML = state.tiers
+            .map((t) => {
+                const isCur = t.key === rank.key;
+                const isFiltered = state.selectedRankFilter === t.key;
+                const meta = window.RankEmblems ? window.RankEmblems.meta(t.key) : { name: t.label, color: '#D97706' };
+                const hasDivs = t.tier <= 6;
+                const rpRange = t.key === 'immortal'
+                    ? 'Top 100 · 2,000+'
+                    : (t.maxRp == null ? '2,000+ RP' : `${t.minRp}–${t.maxRp} RP`);
+                const divHint = isCur && rank.division ? `Đang ở ${rank.division}` : (hasDivs ? 'III · II · I' : 'Đỉnh cao');
+                return `
+                    <button type="button" onclick="window.IeltsArena.setRankFilter('${esc(t.key)}')" class="tier-card ${isCur ? 'is-current' : ''} ${isFiltered ? 'ring-1 ring-sky-400' : ''} p-3 flex flex-col items-center text-center gap-1">
+                        ${emblemSvg(t.key, 56)}
+                        <div class="text-[11px] font-extrabold tracking-tight" style="color:${meta.color}">${esc(meta.name)}</div>
+                        <div class="text-[10px] font-extrabold font-mono" style="color:${isCur ? 'var(--arena-gold)' : 'var(--arena-ink-2)'}">${esc(divHint)}</div>
+                        <div class="text-[10px] font-bold font-mono" style="color:var(--arena-ink-muted)">${esc(rpRange)}</div>
+                    </button>
+                `;
+            })
+            .join('');
+    }
+
+    function renderRankQuests() {
+        const questsEl = document.getElementById('arenaQuestsList');
+        const lastBoxEl = document.getElementById('arenaLastMatchBox');
+        if (!questsEl && !lastBoxEl) return;
+
+        const prof = state.profile || { rp: 0, matchesPlayed: 0, wins: 0, winStreak: 0, recentMatches: [] };
+        const rank = state.rank || { key: 'bronze', label: 'ĐỒNG', division: 'III' };
+        const divSuffix = rank.division ? ` ${rank.division}` : '';
+        const cleanRankName = (window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label) + divSuffix;
+        const recent = Array.isArray(prof.recentMatches) ? prof.recentMatches : [];
+
+        // Quest 1: Thắng 3 trận Rank 1v1
+        const q1Cur = Math.min(3, Math.max(0, Number(prof.wins) || 0));
+        const q1Done = q1Cur >= 3;
+        const q1Pct = Math.round((q1Cur / 3) * 100);
+
+        // Quest 2: Đạt ≥85% chính xác bài đọc
+        let bestAccPct = 0;
+        let q2Done = false;
+        recent.forEach((m) => {
+            const totalQ = Math.max(1, Number(m.totalQuestions) || 13);
+            const ratio = Number(m.correctCount || 0) / totalQ;
+            const pct = m.scorePct != null ? Number(m.scorePct) : Math.round(ratio * 100);
+            if (Number.isFinite(pct) && pct > bestAccPct) {
+                bestAccPct = Math.min(100, Math.max(0, Math.round(pct)));
+            }
+            if ((Number.isFinite(pct) && pct >= 85) || ratio >= 0.85) {
+                q2Done = true;
+            }
+        });
+        const q2Pct = q2Done ? 100 : Math.min(100, Math.round((bestAccPct / 85) * 100));
+
+        // Quest 3: Chuỗi 3 trận thắng liên tiếp
+        const q3Cur = Math.min(3, Math.max(0, Number(prof.winStreak) || 0));
+        const q3Done = q3Cur >= 3;
+        const q3Pct = Math.round((q3Cur / 3) * 100);
+
+        const quests = [
+            {
+                title: 'Thắng 3 trận Rank 1v1',
+                progressLabel: `${q1Cur}/3`,
+                done: q1Done,
+                pct: q1Pct,
+            },
+            {
+                title: 'Đạt ≥85% chính xác bài đọc',
+                progressLabel: q2Done ? '1/1' : `${bestAccPct}%/85%`,
+                done: q2Done,
+                pct: q2Pct,
+            },
+            {
+                title: 'Chuỗi 3 trận thắng liên tiếp',
+                progressLabel: `${q3Cur}/3`,
+                done: q3Done,
+                pct: q3Pct,
+            },
+        ];
+
+        if (questsEl) {
+            questsEl.innerHTML = quests
+                .map((q) => `
+                    <div class="arena-quest-card ${q.done ? 'is-done' : ''} p-3 space-y-2">
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="text-xs font-extrabold leading-snug" style="color:var(--arena-ink)">${esc(q.title)}</span>
+                            <span class="text-xs font-extrabold font-mono shrink-0" style="color:${q.done ? 'var(--arena-emerald)' : 'var(--arena-ink-2)'}">${esc(q.progressLabel)}</span>
+                        </div>
+                        ${q.done
+                            ? '<div class="text-[11px] font-extrabold" style="color:var(--arena-emerald)">(Hoàn thành)</div>'
+                            : `<div class="arena-quest-track"><div class="arena-quest-fill" style="width:${q.pct}%"></div></div>`
+                        }
+                    </div>
+                `)
+                .join('');
+        }
+
+        if (lastBoxEl) {
+            const last = recent[0] || null;
+            const outcomeNames = {
+                win: 'Thắng',
+                tie_win: 'Thắng hòa',
+                draw: 'Hòa',
+                tie_loss: 'Thua hòa',
+                loss: 'Thua',
+            };
+            let lastHtml = '<span style="color:var(--arena-ink-2)">Trận trước: Chưa có trận gần đây</span><span class="text-[10px] font-mono" style="color:var(--arena-ink-muted)">•</span>';
+            if (last) {
+                const delta = Number(last.rpDelta || 0);
+                const outLabel = outcomeNames[last.outcome] || 'Hoàn thành';
+                const rpStr = last.isRanked
+                    ? `${delta > 0 ? '+' : ''}${delta} RP`
+                    : `${last.correctCount || 0}/${last.totalQuestions || 13} câu (0 RP)`;
+                const tone = (delta > 0 || last.outcome === 'win' || last.outcome === 'tie_win')
+                    ? 'var(--arena-emerald)'
+                    : ((delta < 0 || last.outcome === 'loss' || last.outcome === 'tie_loss') ? 'var(--arena-crimson)' : 'var(--arena-gold)');
+                const arrow = delta > 0 ? '▲' : (delta < 0 ? '▼' : '•');
+                lastHtml = `
+                    <span class="truncate">Trận trước: <b class="font-mono" style="color:${tone}">${esc(outLabel)} ${esc(rpStr)}</b></span>
+                    <span class="text-[10px] font-extrabold shrink-0" style="color:${tone}">${arrow}</span>
+                `;
+            }
+
+            lastBoxEl.innerHTML = `
+                <div class="arena-subcard p-3 space-y-2 text-xs font-bold">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-2 min-w-0 flex-1">
+                            <svg class="w-3.5 h-3.5 shrink-0" style="color:var(--arena-primary)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M9.5 17.5L21 6V3h-3L6.5 14.5"/><path d="M11 19l-6-6"/><path d="M8 16l-4 4"/><path d="M5 21l-2-2"/></svg>
+                            ${lastHtml}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 pt-1.5 border-t" style="border-color:var(--arena-border)">
+                        <svg class="w-3.5 h-3.5 shrink-0" style="color:var(--arena-gold)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13"/><path d="M3 12h18"/><path d="M12 8c-2.2 0-4-1.3-4-3 0-1.1.9-2 2-2 1.4 0 2 1.5 2 5zm0 0c2.2 0 4-1.3 4-3 0-1.1-.9-2-2-2-1.4 0-2 1.5-2 5z"/></svg>
+                        <span class="truncate" style="color:var(--arena-ink-2)">Mốc thưởng Mùa 1 · <b style="color:var(--arena-gold)">${esc(cleanRankName)}</b></span>
+                    </div>
+                </div>
+            `;
+        }
+    }
+
     function renderLobby() {
         const prof = state.profile || { rp: 0, bandEstimate: 5.0, matchesPlayed: 0, wins: 0, winStreak: 0, globalRank: null };
-        const rank = state.rank || { label: '🥉 Đồng', band: '4.5–5.0', minRp: 0, maxRp: 199, key: 'bronze' };
+        const rank = state.rank || { label: 'Đồng', band: '4.5–5.0', minRp: 0, maxRp: 199, key: 'bronze' };
+        const rpVal = Number(prof.rp || 0);
+        const rpFmt = rpVal.toLocaleString('en-US');
+        const bandStr = Number(prof.bandEstimate || 5.0).toFixed(1);
 
         const elLabel = document.getElementById('arenaRankLabel');
         const elRp = document.getElementById('arenaRankRp');
@@ -435,99 +725,78 @@
         const elBar = document.getElementById('arenaRpBar');
         const elNext = document.getElementById('arenaNextTierText');
         const elGuestNotice = document.getElementById('arenaGuestNotice');
+        const elGainLeft = document.getElementById('arenaRpGainLeft');
+        const elGainRight = document.getElementById('arenaRpGainRight');
+        const elProgressNums = document.getElementById('arenaRpProgressNums');
+        const elRpNumsAlt = document.getElementById('arenaRpRpNums');
 
         applyRankAtmosphere(rank.key);
         const heroEmblem = document.getElementById('arenaHeroEmblem');
-        if (heroEmblem) heroEmblem.innerHTML = emblemSvg(rank.key, 148);
+        if (heroEmblem) heroEmblem.innerHTML = emblemSvg(rank.key, 152);
         const miniEmblem = document.getElementById('hudMiniEmblem');
         if (miniEmblem) miniEmblem.innerHTML = emblemSvg(rank.key, 34);
+
         const hudPill = document.getElementById('hudPlayerPill');
-        if (hudPill) hudPill.textContent = `${prof.rp} RP`;
+        const displayName = String(state.displayName || prof.displayName || '').trim();
+        if (hudPill) {
+            hudPill.textContent = `${displayName ? displayName + ' · ' : ''}Band ${bandStr} · ${rpFmt} RP`;
+        }
+
         const tierTag = document.getElementById('arenaHeroTierTag');
         const divSuffix = rank.division ? ` ${rank.division}` : '';
         const cleanRankName = (window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label) + divSuffix;
         if (tierTag) tierTag.textContent = `TIER ${rank.tier || 1} / 8${rank.division ? ` · BẬC ${rank.division}` : ''}`;
 
         if (elLabel) elLabel.textContent = cleanRankName;
-        if (elRp) elRp.textContent = `${prof.rp} RP`;
-        if (elBand) elBand.textContent = `Band ${Number(prof.bandEstimate || 5.0).toFixed(1)}`;
+        if (elRp) elRp.textContent = `${rpFmt} RP`;
+        if (elBand) elBand.textContent = `Band ${bandStr}`;
         if (elStats) {
             const rankPosText = prof.globalRank ? `Hạng #${prof.globalRank}` : 'Chưa xếp hạng';
-            elStats.textContent = `${rankPosText} · ${prof.matchesPlayed} trận · ${prof.wins} thắng · Chuỗi thắng ${prof.winStreak}`;
+            elStats.textContent = `${rankPosText} · ${prof.matchesPlayed || 0} trận · ${prof.wins || 0} thắng · Chuỗi thắng ${prof.winStreak || 0}`;
         }
         if (elGuestNotice) elGuestNotice.classList.toggle('hidden', state.loggedIn);
-        const quickBtn = document.getElementById('btnArenaQuickMatch');
-        if (quickBtn) {
-            quickBtn.textContent = state.loggedIn ? 'TÌM TRẬN RANK · 20:00' : 'LUYỆN TẬP THỬ · 20:00 (0 RP)';
-        }
+        if (elGainLeft) elGainLeft.textContent = '+28 RP';
 
-        // Render 8-Tier Rank Ladder Showcase (with III -> II -> I sub-division info)
-        const ladderEl = document.getElementById('arenaTierLadder');
-        if (ladderEl && state.tiers.length) {
-            ladderEl.innerHTML = state.tiers
-                .map((t) => {
-                    const isCur = t.key === rank.key;
-                    const meta = window.RankEmblems ? window.RankEmblems.meta(t.key) : { name: t.label, color: '#D97706' };
-                    const hasDivs = t.tier <= 6;
-                    const rpRange = t.key === 'immortal' ? 'Top 100 · 2000+' : (t.maxRp == null ? '2000+ RP' : `${t.minRp}–${t.maxRp} RP`);
-                    const divHint = isCur && rank.division ? `Đang ở ${rank.division}` : (hasDivs ? 'III · II · I' : 'Đỉnh cao');
-                    return `
-                        <button type="button" onclick="window.IeltsArena.setRankFilter('${esc(t.key)}')" class="tier-card ${isCur ? 'is-current' : ''} p-3 flex flex-col items-center text-center gap-1">
-                            ${emblemSvg(t.key, 56)}
-                            <div class="text-[11px] font-extrabold tracking-tight" style="color:${meta.color}">${esc(meta.name)}</div>
-                            <div class="text-[10px] font-extrabold ${isCur ? 'text-[#D97706]' : 'text-[#335450]'} font-mono">${esc(divHint)}</div>
-                            <div class="text-[10px] font-bold text-[#64827E] font-mono">${esc(rpRange)}</div>
-                        </button>
-                    `;
-                })
-                .join('');
-        }
-
+        syncLobbyModeUI();
+        renderTierLadderCards();
+        renderRankQuests();
         renderHistoryList(prof.recentMatches || []);
 
-        if (elBar && elNext) {
-            if (rank.key === 'immortal') {
-                elBar.style.width = '100%';
-                elNext.textContent = 'Bạn đang ở Top 100 Immortal toàn server!';
-            } else if (rank.divMaxRp == null) {
-                elBar.style.width = '100%';
-                elNext.textContent = 'Đạt Top 100 điểm cao nhất toàn server để lên bậc IMMORTAL';
-            } else {
-                const dMin = Number(rank.divMinRp != null ? rank.divMinRp : rank.minRp);
-                const dMax = Number(rank.divMaxRp != null ? rank.divMaxRp : rank.maxRp);
-                const span = Math.max(1, (dMax + 1) - dMin);
-                const pct = Math.min(100, Math.max(0, Math.round(((prof.rp - dMin) / span) * 100)));
-                elBar.style.width = `${pct}%`;
-                const nextName =
-                    rank.division === 'III'
-                        ? `${window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label} II`
-                        : rank.division === 'II'
-                            ? `${window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label} I`
-                            : 'bậc Rank tiếp theo';
-                elNext.textContent = `Còn ${Math.max(0, (dMax + 1) - prof.rp)} RP để lên ${nextName} (${prof.rp - dMin}/${span} RP)`;
+        if (rank.key === 'immortal') {
+            if (elBar) elBar.style.width = '100%';
+            if (elNext) elNext.textContent = 'Bạn đang ở Top 100 Immortal toàn server!';
+            if (elGainRight) elGainRight.textContent = 'MAX';
+            if (elProgressNums) elProgressNums.textContent = `${rpFmt} / MAX RP`;
+            if (elRpNumsAlt) elRpNumsAlt.textContent = `${rpFmt} / MAX RP`;
+        } else if (rank.divMaxRp == null) {
+            if (elBar) elBar.style.width = '100%';
+            if (elNext) elNext.textContent = 'Đạt Top 100 điểm cao nhất toàn server để lên bậc IMMORTAL';
+            if (elGainRight) elGainRight.textContent = 'MAX';
+            if (elProgressNums) elProgressNums.textContent = `${rpFmt} / 2,000+ RP`;
+            if (elRpNumsAlt) elRpNumsAlt.textContent = `${rpFmt} / 2,000+ RP`;
+        } else {
+            const dMin = Number(rank.divMinRp != null ? rank.divMinRp : rank.minRp);
+            const dMax = Number(rank.divMaxRp != null ? rank.divMaxRp : rank.maxRp);
+            const targetRp = dMax + 1;
+            const targetFmt = targetRp.toLocaleString('en-US');
+            const span = Math.max(1, targetRp - dMin);
+            const pct = Math.min(100, Math.max(0, Math.round(((rpVal - dMin) / span) * 100)));
+            if (elBar) elBar.style.width = `${pct}%`;
+            if (elGainRight) elGainRight.textContent = `${targetFmt} RP`;
+            if (elProgressNums) elProgressNums.textContent = `${rpFmt} / ${targetFmt} RP`;
+            if (elRpNumsAlt) elRpNumsAlt.textContent = `${rpFmt} / ${targetFmt} RP`;
+            const nextName =
+                rank.division === 'III'
+                    ? `${window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label} II`
+                    : rank.division === 'II'
+                        ? `${window.RankEmblems ? window.RankEmblems.meta(rank.key).name : rank.label} I`
+                        : 'bậc Rank tiếp theo';
+            if (elNext) {
+                elNext.textContent = `Còn ${Math.max(0, targetRp - rpVal)} RP để lên ${nextName} (${Math.max(0, rpVal - dMin)}/${span} RP)`;
             }
         }
 
-        // Render rank filter pills
-        const filterBox = document.getElementById('arenaRankFilters');
-        if (filterBox) {
-            const pills = [{ key: 'ALL', label: `Tất cả (${state.exams.length})` }].concat(
-                state.tiers.map((t) => ({
-                    key: t.key,
-                    label: `${t.label} (${state.exams.filter((e) => e.rankKey === t.key).length})`,
-                }))
-            );
-            filterBox.innerHTML = pills
-                .map((p) => {
-                    const active = state.selectedRankFilter === p.key;
-                    const cls = active
-                        ? 'bg-[#0D9488] text-white border-[#0D9488]'
-                        : 'bg-white text-[#335450] border-[#273046] hover:border-[#0D9488]';
-                    return `<button type="button" onclick="window.IeltsArena.setRankFilter('${esc(p.key)}')" class="px-3.5 py-1.5 rounded-lg border text-xs font-extrabold whitespace-nowrap transition-colors ${cls}">${esc(p.label)}</button>`;
-                })
-                .join('');
-        }
-
+        renderRankFilterPills();
         renderExamGrid();
     }
 
@@ -539,16 +808,17 @@
                 ? state.exams
                 : state.exams.filter((e) => e.rankKey === state.selectedRankFilter);
         if (!list.length) {
-            grid.innerHTML = '<div class="col-span-full text-center py-8 text-sm font-bold text-[#557470]">Chưa có đề nào trong bậc này.</div>';
+            grid.innerHTML = '<div class="col-span-full text-center py-8 text-sm font-bold" style="color:var(--arena-ink-2)">Chưa có đề nào trong bậc này.</div>';
             return;
         }
         grid.innerHTML = list
             .map((ex) => {
                 const playedBadge = ex.playedRanked
-                    ? '<span class="px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-400/40 text-emerald-800 text-[10px] font-extrabold">Đã đánh Rank</span>'
-                    : '<span class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-400/40 text-amber-800 text-[10px] font-extrabold">Tính RP</span>';
+                    ? '<span class="arena-badge badge-emerald">Đã đánh Rank</span>'
+                    : '<span class="arena-badge badge-gold">Tính RP</span>';
                 const btnLabel = ex.playedRanked ? 'Luyện lại (0 RP)' : 'Vào trận Rank · 20p';
                 const modeArg = ex.playedRanked ? 'practice' : 'ranked';
+                const btnCls = ex.playedRanked ? 'arena-btn-secondary' : 'arena-btn-primary';
                 const meta = window.RankEmblems ? window.RankEmblems.meta(ex.rankKey) : { name: ex.rankLabel, color: '#D97706' };
                 return `
                     <article class="arena-exam-card p-4 flex flex-col justify-between gap-3">
@@ -560,12 +830,12 @@
                                 </div>
                                 ${playedBadge}
                             </div>
-                            <h4 class="text-sm font-extrabold text-[#0F2926] leading-snug">Đề ${String(ex.number).padStart(2, '0')}: ${esc(ex.title)}</h4>
-                            <p class="text-[11px] font-semibold text-[#557470]">${esc(ex.topic)} · ${ex.wordCount} từ · ${ex.totalQuestions} câu · 20 phút</p>
+                            <h4 class="text-sm font-extrabold leading-snug" style="color:var(--arena-ink)">Đề ${String(ex.number).padStart(2, '0')}: ${esc(ex.title)}</h4>
+                            <p class="text-[11px] font-semibold" style="color:var(--arena-ink-2)">${esc(ex.topic)} · ${ex.wordCount} từ · ${ex.totalQuestions} câu · 20 phút</p>
                         </div>
                         <div class="flex items-center gap-2 pt-1">
                             <button type="button" onclick="window.IeltsArena.startMatch({ examId: '${esc(ex.id)}', mode: '${modeArg}' })"
-                                class="flex-1 py-2.5 px-3 rounded-xl ${ex.playedRanked ? 'bg-[#1E263B] hover:bg-[#2A3552] text-[#1E3A38] border border-[#B6DCD3]' : 'bg-[#FF3B5C] hover:bg-[#E11D48] text-[#0F2926]'} text-xs font-extrabold transition-colors">
+                                class="${btnCls} flex-1 py-2.5 px-3 rounded-xl text-xs font-extrabold transition-colors">
                                 ${btnLabel}
                             </button>
                         </div>
@@ -580,27 +850,32 @@
         if (!box) return;
         const rows = state.lbTab === 'tier' ? state.tierLeaderboard : state.leaderboard;
         if (!rows.length) {
-            box.innerHTML = `<div class="text-center py-8 px-2 text-xs font-bold text-[#557470]">${state.lbTab === 'tier' ? 'Ghế Top 1 bậc này đang trống — đánh 1 trận để ghi tên đầu tiên!' : 'Ghế Top 1 đang trống — đánh 1 trận Rank để mở màn mùa giải!'}</div>`;
+            box.innerHTML = `<div class="text-center py-8 px-2 text-xs font-bold" style="color:var(--arena-ink-2)">${state.lbTab === 'tier' ? 'Ghế Top 1 bậc này đang trống — đánh 1 trận để ghi tên đầu tiên!' : 'Ghế Top 1 đang trống — đánh 1 trận Rank để mở màn mùa giải!'}</div>`;
             return;
         }
         box.innerHTML = rows
             .map((r, idx) => {
-                const pos = state.lbTab === 'tier' ? idx + 1 : r.rankPos;
-                const isMe = state.userId && Number(r.userId) === Number(state.userId);
+                const pos = Number(state.lbTab === 'tier' ? idx + 1 : (r.rankPos || idx + 1));
+                const isMe = Boolean(state.userId && Number(r.userId) === Number(state.userId));
+                const medalCls = pos === 1 ? 'medal-1' : pos === 2 ? 'medal-2' : pos === 3 ? 'medal-3' : 'medal-n';
                 const meta = window.RankEmblems ? window.RankEmblems.meta(r.rankKey) : { name: r.rankLabel, color: '#D97706' };
+                const rpFmt = Number(r.rp || 0).toLocaleString('en-US');
                 return `
-                    <div class="rounded-xl px-2.5 py-2 border ${isMe ? 'bg-amber-50 border-amber-400/60' : 'bg-[#F2FAF8] border-[#CBE5DF]'} flex items-center justify-between gap-2">
+                    <div class="arena-lb-row ${isMe ? 'is-me' : ''} px-2.5 py-2 flex items-center justify-between gap-2">
                         <div class="flex items-center gap-2 min-w-0">
-                            <span class="w-6 text-[11px] font-extrabold font-mono ${pos <= 3 ? 'text-[#D97706]' : 'text-[#557470]'} shrink-0">#${pos}</span>
-                            ${emblemSvg(r.rankKey, 26)}
+                            <span class="arena-rank-medal ${medalCls} shrink-0 font-mono">#${pos}</span>
+                            <div class="shrink-0">${emblemSvg(r.rankKey, 28)}</div>
                             <div class="min-w-0">
-                                <div class="text-xs font-extrabold text-[#0F2926] truncate">${esc(r.displayName)}${isMe ? ' (Bạn)' : ''}</div>
+                                <div class="text-xs font-extrabold truncate flex items-center gap-1.5" style="color:var(--arena-ink)">
+                                    <span class="truncate">${esc(r.displayName)}</span>
+                                    ${isMe ? '<span class="arena-badge badge-cyan shrink-0">(Bạn)</span>' : ''}
+                                </div>
                                 <div class="text-[10px] font-bold truncate" style="color:${meta.color}">${esc(r.divisionLabel || meta.name)}</div>
                             </div>
                         </div>
                         <div class="text-right shrink-0">
-                            <div class="text-xs font-extrabold text-[#D97706] font-mono">${r.rp} RP</div>
-                            <div class="text-[10px] font-bold text-[#557470]">${r.wins}W</div>
+                            <div class="text-xs font-extrabold font-mono" style="color:var(--arena-gold)">${rpFmt} RP</div>
+                            <div class="text-[10px] font-bold font-mono" style="color:var(--arena-ink-muted)">${Number(r.wins || 0)}W</div>
                         </div>
                     </div>
                 `;
@@ -612,9 +887,9 @@
         state.lbTab = tab === 'global' ? 'global' : 'tier';
         document.querySelectorAll('[data-lb-tab]').forEach((b) => {
             const active = b.dataset.lbTab === state.lbTab;
-            b.classList.toggle('bg-[#0D9488]', active);
-            b.classList.toggle('text-white', active);
-            b.classList.toggle('text-[#335450]', !active);
+            b.classList.add('arena-tab-btn');
+            b.classList.toggle('is-active', active);
+            b.setAttribute('aria-selected', String(active));
         });
         renderLeaderboard();
     }
@@ -632,48 +907,48 @@
         if (!body) return;
 
         if (!state.loggedIn) {
-            body.innerHTML = '<div class="text-center py-8 px-2 text-xs font-bold text-[#557470]">Đăng nhập để xem mã ID và kết bạn đấu Duo.</div>';
+            body.innerHTML = '<div class="text-center py-8 px-2 text-xs font-bold" style="color:var(--arena-ink-2)">Đăng nhập để xem mã ID và kết bạn đấu Duo.</div>';
             return;
         }
 
         const parts = [];
         if (incoming.length) {
-            parts.push(`<div class="space-y-1.5"><div class="text-[11px] font-extrabold text-amber-800">Lời mời kết bạn (${incoming.length})</div>${incoming.map((u) => `
-                <div class="rounded-xl p-2.5 bg-amber-50 border border-amber-400/40 flex items-center justify-between gap-2">
+            parts.push(`<div class="space-y-1.5"><div class="flex items-center justify-between"><span class="text-[11px] font-extrabold" style="color:var(--arena-gold)">Lời mời kết bạn</span><span class="arena-badge badge-gold font-mono">${incoming.length}</span></div>${incoming.map((u) => `
+                <div class="arena-subcard-accent rounded-xl p-2.5 flex items-center justify-between gap-2">
                     <div class="min-w-0">
-                        <div class="text-xs font-extrabold text-[#0F2926] truncate">${esc(u.displayName)} <span class="text-[#557470] font-mono">#${u.userId}</span></div>
-                        <div class="text-[10px] font-bold text-amber-800">${esc(u.divisionLabel)} · ${u.rp} RP</div>
+                        <div class="text-xs font-extrabold truncate" style="color:var(--arena-ink)">${esc(u.displayName)} <span class="font-mono" style="color:var(--arena-ink-muted)">#${u.userId}</span></div>
+                        <div class="text-[10px] font-bold font-mono" style="color:var(--arena-gold)">${esc(u.divisionLabel)} · ${Number(u.rp || 0).toLocaleString('en-US')} RP</div>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" onclick="window.IeltsArena.respondFriend(${u.userId}, true)" class="px-2 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[11px] font-extrabold">Nhận</button>
-                        <button type="button" onclick="window.IeltsArena.respondFriend(${u.userId}, false)" class="px-2 py-1 rounded-lg bg-[#E6F4F0] text-[#335450] text-[11px] font-extrabold">✕</button>
+                        <button type="button" onclick="window.IeltsArena.respondFriend(${Number(u.userId)}, true)" class="arena-btn-primary px-2.5 py-1 rounded-lg text-[11px] font-extrabold">Nhận</button>
+                        <button type="button" onclick="window.IeltsArena.respondFriend(${Number(u.userId)}, false)" class="arena-btn-secondary px-2 py-1 rounded-lg text-[11px] font-extrabold" aria-label="Từ chối lời mời">✕</button>
                     </div>
                 </div>
             `).join('')}</div>`);
         }
 
         if (friends.length) {
-            parts.push(`<div class="space-y-1.5"><div class="text-[11px] font-extrabold text-[#557470]">Danh sách bạn bè</div>${friends.map((u) => `
-                <div class="rounded-xl p-2.5 bg-[#F2FAF8] border border-[#CBE5DF] flex items-center justify-between gap-2">
+            parts.push(`<div class="space-y-1.5"><div class="text-[11px] font-extrabold" style="color:var(--arena-ink-2)">Danh sách bạn bè</div>${friends.map((u) => `
+                <div class="arena-subcard rounded-xl p-2.5 flex items-center justify-between gap-2">
                     <div class="flex items-center gap-2 min-w-0">
                         ${emblemSvg(u.rankKey, 28)}
                         <div class="min-w-0">
-                            <div class="text-xs font-extrabold text-[#0F2926] truncate">${esc(u.displayName)} <span class="text-[#64827E] font-mono">#${u.userId}</span></div>
-                            <div class="text-[10px] font-bold text-[#557470]">${esc(u.divisionLabel)} · ${u.rp} RP</div>
+                            <div class="text-xs font-extrabold truncate" style="color:var(--arena-ink)">${esc(u.displayName)} <span class="font-mono" style="color:var(--arena-ink-muted)">#${u.userId}</span></div>
+                            <div class="text-[10px] font-bold font-mono" style="color:var(--arena-ink-2)">${esc(u.divisionLabel)} · ${Number(u.rp || 0).toLocaleString('en-US')} RP</div>
                         </div>
                     </div>
                     <div class="flex items-center gap-1 shrink-0">
-                        <button type="button" onclick="window.IeltsArena.challengeFriend(${Number(u.userId)})" class="px-2 py-1 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-[10px] font-extrabold transition-colors">Thách đấu</button>
-                        <button type="button" onclick="window.IeltsArena.removeFriend(${u.userId})" title="Hủy kết bạn" aria-label="Hủy kết bạn" class="px-1.5 py-0.5 rounded text-[#64827E] hover:text-rose-700 text-xs font-extrabold">✕</button>
+                        <button type="button" onclick="window.IeltsArena.challengeFriend(${Number(u.userId)})" class="arena-btn-gold px-2.5 py-1 rounded-lg text-[10px] font-extrabold transition-colors">Thách đấu</button>
+                        <button type="button" onclick="window.IeltsArena.removeFriend(${Number(u.userId)})" title="Hủy kết bạn" aria-label="Hủy kết bạn" class="arena-btn-secondary px-1.5 py-0.5 rounded text-xs font-extrabold">✕</button>
                     </div>
                 </div>
             `).join('')}</div>`);
         } else if (!incoming.length) {
-            parts.push('<div class="text-center py-6 px-2 text-xs font-bold text-[#557470]">Chưa có bạn bè nào. Nhập mã ID ở trên để kết bạn!</div>');
+            parts.push('<div class="text-center py-6 px-2 text-xs font-bold" style="color:var(--arena-ink-2)">Chưa có bạn bè nào. Nhập mã ID ở trên để kết bạn!</div>');
         }
 
         if (outgoing.length) {
-            parts.push(`<div class="space-y-1 pt-1"><div class="text-[10px] font-bold text-[#64827E]">Đã gửi lời mời (${outgoing.length}): ${outgoing.map((u) => `#${u.userId}`).join(', ')}</div></div>`);
+            parts.push(`<div class="space-y-1 pt-1"><div class="text-[10px] font-bold font-mono" style="color:var(--arena-ink-muted)">Đã gửi lời mời (${outgoing.length}): ${outgoing.map((u) => `#${u.userId}`).join(', ')}</div></div>`);
         }
         body.innerHTML = parts.join('');
     }
@@ -795,18 +1070,18 @@
         if (!box) return;
         box.innerHTML = state.adminExams
             .map((ex) => `
-                <div class="rounded-xl p-3.5 bg-[#F2FAF8] border border-[#CBE5DF] flex flex-col justify-between gap-2.5">
+                <div class="arena-subcard rounded-xl p-3.5 flex flex-col justify-between gap-2.5">
                     <div>
                         <div class="flex items-center justify-between gap-2">
-                            <span class="text-[11px] font-extrabold text-[#D97706]">${esc(ex.rankLabel || '')} · Band ${esc(ex.bandTarget)}</span>
-                            <span class="text-[10px] font-mono text-[#557470]">${esc(ex.id)} · ${ex.totalQuestions} câu</span>
+                            <span class="arena-badge badge-gold">${esc(ex.rankLabel || '')} · Band ${esc(ex.bandTarget)}</span>
+                            <span class="text-[10px] font-mono" style="color:var(--arena-ink-muted)">${esc(ex.id)} · ${ex.totalQuestions} câu</span>
                         </div>
-                        <div class="text-xs sm:text-sm font-extrabold text-[#0F2926] mt-1">${esc(ex.title)}</div>
-                        <div class="text-[11px] text-[#557470] mt-0.5">${esc(ex.topic)} · ${ex.wordCount || 0} từ</div>
+                        <div class="text-xs sm:text-sm font-extrabold mt-1.5" style="color:var(--arena-ink)">${esc(ex.title)}</div>
+                        <div class="text-[11px] mt-0.5" style="color:var(--arena-ink-2)">${esc(ex.topic)} · ${ex.wordCount || 0} từ</div>
                     </div>
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="window.IeltsArena.closeAdminExamsModal(); window.IeltsArena.startMatch({ examId: '${esc(ex.id)}', mode: 'practice' })" class="flex-1 py-1.5 px-2.5 rounded-lg bg-[#D91B42] hover:bg-[#BE123C] text-white text-xs font-extrabold">Test đề</button>
-                        <button type="button" onclick="window.IeltsArena.openAdminExamEditor('${esc(ex.id)}')" class="flex-1 py-1.5 px-2.5 rounded-lg bg-[#E6F4F0] hover:bg-[#D1ECE5] border border-[#B6DCD3] text-[#1E3A38] text-xs font-extrabold">Sửa đề</button>
+                        <button type="button" onclick="window.IeltsArena.closeAdminExamsModal(); window.IeltsArena.startMatch({ examId: '${esc(ex.id)}', mode: 'practice' })" class="arena-btn-danger flex-1 py-1.5 px-2.5 rounded-lg text-xs font-extrabold">Test đề</button>
+                        <button type="button" onclick="window.IeltsArena.openAdminExamEditor('${esc(ex.id)}')" class="arena-btn-secondary flex-1 py-1.5 px-2.5 rounded-lg text-xs font-extrabold">Sửa đề</button>
                     </div>
                 </div>
             `)
@@ -874,11 +1149,19 @@
         }
     }
 
+    // ---- IN-MATCH READING ROOM & TACTICAL QUESTION RENDERERS ----
     function stopTimer() {
         if (state.timerHandle) {
             clearInterval(state.timerHandle);
             state.timerHandle = null;
         }
+    }
+
+    function setActiveQuestion(num) {
+        const total = state.exam ? state.exam.totalQuestions : 13;
+        const safeNum = Math.max(1, Math.min(total, Number(num) || 1));
+        state.activeQuestionNum = safeNum;
+        updateMatchProgressUI();
     }
 
     function updateMatchProgressUI() {
@@ -887,13 +1170,18 @@
         const cntEl = document.getElementById('arenaAnsweredCount');
         if (cntEl) cntEl.textContent = `${answered}/${total} câu`;
         for (let i = 1; i <= total; i++) {
+            const done = String(state.answers[i] || '').trim() !== '';
+            const isCur = Number(state.activeQuestionNum) === i;
+            const isLinked = state.highlights.some((h) => Number(h.linkedQ) === i);
             const pill = document.getElementById(`arenaNavQ_${i}`);
             if (pill) {
-                const done = String(state.answers[i] || '').trim() !== '';
-                pill.classList.toggle('bg-[#0D9488]', done);
-                pill.classList.toggle('text-white', done);
-                pill.classList.toggle('bg-neutral-100', !done);
-                pill.classList.toggle('text-neutral-600', !done);
+                pill.classList.toggle('is-answered', done);
+                pill.classList.toggle('is-current', isCur);
+                pill.classList.toggle('is-linked', isLinked);
+            }
+            const card = document.getElementById(`arenaQItem_${i}`);
+            if (card) {
+                card.classList.toggle('is-active', isCur);
             }
         }
     }
@@ -903,9 +1191,9 @@
         const escaped = esc(bodyMarkdown || '');
         const withInputs = escaped.replace(/\*\*(\d{1,2})\*\*\s*_+/g, (_, numStr) => {
             const n = Number(numStr);
-            return `<span class="inline-flex items-center gap-1 mx-0.5 align-baseline"><span class="px-1.5 py-0.5 rounded bg-[#E6F4F0] text-[#0F766E] text-[11px] font-extrabold">${n}</span><input type="text" id="arenaInput_${n}" data-qnum="${n}" oninput="window.IeltsArena.setAnswer(${n}, this.value)" autocomplete="off" spellcheck="false" placeholder="..." class="w-28 sm:w-32 px-2 py-0.5 rounded-lg border-2 border-[#B6DCD3] bg-white text-xs sm:text-sm font-extrabold text-[#0F2926] focus:outline-none focus:border-[#0D9488]"></span>`;
+            return `<span class="inline-flex items-center gap-1 mx-0.5 align-baseline"><span class="arena-badge badge-cyan font-mono">${n}</span><input type="text" id="arenaInput_${n}" data-qnum="${n}" onfocus="window.IeltsArena.setActiveQuestion(${n})" oninput="window.IeltsArena.setAnswer(${n}, this.value)" autocomplete="off" spellcheck="false" placeholder="..." class="arena-input w-28 sm:w-32 px-2.5 py-0.5 rounded-lg text-xs sm:text-sm font-extrabold"></span>`;
         });
-        const formatted = withInputs
+        return withInputs
             .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
             .replace(/\*(.+?)\*/g, '<i>$1</i>')
             .split('\n')
@@ -916,7 +1204,104 @@
                 return `<p class="leading-7 py-0.5">${t}</p>`;
             })
             .join('');
-        return formatted;
+    }
+
+    function renderQuestionNavigator(totalQuestions) {
+        const navEl = document.getElementById('arenaQuestionNav');
+        if (!navEl) return;
+        navEl.innerHTML = Array.from({ length: totalQuestions }, (_, idx) => {
+            const n = idx + 1;
+            return `<button type="button" id="arenaNavQ_${n}" onclick="window.IeltsArena.scrollToQuestion(${n})" class="arena-q-nav-pill w-7 h-7 rounded-lg text-xs font-extrabold font-mono transition-colors">${n}</button>`;
+        }).join('');
+    }
+
+    function renderQuestions(ex) {
+        const qBox = document.getElementById('arenaQuestionsBody');
+        if (!qBox || !ex) return;
+        qBox.innerHTML = (ex.questionGroups || [])
+            .map((g) => {
+                let inner = '';
+                if (g.type === 'gap') {
+                    const firstNum = g.questions && g.questions[0] ? g.questions[0].num : 1;
+                    inner = `<div id="arenaQGroup_${firstNum}" class="arena-q-card text-xs sm:text-sm rounded-2xl p-3.5">${renderGapBody(g.bodyMarkdown)}</div>`;
+                } else if (g.type === 'tfng' || g.type === 'ynng') {
+                    const opts = g.options || ['TRUE', 'FALSE', 'NOT GIVEN'];
+                    inner = (g.questions || [])
+                        .map((q) => {
+                            const isCur = Number(state.activeQuestionNum) === Number(q.num);
+                            const curVal = state.answers[q.num] || '';
+                            return `
+                            <div id="arenaQItem_${q.num}" onclick="window.IeltsArena.setActiveQuestion(${q.num})" class="arena-q-card ${isCur ? 'is-active' : ''} p-3.5 rounded-2xl space-y-2.5">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="text-xs sm:text-sm font-bold" style="color:var(--arena-ink)"><span class="font-extrabold font-mono mr-1.5" style="color:var(--arena-primary)">${q.num}.</span>${esc(q.prompt)}</div>
+                                    <span id="arenaQLinkSlot_${q.num}" class="shrink-0"></span>
+                                </div>
+                                <div class="flex flex-col gap-1.5">
+                                    ${opts
+                                        .map((opt) => {
+                                            const sel = curVal === opt;
+                                            return `<button type="button" data-qopt="${q.num}" data-val="${esc(opt)}" aria-pressed="${sel}" onclick="event.stopPropagation(); window.IeltsArena.pickOption(${q.num}, '${esc(opt)}')" class="arena-q-option ${sel ? 'is-selected' : ''} w-full text-left px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold transition-colors flex items-center gap-2.5"><span class="w-3.5 h-3.5 rounded-full border-2 border-current opacity-70 shrink-0"></span><span>${esc(opt)}</span></button>`;
+                                        })
+                                        .join('')}
+                                </div>
+                            </div>`;
+                        })
+                        .join('');
+                } else if (g.type === 'mcq') {
+                    inner = (g.questions || [])
+                        .map((q) => {
+                            const isCur = Number(state.activeQuestionNum) === Number(q.num);
+                            const curVal = state.answers[q.num] || '';
+                            return `
+                            <div id="arenaQItem_${q.num}" onclick="window.IeltsArena.setActiveQuestion(${q.num})" class="arena-q-card ${isCur ? 'is-active' : ''} p-3.5 rounded-2xl space-y-2">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="text-xs sm:text-sm font-bold" style="color:var(--arena-ink)"><span class="font-extrabold font-mono mr-1.5" style="color:var(--arena-primary)">${q.num}.</span>${esc(q.prompt)}</div>
+                                    <span id="arenaQLinkSlot_${q.num}" class="shrink-0"></span>
+                                </div>
+                                <div class="space-y-1.5">
+                                    ${(q.options || [])
+                                        .map((o) => {
+                                            const sel = curVal === o.key;
+                                            return `<button type="button" data-qopt="${q.num}" data-val="${esc(o.key)}" aria-pressed="${sel}" onclick="event.stopPropagation(); window.IeltsArena.pickOption(${q.num}, '${esc(o.key)}')" class="arena-q-option ${sel ? 'is-selected' : ''} w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition-colors"><b class="mr-1.5 font-mono">${esc(o.key)}.</b>${esc(o.text)}</button>`;
+                                        })
+                                        .join('')}
+                                </div>
+                            </div>`;
+                        })
+                        .join('');
+                } else if (g.type === 'matching') {
+                    const shared = g.sharedOptions || [];
+                    const refBox = shared.length
+                        ? `<div class="arena-subcard-accent p-3 rounded-2xl space-y-1 text-xs font-semibold" style="color:var(--arena-ink)">
+                               ${shared.map((o) => `<div><b class="font-mono" style="color:var(--arena-primary)">${esc(o.key)}.</b> ${esc(o.text)}</div>`).join('')}
+                           </div>`
+                        : '';
+                    const qRows = (g.questions || [])
+                        .map((q) => {
+                            const isCur = Number(state.activeQuestionNum) === Number(q.num);
+                            return `
+                            <div id="arenaQItem_${q.num}" onclick="window.IeltsArena.setActiveQuestion(${q.num})" class="arena-q-card ${isCur ? 'is-active' : ''} p-3 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div class="text-xs sm:text-sm font-bold" style="color:var(--arena-ink)"><span class="font-extrabold font-mono mr-1.5" style="color:var(--arena-primary)">${q.num}.</span>${esc(q.prompt)} <span id="arenaQLinkSlot_${q.num}" class="ml-1"></span></div>
+                                <select id="arenaSelect_${q.num}" onfocus="window.IeltsArena.setActiveQuestion(${q.num})" onchange="window.IeltsArena.setAnswer(${q.num}, this.value)" class="arena-input shrink-0 px-3 py-1.5 rounded-xl text-xs font-extrabold">
+                                    <option value="">-- Chọn --</option>
+                                    ${shared.map((o) => `<option value="${esc(o.key)}">${esc(o.key)}</option>`).join('')}
+                                </select>
+                            </div>`;
+                        })
+                        .join('');
+                    inner = refBox + qRows;
+                }
+                return `
+                    <div class="arena-q-group space-y-2.5">
+                        <div class="border-l-4 pl-2.5" style="border-color:var(--arena-primary)">
+                            <h4 class="text-xs sm:text-sm font-extrabold" style="color:var(--arena-ink)">${esc(g.heading)}</h4>
+                            ${g.instruction ? `<p class="text-[11px] font-semibold mt-0.5" style="color:var(--arena-ink-2)">${esc(g.instruction)}</p>` : ''}
+                        </div>
+                        <div class="space-y-2">${inner}</div>
+                    </div>
+                `;
+            })
+            .join('');
     }
 
     function renderMatchScreen() {
@@ -924,105 +1309,23 @@
         if (!ex) return;
 
         document.getElementById('arenaMatchTitle').textContent = `Đề ${String(ex.number).padStart(2, '0')}: ${ex.title}`;
-        document.getElementById('arenaMatchMeta').textContent = `${ex.rankLabel} · Band ${ex.bandTarget} · ${state.isRanked ? '⚔️ Đấu Rank' : '🎯 Luyện tập (0 RP)'} · Đối thủ: ${state.opponent?.name || 'Đối thủ'}`;
+        document.getElementById('arenaMatchMeta').textContent = `${ex.rankLabel} · Band ${ex.bandTarget} · ${state.isRanked ? 'Đấu Rank 1v1' : 'Tập luyện (0 RP)'} · Đối thủ: ${state.opponent?.name || 'Đối thủ'}`;
         document.getElementById('arenaTimerText').textContent = formatClock(state.timeLeftSec);
 
-        // Render Reading Passage (Left Pane)
+        // Render Reading Passage on Warm Academic Paper (#FAF8F3 -> dark stone ink #1C1917)
         const passageEl = document.getElementById('arenaPassageBody');
-        passageEl.innerHTML = ex.paragraphs
-            .map((p) => {
-                const safe = esc(p).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
-                return `<p class="mb-4 text-[#0F2926]">${safe}</p>`;
-            })
-            .join('');
+        if (passageEl) {
+            passageEl.innerHTML = (ex.paragraphs || [])
+                .map((p) => {
+                    const safe = esc(p).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\*(.+?)\*/g, '<i>$1</i>');
+                    return `<p class="mb-4 text-[#1C1917]">${safe}</p>`;
+                })
+                .join('');
+        }
         applyPassageFontSize();
 
-        // Render Question Navigator (1..13)
-        const navEl = document.getElementById('arenaQuestionNav');
-        navEl.innerHTML = Array.from({ length: ex.totalQuestions }, (_, idx) => {
-            const n = idx + 1;
-            return `<button type="button" id="arenaNavQ_${n}" onclick="window.IeltsArena.scrollToQuestion(${n})" class="w-7 h-7 rounded-lg bg-neutral-100 text-neutral-600 text-xs font-extrabold transition-colors">${n}</button>`;
-        }).join('');
-
-        // Render Question Groups (Right Pane)
-        const qBox = document.getElementById('arenaQuestionsBody');
-        qBox.innerHTML = ex.questionGroups
-            .map((g) => {
-                let inner = '';
-                if (g.type === 'gap') {
-                    inner = `<div id="arenaQGroup_${g.questions[0]?.num || 1}" class="text-xs sm:text-sm text-neutral-800 bg-neutral-50 rounded-2xl p-3.5 border border-neutral-200">${renderGapBody(g.bodyMarkdown)}</div>`;
-                } else if (g.type === 'tfng' || g.type === 'ynng') {
-                    const opts = g.options || ['TRUE', 'FALSE', 'NOT GIVEN'];
-                    inner = g.questions
-                        .map(
-                            (q) => `
-                            <div id="arenaQItem_${q.num}" class="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-2.5">
-                                <div class="flex items-start justify-between gap-2">
-                                    <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#0F766E] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)}</div>
-                                    <span id="arenaQLinkSlot_${q.num}" class="shrink-0"></span>
-                                </div>
-                                <div class="flex flex-col gap-1.5">
-                                    ${opts
-                                        .map(
-                                            (opt) => `<button type="button" data-qopt="${q.num}" data-val="${esc(opt)}" onclick="window.IeltsArena.pickOption(${q.num}, '${esc(opt)}')" class="w-full text-left px-3.5 py-2 rounded-xl border border-neutral-200 bg-white text-xs sm:text-sm font-extrabold text-neutral-700 hover:border-[#0D9488] transition-colors flex items-center gap-2.5"><span class="w-3.5 h-3.5 rounded-full border-2 border-current opacity-60 shrink-0"></span><span>${esc(opt)}</span></button>`
-                                        )
-                                        .join('')}
-                                </div>
-                            </div>`
-                        )
-                        .join('');
-                } else if (g.type === 'mcq') {
-                    inner = g.questions
-                        .map(
-                            (q) => `
-                            <div id="arenaQItem_${q.num}" class="p-3.5 rounded-2xl bg-neutral-50 border border-neutral-200 space-y-2">
-                                <div class="flex items-start justify-between gap-2">
-                                    <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#0F766E] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)}</div>
-                                    <span id="arenaQLinkSlot_${q.num}" class="shrink-0"></span>
-                                </div>
-                                <div class="space-y-1.5">
-                                    ${(q.options || [])
-                                        .map(
-                                            (o) => `<button type="button" data-qopt="${q.num}" data-val="${esc(o.key)}" onclick="window.IeltsArena.pickOption(${q.num}, '${esc(o.key)}')" class="w-full text-left px-3 py-2 rounded-xl border border-neutral-200 bg-white text-xs font-semibold text-neutral-700 hover:border-[#0D9488] transition-colors"><b class="mr-1.5">${esc(o.key)}.</b>${esc(o.text)}</button>`
-                                        )
-                                        .join('')}
-                                </div>
-                            </div>`
-                        )
-                        .join('');
-                } else if (g.type === 'matching') {
-                    const shared = g.sharedOptions || [];
-                    const refBox = shared.length
-                        ? `<div class="p-3 rounded-2xl bg-[#F2FAF8] border border-[#CBE5DF] space-y-1 text-xs font-semibold text-[#0F2926]">
-                               ${shared.map((o) => `<div><b class="text-[#0F766E]">${esc(o.key)}.</b> ${esc(o.text)}</div>`).join('')}
-                           </div>`
-                        : '';
-                    const qRows = g.questions
-                        .map(
-                            (q) => `
-                            <div id="arenaQItem_${q.num}" class="p-3 rounded-2xl bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <div class="text-xs sm:text-sm font-bold text-neutral-800"><span class="text-[#0F766E] font-extrabold mr-1">${q.num}.</span>${esc(q.prompt)} <span id="arenaQLinkSlot_${q.num}" class="ml-1"></span></div>
-                                <select id="arenaSelect_${q.num}" onchange="window.IeltsArena.setAnswer(${q.num}, this.value)" class="shrink-0 px-3 py-1.5 rounded-xl border-2 border-[#B6DCD3] bg-white text-xs font-extrabold text-[#0F2926] focus:outline-none focus:border-[#0D9488]">
-                                    <option value="">-- Chọn --</option>
-                                    ${shared.map((o) => `<option value="${esc(o.key)}">${esc(o.key)}</option>`).join('')}
-                                </select>
-                            </div>`
-                        )
-                        .join('');
-                    inner = refBox + qRows;
-                }
-                return `
-                    <div class="space-y-2.5">
-                        <div class="border-l-4 border-[#0D9488] pl-2.5">
-                            <h4 class="text-xs sm:text-sm font-extrabold text-neutral-900">${esc(g.heading)}</h4>
-                            ${g.instruction ? `<p class="text-[11px] font-semibold text-neutral-500 mt-0.5">${esc(g.instruction)}</p>` : ''}
-                        </div>
-                        <div class="space-y-2">${inner}</div>
-                    </div>
-                `;
-            })
-            .join('');
-
+        renderQuestionNavigator(ex.totalQuestions);
+        renderQuestions(ex);
         updateMatchProgressUI();
     }
 
@@ -1084,14 +1387,22 @@
         if (barEl) barEl.style.width = `${Math.min(100, Math.round((rem / 15) * 100))}%`;
         if (meSt) {
             meSt.textContent = info.myReady ? '✓ Đã sẵn sàng' : 'Chưa xác nhận';
-            meSt.className = `text-[11px] font-extrabold ${info.myReady ? 'text-emerald-700' : 'text-[#557470]'}`;
+            meSt.className = 'text-[11px] font-extrabold';
+            meSt.style.color = info.myReady ? 'var(--arena-emerald)' : 'var(--arena-ink-2)';
         }
         if (oppSt) {
             oppSt.textContent = info.opponentReady ? '✓ Đã sẵn sàng' : 'Đang chờ...';
-            oppSt.className = `text-[11px] font-extrabold ${info.opponentReady ? 'text-emerald-700' : 'text-[#557470]'}`;
+            oppSt.className = 'text-[11px] font-extrabold';
+            oppSt.style.color = info.opponentReady ? 'var(--arena-emerald)' : 'var(--arena-ink-2)';
         }
-        if (meSlot) meSlot.classList.toggle('border-emerald-400', Boolean(info.myReady));
-        if (oppSlot) oppSlot.classList.toggle('border-emerald-400', Boolean(info.opponentReady));
+        if (meSlot) {
+            meSlot.classList.add('arena-subcard');
+            meSlot.classList.toggle('arena-subcard-accent', Boolean(info.myReady));
+        }
+        if (oppSlot) {
+            oppSlot.classList.add('arena-subcard');
+            oppSlot.classList.toggle('arena-subcard-accent', Boolean(info.opponentReady));
+        }
         if (accBtn) {
             accBtn.disabled = Boolean(info.myReady);
             accBtn.textContent = info.myReady ? 'ĐÃ SẴN SÀNG ✓' : 'SẴN SÀNG';
@@ -1100,12 +1411,13 @@
 
     async function joinQueue(opts = {}) {
         stopQueuePolling();
+        const reqMode = opts.mode || (state.loggedIn ? (state.selectedLobbyMode || 'ranked') : 'practice');
         try {
             const res = await fetch('/api/arena/queue/join', {
                 method: 'POST',
                 credentials: 'same-origin',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ mode: opts.mode || 'ranked' }),
+                body: JSON.stringify({ mode: reqMode }),
             });
             const data = await res.json();
             if (!res.ok) {
@@ -1274,7 +1586,7 @@
             const el = document.getElementById('arenaTimerText');
             if (el) {
                 el.textContent = formatClock(state.timeLeftSec);
-                el.classList.toggle('text-rose-600', state.timeLeftSec <= 120);
+                el.classList.toggle('text-rose-500', state.timeLeftSec <= 120);
             }
             if (state.timeLeftSec <= 0) {
                 stopTimer();
@@ -1374,45 +1686,45 @@
         if (countEl) countEl.textContent = `${rows.length} trận`;
 
         if (!state.loggedIn) {
-            listEl.innerHTML = '<div class="text-center py-6 text-xs font-semibold text-[#557470]">Đăng nhập để lưu lịch sử đấu và xem lại giải thích từng đề.</div>';
+            listEl.innerHTML = '<div class="text-center py-6 text-xs font-semibold" style="color:var(--arena-ink-2)">Đăng nhập để lưu lịch sử đấu và xem lại giải thích từng đề.</div>';
             return;
         }
         if (!rows.length) {
-            listEl.innerHTML = '<div class="text-center py-6 text-xs font-semibold text-[#557470]">Chưa có trận đấu nào. Bấm "TÌM TRẬN RANK" để bắt đầu!</div>';
+            listEl.innerHTML = '<div class="text-center py-6 text-xs font-semibold" style="color:var(--arena-ink-2)">Chưa có trận đấu nào. Bấm "TÌM TRẬN NGAY" để bắt đầu!</div>';
             return;
         }
 
         const outcomeStyles = {
-            win: { label: 'THẮNG', cls: 'bg-emerald-50 text-emerald-800 border-emerald-400/40' },
-            tie_win: { label: 'THẮNG HÒA', cls: 'bg-teal-50 text-[#0F766E] border-teal-300' },
-            draw: { label: 'HÒA', cls: 'bg-amber-50 text-amber-800 border-amber-400/40' },
-            tie_loss: { label: 'THUA HÒA', cls: 'bg-orange-500/15 text-orange-300 border-orange-400/40' },
-            loss: { label: 'THUA', cls: 'bg-rose-500/15 text-rose-700 border-rose-400/40' },
+            win: { label: 'THẮNG', cls: 'arena-badge badge-emerald' },
+            tie_win: { label: 'THẮNG HÒA', cls: 'arena-badge badge-cyan' },
+            draw: { label: 'HÒA', cls: 'arena-badge badge-gold' },
+            tie_loss: { label: 'THUA HÒA', cls: 'arena-badge badge-crimson' },
+            loss: { label: 'THUA', cls: 'arena-badge badge-crimson' },
         };
 
         listEl.innerHTML = rows.map((m) => {
-            const st = outcomeStyles[m.outcome] || { label: 'XONG', cls: 'bg-slate-700/40 text-[#335450] border-slate-600' };
+            const st = outcomeStyles[m.outcome] || { label: 'XONG', cls: 'arena-badge badge-muted' };
             const rpDelta = Number(m.rpDelta || 0);
-            const rpStr = m.isRanked ? `${rpDelta > 0 ? '+' : ''}${rpDelta} RP` : 'Luyện tập';
-            const rpCls = rpDelta > 0 ? 'text-emerald-700' : (rpDelta < 0 ? 'text-rose-700' : 'text-[#557470]');
+            const rpStr = m.isRanked ? `${rpDelta > 0 ? '+' : ''}${rpDelta} RP` : 'Tập luyện';
+            const rpTone = rpDelta > 0 ? 'var(--arena-emerald)' : (rpDelta < 0 ? 'var(--arena-crimson)' : 'var(--arena-ink-2)');
             const title = m.examTitle || m.examId || 'Đề Reading';
             return `
-                <div class="p-3 rounded-xl bg-[#F2FAF8] border border-[#CBE5DF] hover:border-[#0D9488] transition flex flex-wrap items-center justify-between gap-2.5 text-left">
+                <div class="arena-subcard p-3 rounded-xl flex flex-wrap items-center justify-between gap-2.5 text-left">
                     <div class="min-w-0 flex-1 space-y-1">
                         <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="px-2 py-0.5 rounded border text-[10px] font-extrabold ${st.cls}">${st.label}</span>
-                            <span class="text-xs font-extrabold text-[#0F2926] truncate">${esc(title)}</span>
-                            ${m.bandTarget ? `<span class="text-[10px] font-bold text-[#0F766E] font-mono">Band ${esc(m.bandTarget)}</span>` : ''}
+                            <span class="${st.cls}">${st.label}</span>
+                            <span class="text-xs font-extrabold truncate" style="color:var(--arena-ink)">${esc(title)}</span>
+                            ${m.bandTarget ? `<span class="arena-badge badge-cyan font-mono">Band ${esc(m.bandTarget)}</span>` : ''}
                         </div>
-                        <div class="text-[11px] font-semibold text-[#557470] flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
-                            <span>Điểm: <b class="text-[#0F2926] font-mono">${m.correctCount}/${m.totalQuestions}</b> vs ${esc(m.ghostName || 'Đối thủ')} (${m.ghostCorrect}/${m.totalQuestions})</span>
+                        <div class="text-[11px] font-semibold flex flex-wrap items-center gap-x-2.5 gap-y-0.5" style="color:var(--arena-ink-2)">
+                            <span>Điểm: <b class="font-mono" style="color:var(--arena-ink)">${m.correctCount}/${m.totalQuestions}</b> vs ${esc(m.ghostName || 'Đối thủ')} (${m.ghostCorrect}/${m.totalQuestions})</span>
                             <span class="font-mono">${formatClock(m.durationSec)}</span>
-                            <span class="font-extrabold font-mono ${rpCls}">${rpStr}</span>
+                            <span class="font-extrabold font-mono" style="color:${rpTone}">${rpStr}</span>
                             <span>${formatDateShort(m.submittedAt)}</span>
                         </div>
                     </div>
                     <button type="button" onclick="window.IeltsArena.openMatchReview(${Number(m.id)})"
-                        class="px-3 py-1.5 rounded-lg bg-[#E6F4F0] hover:bg-[#0D9488] text-[#0F766E] hover:text-white border border-[#B6DCD3] text-[11px] font-extrabold transition shrink-0">
+                        class="arena-btn-secondary px-3 py-1.5 rounded-lg text-[11px] font-extrabold transition shrink-0">
                         Xem lại &amp; Giải thích
                     </button>
                 </div>
@@ -1448,9 +1760,10 @@
             titleEl.textContent = exam && exam.title ? `Bài đọc: ${exam.title}` : 'Bài đọc gốc';
         }
         if (!paras.length) {
-            bodyEl.innerHTML = '<p class="text-xs text-[#557470]">Không có dữ liệu bài đọc cho trận này.</p>';
+            bodyEl.innerHTML = '<p class="text-xs text-[#57534E]">Không có dữ liệu bài đọc cho trận này.</p>';
             return;
         }
+        // Rendered inside #arenaResPassagePane (warm #FAF8F3 academic reading paper)
         bodyEl.innerHTML = paras.map((p, idx) => {
             const isTarget = highlightParaIdx === idx;
             let htmlText = esc(p);
@@ -1459,20 +1772,20 @@
                 if (escapedQuote && htmlText.includes(escapedQuote)) {
                     htmlText = htmlText.replace(
                         escapedQuote,
-                        `<mark class="bg-[#0D9488] text-white font-bold px-1 rounded">${escapedQuote}</mark>`
+                        `<mark class="arena-hl arena-hl-yellow font-bold px-1 rounded">${escapedQuote}</mark>`
                     );
                 }
             }
             return `
-                <div id="arenaResPara_${idx}" class="p-3.5 rounded-xl border transition ${isTarget ? 'border-[#0D9488] bg-amber-50 ring-2 ring-teal-400/40' : 'border-[#CBE5DF] bg-[#F2FAF8]'}">
-                    <div class="text-[10px] font-extrabold uppercase tracking-wider ${isTarget ? 'text-[#D97706]' : 'text-[#557470]'} mb-1">Đoạn ${idx + 1}</div>
-                    <p class="leading-relaxed">${htmlText}</p>
+                <div id="arenaResPara_${idx}" class="p-3.5 rounded-xl border transition ${isTarget ? 'border-amber-500 bg-amber-100/75 ring-2 ring-amber-400/50' : 'border-[#D6D0C4] bg-[#F5F1E8]'}">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider ${isTarget ? 'text-amber-900' : 'text-[#57534E]'} mb-1">Đoạn ${idx + 1}</div>
+                    <p class="leading-relaxed text-[#1C1917]">${htmlText}</p>
                 </div>
             `;
         }).join('');
     }
 
-    function renderReviewDetailsList() {
+    function renderReviewList() {
         const reviewEl = document.getElementById('arenaResReviewList');
         const headingEl = document.getElementById('arenaResReviewHeading');
         if (!reviewEl) return;
@@ -1492,40 +1805,40 @@
 
         document.querySelectorAll('[data-review-filter]').forEach((btn) => {
             const active = btn.getAttribute('data-review-filter') === filter;
-            btn.className = active
-                ? 'px-2.5 py-1 rounded-lg bg-[#0D9488] text-white text-[11px] font-extrabold'
-                : 'px-2.5 py-1 rounded-lg bg-[#E6F4F0] text-[#335450] border border-[#B6DCD3] text-[11px] font-extrabold';
+            btn.classList.add('arena-tab-btn');
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-pressed', String(active));
         });
 
         if (!filtered.length) {
-            reviewEl.innerHTML = `<div class="text-center py-6 text-xs font-bold text-[#557470]">${filter === 'wrong' ? 'Tuyệt vời! Bạn không sai câu nào trong đề này.' : 'Không có câu nào trong mục lọc này.'}</div>`;
+            reviewEl.innerHTML = `<div class="text-center py-6 text-xs font-bold" style="color:var(--arena-ink-2)">${filter === 'wrong' ? 'Tuyệt vời! Bạn không sai câu nào trong đề này.' : 'Không có câu nào trong mục lọc này.'}</div>`;
             return;
         }
 
         reviewEl.innerHTML = filtered.map((d) => {
             const badge = d.isCorrect
-                ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-400/50 text-emerald-800 text-[11px] font-extrabold">✓ Đúng</span>'
-                : '<span class="px-2 py-0.5 rounded-full bg-rose-100 border border-rose-400/50 text-rose-700 text-[11px] font-extrabold">✕ Sai</span>';
+                ? '<span class="arena-badge badge-emerald">✓ Đúng</span>'
+                : '<span class="arena-badge badge-crimson">✕ Sai</span>';
             const hasEvidence = d.evidenceParagraphIndex !== null && d.evidenceParagraphIndex !== undefined;
             const evidenceBtn = hasEvidence
-                ? `<button type="button" onclick="window.IeltsArena.jumpToEvidence(${Number(d.num)})" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 border border-teal-300 text-[#0F766E] text-[11px] font-extrabold transition">Xem dẫn chứng (${esc(d.evidenceParagraphLabel || ('Đoạn ' + (Number(d.evidenceParagraphIndex) + 1)))})</button>`
+                ? `<button type="button" onclick="window.IeltsArena.jumpToEvidence(${Number(d.num)})" class="arena-btn-secondary px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition">Xem dẫn chứng (${esc(d.evidenceParagraphLabel || ('Đoạn ' + (Number(d.evidenceParagraphIndex) + 1)))})</button>`
                 : '';
             return `
-                <div id="arenaResQ_${Number(d.num)}" class="p-4 rounded-xl border ${d.isCorrect ? 'border-emerald-500/35 bg-emerald-50/70' : 'border-rose-500/40 bg-rose-50/70'} space-y-2 text-left">
+                <div id="arenaResQ_${Number(d.num)}" class="arena-review-card ${d.isCorrect ? 'is-correct' : 'is-wrong'} p-4 rounded-xl space-y-2 text-left">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
-                            <span class="text-xs font-extrabold text-[#0F2926] font-mono">Câu ${d.num}</span>
+                            <span class="text-xs font-extrabold font-mono" style="color:var(--arena-ink)">Câu ${d.num}</span>
                             ${badge}
                         </div>
                         ${evidenceBtn}
                     </div>
-                    ${d.questionPrompt ? `<div class="text-xs font-semibold text-[#1E3A38] leading-snug">${esc(d.questionPrompt)}</div>` : ''}
-                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold bg-[#F2FAF8] border border-[#CBE5DF] rounded-lg px-3 py-2">
-                        <span class="text-[#557470]">Bạn chọn: <b class="${d.isCorrect ? 'text-emerald-800' : 'text-rose-700'}">${esc(d.userAnswer || '(bỏ trống)')}</b></span>
-                        <span class="text-[#557470]">Đáp án chuẩn: <b class="text-[#D97706]">${esc(d.correctAnswer)}</b></span>
+                    ${d.questionPrompt ? `<div class="text-xs font-semibold leading-snug" style="color:var(--arena-ink)">${esc(d.questionPrompt)}</div>` : ''}
+                    <div class="arena-subcard flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold rounded-lg px-3 py-2">
+                        <span style="color:var(--arena-ink-2)">Bạn chọn: <b class="font-mono" style="color:${d.isCorrect ? 'var(--arena-emerald)' : 'var(--arena-crimson)'}">${esc(d.userAnswer || '(bỏ trống)')}</b></span>
+                        <span style="color:var(--arena-ink-2)">Đáp án chuẩn: <b class="font-mono" style="color:var(--arena-gold)">${esc(d.correctAnswer)}</b></span>
                     </div>
-                    ${d.explanationVi ? `<div class="text-xs text-[#1E3A38] leading-relaxed"><span class="font-extrabold text-[#D97706]">Giải thích:</span> ${esc(d.explanationVi)}</div>` : ''}
-                    ${d.evidenceQuote ? `<div class="text-[11px] text-[#0F5C56] bg-teal-50 border-l-2 border-[#0D9488] px-3 py-1.5 rounded-r-lg italic">“${esc(d.evidenceQuote)}”</div>` : ''}
+                    ${d.explanationVi ? `<div class="text-xs leading-relaxed" style="color:var(--arena-ink-2)"><span class="font-extrabold" style="color:var(--arena-gold)">Giải thích:</span> ${esc(d.explanationVi)}</div>` : ''}
+                    ${d.evidenceQuote ? `<div class="arena-subcard-accent text-[11px] border-l-2 px-3 py-1.5 rounded-r-lg italic" style="border-left-color:var(--arena-primary);color:var(--arena-ink)">“${esc(d.evidenceQuote)}”</div>` : ''}
                 </div>
             `;
         }).join('');
@@ -1587,15 +1900,15 @@
         }
         box.innerHTML = active.map((b) => {
             const pct = Math.round((b.correct / b.total) * 100);
-            const tone = pct >= 80
-                ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+            const badgeCls = pct >= 80
+                ? 'badge-emerald'
                 : pct >= 50
-                    ? 'bg-amber-50 border-amber-300 text-amber-800'
-                    : 'bg-rose-50 border-rose-300 text-rose-700';
+                    ? 'badge-gold'
+                    : 'badge-crimson';
             return `
-                <div class="px-3 py-2 rounded-xl border ${tone} flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-extrabold truncate">${esc(b.label)}</span>
-                    <span class="text-xs font-extrabold font-mono shrink-0">${b.correct}/${b.total} (${pct}%)</span>
+                <div class="arena-subcard px-3 py-2 rounded-xl flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold truncate" style="color:var(--arena-ink)">${esc(b.label)}</span>
+                    <span class="arena-badge ${badgeCls} font-mono shrink-0">${b.correct}/${b.total} (${pct}%)</span>
                 </div>
             `;
         }).join('');
@@ -1604,7 +1917,7 @@
 
     function setReviewFilter(mode) {
         state.reviewFilter = mode || 'all';
-        renderReviewDetailsList();
+        renderReviewList();
     }
 
     function renderResultScreen(data, opts = {}) {
@@ -1620,13 +1933,13 @@
         state.reviewFilter = 'all';
 
         const outcomeMeta = {
-            win: { title: 'CHIẾN THẮNG!', cls: 'text-emerald-700' },
-            tie_win: { title: 'THẮNG HÒA NHỜ TỐC ĐỘ!', cls: 'text-[#0F766E]' },
-            draw: { title: 'HÒA TUYỆT ĐỐI', cls: 'text-amber-700' },
-            tie_loss: { title: 'THUA HÒA DO THỜI GIAN', cls: 'text-orange-700' },
-            loss: { title: 'THẤT BẠI', cls: 'text-rose-700' },
-            pending: { title: 'ĐÃ NỘP BÀI · ĐANG CHỜ ĐỐI THỦ...', cls: 'text-[#0D9488]' },
-        }[out.outcome] || { title: 'HOÀN THÀNH', cls: 'text-[#0F2926]' };
+            win: { title: 'CHIẾN THẮNG!', cls: 'text-emerald-400 drop-shadow-[0_0_22px_rgba(16,185,129,0.55)]' },
+            tie_win: { title: 'THẮNG HÒA NHỜ TỐC ĐỘ!', cls: 'text-amber-300 drop-shadow-[0_0_20px_rgba(245,158,11,0.5)]' },
+            draw: { title: 'HÒA TUYỆT ĐỐI', cls: 'text-sky-300 drop-shadow-[0_0_18px_rgba(56,189,248,0.45)]' },
+            tie_loss: { title: 'THUA HÒA DO THỜI GIAN', cls: 'text-rose-400 drop-shadow-[0_0_18px_rgba(255,70,85,0.45)]' },
+            loss: { title: 'THẤT BẠI', cls: 'text-rose-500 drop-shadow-[0_0_22px_rgba(255,59,92,0.55)]' },
+            pending: { title: 'ĐÃ NỘP BÀI · ĐANG CHỜ ĐỐI THỦ...', cls: 'text-sky-300 drop-shadow-[0_0_18px_rgba(56,189,248,0.45)]' },
+        }[out.outcome] || { title: 'HOÀN THÀNH', cls: 'arena-rank-title-gold' };
 
         state.pendingOpponent = Boolean(data.pendingOpponent);
         if (!state.pendingOpponent) {
@@ -1651,13 +1964,14 @@
             }
         }
 
+        applyRankAtmosphere(rank.key || 'bronze');
         const resEmblem = document.getElementById('arenaResEmblem');
-        if (resEmblem) resEmblem.innerHTML = emblemSvg(rank.key || 'bronze', 92);
+        if (resEmblem) resEmblem.innerHTML = emblemSvg(rank.key || 'bronze', 96);
 
         const titleEl = document.getElementById('arenaResTitle');
         if (titleEl) {
             titleEl.textContent = opts.fromHistory ? `XEM LẠI · ${outcomeMeta.title}` : outcomeMeta.title;
-            titleEl.className = `text-2xl sm:text-3xl font-extrabold ${outcomeMeta.cls}`;
+            titleEl.className = `text-2xl sm:text-3xl font-extrabold tracking-wide ${outcomeMeta.cls}`;
         }
 
         const examMetaEl = document.getElementById('arenaResExamMeta');
@@ -1676,7 +1990,7 @@
             if (out.antiFarmCapped) rpParts.push('giới hạn chống farm đề dưới bậc');
             if (out.tabPenaltyApplied) rpParts.push('giảm 50% do chuyển tab nhiều');
         } else {
-            rpParts.push('Chế độ Luyện tập (0 RP)');
+            rpParts.push('Chế độ Tập luyện (0 RP)');
         }
         document.getElementById('arenaResRpSummary').textContent = `${rpParts.join(' · ')} · Band trận này: ${Number(data.matchBand || 5.0).toFixed(1)} · Bậc hiện tại: ${rank.divisionLabel || rank.label}`;
 
@@ -1693,9 +2007,10 @@
         hideBackToQBtn();
         renderReviewPassage(exam, null, '');
         renderTypeBreakdown(g.details || []);
-        renderReviewDetailsList();
+        renderReviewList();
     }
 
+    // ---- 4-COLOR HIGHLIGHTER & WARM PAPER NOTES ----
     function hideSelectionPopover() {
         const pop = document.getElementById('arenaSelectionPopover');
         if (pop) pop.classList.add('hidden');
@@ -1761,6 +2076,7 @@
 
         let note = '';
         let linkedQ = null;
+        const maxQ = state.exam ? state.exam.totalQuestions : 13;
         if (askNote) {
             const input = await openArenaDialog({
                 mode: 'prompt',
@@ -1777,14 +2093,14 @@
                 mode: 'prompt',
                 inputType: 'number',
                 min: 1,
-                max: 13,
+                max: maxQ,
                 title: 'Gắn liên kết câu hỏi',
-                message: 'Nhập số thứ tự câu hỏi muốn gắn (1–13):',
+                message: `Nhập số thứ tự câu hỏi muốn gắn (1–${maxQ}):`,
                 defaultValue: String(state.activeQuestionNum || 1),
                 confirmText: 'Gắn câu',
             });
             const qNum = Number(qRaw);
-            if (qRaw !== null && Number.isInteger(qNum) && qNum >= 1 && qNum <= 13) linkedQ = qNum;
+            if (qRaw !== null && Number.isInteger(qNum) && qNum >= 1 && qNum <= maxQ) linkedQ = qNum;
         }
 
         const item = { id: hlId, color, text: info.text.slice(0, 140), note, linkedQ };
@@ -1797,6 +2113,7 @@
     async function editHighlightItem(hlId) {
         const item = state.highlights.find((h) => h.id === hlId);
         if (!item) return;
+        const maxQ = state.exam ? state.exam.totalQuestions : 13;
         const action = await openArenaDialog({
             mode: 'prompt',
             title: 'Chỉnh sửa đoạn đánh dấu',
@@ -1814,7 +2131,7 @@
         const mLink = trimmed.match(/^#(\d{1,2})$/);
         if (mLink) {
             const qNum = Number(mLink[1]);
-            if (qNum >= 1 && qNum <= 13) {
+            if (qNum >= 1 && qNum <= maxQ) {
                 item.linkedQ = qNum;
                 syncHighlightBadges();
                 renderNotesPanel();
@@ -1844,8 +2161,8 @@
 
     function flashElement(el) {
         if (!el) return;
-        el.classList.add('arena-flash-ring');
-        setTimeout(() => el.classList.remove('arena-flash-ring'), 1200);
+        el.classList.add('arena-flash-ring', 'arena-flash-target');
+        setTimeout(() => el.classList.remove('arena-flash-ring', 'arena-flash-target'), 1200);
     }
 
     function jumpToHighlight(hlId) {
@@ -1857,7 +2174,6 @@
     }
 
     function syncHighlightBadges() {
-        // Update tooltips on marks
         state.highlights.forEach((h) => {
             const tip = [
                 h.linkedQ ? `Liên kết Câu ${h.linkedQ}` : '',
@@ -1866,20 +2182,22 @@
             ].filter(Boolean).join(' · ');
             document.querySelectorAll(`mark[data-hl-id="${h.id}"]`).forEach((m) => {
                 m.title = tip;
+                m.classList.toggle('has-note', Boolean(h.note));
             });
         });
 
-        // Update arrow link badges on Questions (1..13)
-        for (let q = 1; q <= 13; q++) {
+        const total = state.exam ? state.exam.totalQuestions : 13;
+        for (let q = 1; q <= total; q++) {
             const slot = document.getElementById(`arenaQLinkSlot_${q}`);
             if (!slot) continue;
-            const linked = state.highlights.find((h) => h.linkedQ === q);
+            const linked = state.highlights.find((h) => Number(h.linkedQ) === q);
             if (linked) {
-                slot.innerHTML = `<button type="button" onclick="window.IeltsArena.jumpToHighlight('${esc(linked.id)}')" title="Nhảy tới đoạn đã đánh dấu trong bài đọc" class="px-2 py-0.5 rounded-full bg-sky-100 hover:bg-sky-200 text-sky-800 text-[10px] font-extrabold">← Đoạn đánh dấu</button>`;
+                slot.innerHTML = `<button type="button" onclick="event.stopPropagation(); window.IeltsArena.jumpToHighlight('${esc(linked.id)}')" title="Nhảy tới đoạn đã đánh dấu trong bài đọc" class="arena-badge badge-cyan cursor-pointer">← Đoạn đánh dấu</button>`;
             } else {
                 slot.innerHTML = '';
             }
         }
+        updateMatchProgressUI();
     }
 
     function renderNotesPanel() {
@@ -1895,24 +2213,25 @@
         }
         panel.classList.remove('hidden');
         const colorDot = { yellow: '#fef08a', green: '#bbf7d0', blue: '#bfdbfe', pink: '#fbcfe8' };
+        // Sits on the warm #FAF8F3 academic paper pane -> dark stone #1C1917 / #57534E ink
         list.innerHTML = state.highlights
             .map((h) => {
                 const linkBtn = h.linkedQ
-                    ? `<button type="button" onclick="window.IeltsArena.scrollToQuestion(${h.linkedQ})" class="px-2 py-0.5 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-900 text-[10px] font-extrabold">→ Câu ${h.linkedQ}</button>`
-                    : `<button type="button" onclick="window.IeltsArena.linkHighlightToQuestion('${esc(h.id)}')" class="px-2 py-0.5 rounded-full bg-neutral-100 hover:bg-neutral-200 text-neutral-600 text-[10px] font-bold">↗ Gắn câu</button>`;
+                    ? `<button type="button" onclick="window.IeltsArena.scrollToQuestion(${Number(h.linkedQ)})" class="px-2 py-0.5 rounded-full bg-amber-200/80 hover:bg-amber-300/80 border border-amber-500/40 text-amber-950 text-[10px] font-extrabold">→ Câu ${Number(h.linkedQ)}</button>`
+                    : `<button type="button" onclick="window.IeltsArena.linkHighlightToQuestion('${esc(h.id)}')" class="px-2 py-0.5 rounded-full bg-[#EFECE4] hover:bg-[#E5E0D4] border border-[#D6D0C4] text-[#57534E] text-[10px] font-bold">↗ Gắn câu</button>`;
                 return `
-                    <div class="p-2.5 rounded-xl bg-neutral-50 border border-neutral-200 flex items-start justify-between gap-2 text-xs">
+                    <div class="arena-paper-note p-2.5 rounded-xl flex items-start justify-between gap-2 text-xs">
                         <div class="min-w-0 space-y-0.5 cursor-pointer" onclick="window.IeltsArena.jumpToHighlight('${esc(h.id)}')">
                             <div class="flex items-center gap-1.5">
-                                <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-neutral-400/50" style="background:${colorDot[h.color] || '#fef08a'}"></span>
-                                <span class="font-bold text-neutral-800 truncate">"${esc(h.text)}"</span>
+                                <span class="w-2.5 h-2.5 rounded-full shrink-0 border border-stone-500/50" style="background:${colorDot[h.color] || '#fef08a'}"></span>
+                                <span class="font-bold text-[#1C1917] truncate">"${esc(h.text)}"</span>
                             </div>
-                            ${h.note ? `<div class="text-[11px] font-semibold text-neutral-600 pl-4">📝 ${esc(h.note)}</div>` : ''}
+                            ${h.note ? `<div class="text-[11px] font-semibold text-[#57534E] pl-4">${esc(h.note)}</div>` : ''}
                         </div>
                         <div class="flex items-center gap-1 shrink-0">
                             ${linkBtn}
-                            <button type="button" onclick="window.IeltsArena.editHighlightItem('${esc(h.id)}')" class="px-1.5 py-0.5 rounded bg-white border border-neutral-200 text-[10px] font-bold text-neutral-600">Sửa</button>
-                            <button type="button" onclick="window.IeltsArena.removeHighlight('${esc(h.id)}')" class="px-1.5 py-0.5 rounded bg-white border border-rose-200 text-[10px] font-bold text-rose-600">×</button>
+                            <button type="button" onclick="window.IeltsArena.editHighlightItem('${esc(h.id)}')" class="px-1.5 py-0.5 rounded bg-[#EFECE4] hover:bg-[#E5E0D4] border border-[#D6D0C4] text-[10px] font-bold text-[#1C1917]">Sửa</button>
+                            <button type="button" onclick="window.IeltsArena.removeHighlight('${esc(h.id)}')" class="px-1.5 py-0.5 rounded bg-rose-100 hover:bg-rose-200 border border-rose-300 text-[10px] font-bold text-rose-800" aria-label="Xóa đánh dấu">×</button>
                         </div>
                     </div>
                 `;
@@ -1987,7 +2306,7 @@
             deckList = window.vocabDeck;
         } else {
             try {
-                const raw = localStorage.getItem('vocabDaily_deck');
+                const raw = localStorage.getItem(DECK_STORAGE_KEY);
                 const parsed = raw ? JSON.parse(raw) : [];
                 deckList = Array.isArray(parsed) ? parsed : [];
             } catch (e) {
@@ -2016,7 +2335,7 @@
 
         const meaning = meaningRaw.trim() || `Từ lưu từ Đấu trường IELTS (${state.exam ? state.exam.title : 'Reading'})`;
         const nextId = deckList.reduce((m, w) => Math.max(m, Number(w.id) || 0), 0) + 1;
-        deckList.unshift({
+        const newEntry = {
             id: nextId,
             word: clean,
             pos: 'n',
@@ -2031,23 +2350,60 @@
             wrongCount: 0,
             reviewCount: 0,
             addedAt: Date.now(),
-        });
+        };
+        deckList.unshift(newEntry);
 
         if (useWindowDeck) {
             if (typeof window.saveDeckToStorage === 'function') window.saveDeckToStorage();
             toast(`Đã lưu "${clean}" vào Sổ tay (Cấp 0)!`, 'success');
         } else {
             try {
-                localStorage.setItem('vocabDaily_deck', JSON.stringify(deckList));
+                localStorage.setItem(DECK_STORAGE_KEY, JSON.stringify(deckList));
                 toast(`Đã lưu "${clean}" vào Sổ tay (Cấp 0)!`, 'success');
             } catch (e) {
                 toast('Không thể lưu từ vào bộ nhớ trình duyệt.', 'error');
+                return;
+            }
+            if (state.loggedIn) {
+                try {
+                    const stRes = await fetch('/api/vocab/state', { credentials: 'same-origin', cache: 'no-store' });
+                    if (stRes.ok) {
+                        const stData = await stRes.json();
+                        const remoteState = (stData && stData.state && typeof stData.state === 'object') ? stData.state : {};
+                        const remoteDeck = Array.isArray(remoteState.deck) ? remoteState.deck : null;
+                        if (remoteDeck && remoteDeck.length > 0) {
+                            if (!remoteDeck.some((w) => String(w.word || '').toLowerCase() === clean.toLowerCase())) {
+                                const rNextId = remoteDeck.reduce((m, w) => Math.max(m, Number(w.id) || 0), 0) + 1;
+                                const mergedDeck = [{ ...newEntry, id: rNextId }, ...remoteDeck];
+                                try {
+                                    localStorage.setItem(DECK_STORAGE_KEY, JSON.stringify(mergedDeck));
+                                } catch (e) {}
+                                await fetch('/api/vocab/state', {
+                                    method: 'PUT',
+                                    credentials: 'same-origin',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ ...remoteState, deck: mergedDeck }),
+                                });
+                            }
+                        } else {
+                            await fetch('/api/vocab/state', {
+                                method: 'PUT',
+                                credentials: 'same-origin',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ ...remoteState, deck: deckList }),
+                            });
+                        }
+                    }
+                } catch (e) {}
             }
         }
     }
 
     document.addEventListener('DOMContentLoaded', () => {
         initArenaTheme();
+        if (state.pendingInviteId) {
+            switchRightTab('friends');
+        }
         if (document.getElementById('arenaHeroEmblem')) {
             setView('arenaLobbyView');
             loadProfile();
@@ -2084,22 +2440,22 @@
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        // Tactical dark backdrop
-        ctx.fillStyle = '#080A0F';
+        // Tactical obsidian-navy esports backdrop
+        ctx.fillStyle = '#070B14';
         ctx.fillRect(0, 0, 1200, 630);
         const grad = ctx.createRadialGradient(310, 315, 20, 310, 315, 360);
-        grad.addColorStop(0, meta.glow || 'rgba(13, 148, 136, 0.35)');
-        grad.addColorStop(1, 'rgba(8, 10, 15, 0)');
+        grad.addColorStop(0, meta.glow || 'rgba(56, 189, 248, 0.4)');
+        grad.addColorStop(1, 'rgba(7, 11, 20, 0)');
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, 1200, 630);
 
         // Border frame
-        ctx.strokeStyle = meta.color || '#0D9488';
+        ctx.strokeStyle = meta.color || '#38BDF8';
         ctx.lineWidth = 4;
         ctx.strokeRect(24, 24, 1152, 582);
 
         // Right-side typography
-        ctx.fillStyle = '#14B8A6';
+        ctx.fillStyle = '#38BDF8';
         ctx.font = '800 24px sans-serif';
         ctx.fillText('VOCABDAILY · IELTS READING ARENA', 540, 140);
 
@@ -2107,21 +2463,21 @@
         ctx.font = '800 72px sans-serif';
         ctx.fillText(fullRankName, 540, 235);
 
-        ctx.fillStyle = meta.color || '#D97706';
+        ctx.fillStyle = meta.color || '#F59E0B';
         ctx.font = '800 42px monospace';
-        ctx.fillText(`${prof.rp || 0} RP   ·   BAND ${Number(prof.bandEstimate || 5.0).toFixed(1)}`, 540, 310);
+        ctx.fillText(`${Number(prof.rp || 0).toLocaleString('en-US')} RP   ·   BAND ${Number(prof.bandEstimate || 5.0).toFixed(1)}`, 540, 310);
 
         ctx.fillStyle = '#CBD5E1';
         ctx.font = '700 26px sans-serif';
         ctx.fillText(`Thắng ${prof.wins || 0}/${prof.matchesPlayed || 0} trận · Chuỗi thắng ${prof.winStreak || 0}`, 540, 385);
 
         if (state.userId) {
-            ctx.fillStyle = '#181E2E';
+            ctx.fillStyle = '#122036';
             ctx.fillRect(540, 435, 480, 58);
-            ctx.strokeStyle = '#334155';
+            ctx.strokeStyle = '#2D527C';
             ctx.lineWidth = 2;
             ctx.strokeRect(540, 435, 480, 58);
-            ctx.fillStyle = '#D97706';
+            ctx.fillStyle = '#FBBF24';
             ctx.font = '800 22px monospace';
             ctx.fillText(`THÁCH ĐẤU · ID #${state.userId}`, 566, 472);
 
@@ -2170,6 +2526,7 @@
             const inviteId = String(params.get('invite') || '').replace(/[^0-9]/g, '');
             if (!inviteId) return;
             state.pendingInviteId = inviteId;
+            switchRightTab('friends');
             const input = document.getElementById('arenaFriendIdInput');
             if (input && !input.value) input.value = inviteId;
             const banner = document.getElementById('arenaInviteBanner');
@@ -2184,10 +2541,11 @@
     function acceptChallengeInvite() {
         const inviteId = state.pendingInviteId || '';
         if (!inviteId) return;
-        if (state.guest) {
+        if (!state.loggedIn) {
             window.location.href = `/?auth=login&next=${encodeURIComponent('/arena?invite=' + inviteId)}`;
             return;
         }
+        switchRightTab('friends');
         const input = document.getElementById('arenaFriendIdInput');
         if (input) input.value = inviteId;
         sendFriendRequest();
@@ -2228,7 +2586,7 @@
     document.addEventListener('keydown', (e) => {
         if (e.key !== 'f' && e.key !== 'F') return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
-        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        const tag = ((document.activeElement && document.activeElement.tagName) || '').toLowerCase();
         if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
         const matchVis = !document.getElementById('arenaMatchView')?.classList.contains('hidden');
         const resVis = !document.getElementById('arenaResultView')?.classList.contains('hidden');
@@ -2261,6 +2619,13 @@
     window.addEventListener('DOMContentLoaded', resumePendingMatchOrQueue);
 
     window.IeltsArena = {
+        switchLobbyView,
+        switchLobbySubView: switchLobbyView,
+        selectLobbyMode,
+        startSelectedMode,
+        switchRightTab,
+        renderRankQuests,
+        setActiveQuestion,
         downloadRankShareCard,
         copyChallengeLink,
         acceptChallengeInvite,
@@ -2300,28 +2665,24 @@
             setView('arenaLobbyView');
             loadProfile();
         },
-        setRankFilter(tierKey) {
-            renderTierInfoCard(tierKey);
-        },
+        setRankFilter,
         adjustPassageFont,
         toggleArenaTheme,
-        switchLobbySubView() {},
         startMatch,
         submitMatch,
         setAnswer(num, val) {
+            state.activeQuestionNum = Number(num) || state.activeQuestionNum;
             state.answers[num] = String(val || '').trim();
             saveMatchAnswersDraft();
             updateMatchProgressUI();
         },
         pickOption(num, val) {
+            state.activeQuestionNum = Number(num) || state.activeQuestionNum;
             state.answers[num] = val;
             document.querySelectorAll(`[data-qopt="${num}"]`).forEach((btn) => {
                 const active = btn.dataset.val === val;
-                btn.classList.toggle('bg-[#0D9488]', active);
-                btn.classList.toggle('text-white', active);
-                btn.classList.toggle('border-[#0D9488]', active);
-                btn.classList.toggle('bg-white', !active);
-                btn.classList.toggle('text-neutral-700', !active);
+                btn.classList.toggle('is-selected', active);
+                btn.setAttribute('aria-pressed', String(active));
             });
             saveMatchAnswersDraft();
             updateMatchProgressUI();
@@ -2330,6 +2691,7 @@
             const total = state.exam ? state.exam.totalQuestions : 13;
             const safeNum = Math.max(1, Math.min(total, Number(num) || 1));
             state.activeQuestionNum = safeNum;
+            updateMatchProgressUI();
             const target = document.getElementById(`arenaQItem_${safeNum}`) || document.getElementById(`arenaInput_${safeNum}`);
             if (target) {
                 target.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2354,18 +2716,19 @@
         async linkHighlightToQuestion(hlId) {
             const item = state.highlights.find((h) => h.id === hlId);
             if (!item) return;
+            const maxQ = state.exam ? state.exam.totalQuestions : 13;
             const qRaw = await openArenaDialog({
                 mode: 'prompt',
                 inputType: 'number',
                 min: 1,
-                max: 13,
+                max: maxQ,
                 title: 'Gắn liên kết câu hỏi',
-                message: 'Gắn liên kết tới câu hỏi số mấy (1–13)?',
+                message: `Gắn liên kết tới câu hỏi số mấy (1–${maxQ})?`,
                 defaultValue: String(item.linkedQ || state.activeQuestionNum || 1),
                 confirmText: 'Gắn câu',
             });
             const qNum = Number(qRaw);
-            if (qRaw !== null && Number.isInteger(qNum) && qNum >= 1 && qNum <= 13) {
+            if (qRaw !== null && Number.isInteger(qNum) && qNum >= 1 && qNum <= maxQ) {
                 item.linkedQ = qNum;
                 syncHighlightBadges();
                 renderNotesPanel();

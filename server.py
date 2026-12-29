@@ -10,6 +10,7 @@ import os
 import re
 import secrets
 import smtplib
+import threading
 import time
 import urllib.parse
 from typing import Any, Callable, Optional
@@ -62,7 +63,7 @@ from backend.courses import get_course_batch, load_courses_catalog
 from backend.db import AccountConflictError, Database, DuplicateEmailError, merge_vocab_states, open_database
 from backend.matchmaking import MatchmakingManager, ReadyRoom
 
-MAX_BODY_BYTES = 524_288  # 512 KiB
+MAX_BODY_BYTES = 32 * 1024 * 1024  # 32 MiB (accommodates full Course 7 & merged multi-course sync)
 # Exact-match allowlist of extra static assets: URL path -> (relative file path, content type)
 STATIC_FILES: dict[str, tuple[str, str]] = {
     "/static/app.css": ("static/app.css", "text/css; charset=utf-8"),
@@ -95,33 +96,122 @@ _CACHE_BUSTED_ASSETS: tuple[tuple[str, str], ...] = (
     ("/static/queue_watcher.js", "static/queue_watcher.js"),
 )
 _ASSET_HASH_CACHE: dict[str, tuple[int, int, str]] = {}
+_TRANSLATE_LOCK = threading.RLock()
 _TRANSLATE_CACHE: dict[str, str] = {}
+_PRETRANSLATED_EX_CACHE: dict[str, dict[str, str]] = {}
 
 
-def _translate_en_to_vi(text: str) -> str:
+def _norm_translate_key(text: str) -> str:
+    return " ".join(str(text or "").strip().split()).lower()
+
+
+def _load_pretranslated_examples(static_root: str = ".") -> dict[str, str]:
+    root = os.path.abspath(static_root or os.path.dirname(os.path.abspath(__file__)))
+    with _TRANSLATE_LOCK:
+        existing = _PRETRANSLATED_EX_CACHE.get(root)
+        if existing is not None:
+            return existing
+        mapping: dict[str, str] = {}
+        # 1. Starter decks
+        sd_path = os.path.join(root, "static", "starter_decks.json")
+        if os.path.isfile(sd_path):
+            try:
+                with open(sd_path, "r", encoding="utf-8") as f:
+                    sd = json.load(f)
+                for deck in sd.get("decks", []):
+                    for w in deck.get("words", []):
+                        en = _norm_translate_key(w.get("example") or "")
+                        vi = str(w.get("exampleVi") or "").strip()
+                        if en and vi:
+                            mapping[en] = vi
+            except Exception:
+                pass
+        # 2. All 4 IELTS course banks (36,048 examples)
+        courses_dir = os.path.join(root, "backend", "courses")
+        if os.path.isdir(courses_dir):
+            for fname in sorted(os.listdir(courses_dir)):
+                if not (fname.startswith("b") and fname.endswith(".json")):
+                    continue
+                fpath = os.path.join(courses_dir, fname)
+                try:
+                    with open(fpath, "r", encoding="utf-8") as f:
+                        items = json.load(f)
+                    if isinstance(items, list):
+                        for item in items:
+                            en = _norm_translate_key(item.get("ex") or "")
+                            vi = str(item.get("exVi") or "").strip()
+                            if en and vi:
+                                mapping[en] = vi
+                except Exception:
+                    continue
+        _PRETRANSLATED_EX_CACHE[root] = mapping
+        return mapping
+
+
+def _cache_translation(key: str, translated: str) -> None:
+    with _TRANSLATE_LOCK:
+        if len(_TRANSLATE_CACHE) >= 2000 and key not in _TRANSLATE_CACHE:
+            _TRANSLATE_CACHE.pop(next(iter(_TRANSLATE_CACHE)))
+        _TRANSLATE_CACHE[key] = translated
+
+
+def _translate_en_to_vi(text: str, static_root: str = ".") -> str:
     cleaned = " ".join(str(text or "").strip().split())[:600]
     if not cleaned:
         return ""
-    cached = _TRANSLATE_CACHE.get(cleaned)
+    key = cleaned.lower()
+
+    # Tier 0: Instant O(1) lookup from pre-translated 36,138 examples + runtime cache
+    pre_map = _load_pretranslated_examples(static_root)
+    if key in pre_map:
+        return pre_map[key]
+    with _TRANSLATE_LOCK:
+        cached = _TRANSLATE_CACHE.get(key)
     if cached:
         return cached
+
     import urllib.request
 
-    url = (
-        "https://translate.googleapis.com/translate_a/single"
-        "?client=gtx&sl=en&tl=vi&dt=t&q="
-        + urllib.parse.quote(cleaned)
-    )
-    req = urllib.request.Request(url, headers={"User-Agent": "VocabDaily/1.0"})
-    with urllib.request.urlopen(req, timeout=5) as resp:
-        raw = json.loads(resp.read().decode("utf-8"))
-    parts = [seg[0] for seg in (raw[0] or []) if isinstance(seg, list) and seg and seg[0]]
-    translated = "".join(parts).strip()
-    if translated:
-        if len(_TRANSLATE_CACHE) >= 1000:
-            _TRANSLATE_CACHE.pop(next(iter(_TRANSLATE_CACHE)))
-        _TRANSLATE_CACHE[cleaned] = translated
-    return translated
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) VocabDaily/1.0"}
+    last_err: Optional[Exception] = None
+
+    # Tier 1: Google Translate gtx endpoint
+    try:
+        url = (
+            "https://translate.googleapis.com/translate_a/single"
+            "?client=gtx&sl=en&tl=vi&dt=t&q="
+            + urllib.parse.quote(cleaned)
+        )
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        parts = [seg[0] for seg in (raw[0] or []) if isinstance(seg, list) and seg and seg[0]]
+        translated = "".join(parts).strip()
+        if translated:
+            _cache_translation(key, translated)
+            return translated
+    except Exception as exc:
+        last_err = exc
+
+    # Tier 2: MyMemory free translation fallback (works reliably from cloud IPs)
+    try:
+        mm_url = (
+            "https://api.mymemory.translated.net/get?langpair=en|vi&q="
+            + urllib.parse.quote(cleaned)
+        )
+        req = urllib.request.Request(mm_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        translated = str(((raw or {}).get("responseData") or {}).get("translatedText") or "").strip()
+        if translated and translated.lower() != key and "MYMEMORY WARNING" not in translated.upper():
+            _cache_translation(key, translated)
+            return translated
+    except Exception as exc:
+        last_err = exc
+
+    if last_err is not None:
+        raise last_err
+    return ""
 
 
 def _asset_version_hash(static_root: str, rel_path: str) -> str:
@@ -418,7 +508,8 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                     break
                 remaining -= len(chunk)
             self.close_connection = True
-            self._send_json(413, {"error": "Dữ liệu gửi lên vượt quá giới hạn 512KB.", "code": "PAYLOAD_TOO_LARGE"})
+            limit_mb = MAX_BODY_BYTES // (1024 * 1024)
+            self._send_json(413, {"error": f"Dữ liệu gửi lên vượt quá giới hạn {limit_mb}MB.", "code": "PAYLOAD_TOO_LARGE"})
             return None
 
         raw = self.rfile.read(length).decode("utf-8", errors="replace") if length > 0 else "{}"
@@ -1101,7 +1192,7 @@ class VocabRequestHandler(http.server.BaseHTTPRequestHandler):
                 self._send_json(400, {"error": "Thiếu câu cần dịch."})
                 return
             try:
-                vi = _translate_en_to_vi(text)
+                vi = _translate_en_to_vi(text, static_root=self.server.config.static_root)
             except Exception:
                 self._send_json(503, {"error": "Tạm thời không dịch được câu ví dụ. Thử lại sau nhé."})
                 return

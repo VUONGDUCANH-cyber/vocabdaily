@@ -285,10 +285,10 @@
       "title": "Học thuật IELTS 7.0 & Collocation",
       "tagline": "Cụm từ học thuật, Word Family & ghi chú độ chính xác theo band",
       "strategy": "Gom từ cùng gốc & collocation vào chung ngày để nhớ theo mạng lưới (50% cụm mới, 50% ngữ cảnh & viết).",
-      "recommendedDays": 240,
+      "recommendedDays": 270,
       "presetDays": [
-        180,
         240,
+        270,
         365
       ],
       "accentColor": "#C84310",

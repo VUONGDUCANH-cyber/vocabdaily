@@ -607,7 +607,12 @@
             syncProgressWithServer(true);
 
             if (typeof window.showToast === 'function') {
-                window.showToast(`Đã nạp ${added} từ mới (${courseTopicTag}) vào Flashcard!`, 'success');
+                window.showToast(
+                    added > 0
+                        ? `Đã nạp ${added} từ mới (${courseTopicTag}) vào Flashcard!`
+                        : `Các từ của ${courseTopicTag} đã có trong sổ tay — mở bài học ngay!`,
+                    'success'
+                );
             }
 
             // Switch directly to Học từ mới (Flashcard) filtered to this day's batch

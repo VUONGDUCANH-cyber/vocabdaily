@@ -921,10 +921,10 @@
                 };
             }
 
-            const earlyLimit = Math.min(8, pool.length);
+            const earlyLimit = Math.min(8, activePool.length);
             let selected;
             if (hasAntiEngine) {
-                const picked = window.FsrsEngine.buildAntiInterferenceSession(pool, earlyLimit, now, { includeFuture: true });
+                const picked = window.FsrsEngine.buildAntiInterferenceSession(activePool, earlyLimit, now, { includeFuture: true });
                 const srsById = new Map(scored.map(x => [x.word.id, x.srs]));
                 selected = picked.map(w => ({ word: w, srs: srsById.get(w.id) || getWordSrsStatus(w, now) }));
             } else {
@@ -1325,15 +1325,27 @@
         }
 
         let saveTimer = null;
+        let storageQuotaWarned = false;
         function saveDeckToStorage() {
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(vocabDeck));
                 localStorage.setItem(WRITING_HISTORY_KEY, JSON.stringify(writingHistory));
                 localStorage.setItem(DAILY_GOAL_KEY, String(dailyGoal));
                 localStorage.setItem(DAILY_LOG_KEY, JSON.stringify(dailyLog));
                 localStorage.setItem(STREAK_KEY, String(streakCount));
                 localStorage.setItem(LEARNING_PREFS_KEY, JSON.stringify(getLearningPrefs()));
             } catch (e) {}
+
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(vocabDeck));
+            } catch (e) {
+                if (!storageQuotaWarned) {
+                    storageQuotaWarned = true;
+                    const msg = currentUser
+                        ? 'Bộ nhớ trình duyệt đã đầy — dữ liệu vẫn đang được đồng bộ lên đám mây.'
+                        : 'Bộ nhớ trình duyệt đã đầy (~5MB). Hãy đăng nhập để đồng bộ đám mây hoặc tải bản sao lưu!';
+                    if (typeof showToast === 'function') showToast(msg, 'error');
+                }
+            }
 
             if (currentUser) {
                 updateSyncIndicator('saving', 'Đang lưu...');
@@ -2338,12 +2350,13 @@
         function refreshDashboardChart() {
             syncLearningPrefsUi();
             const selectedTopic = document.getElementById('reviewTopicSelect')?.value || 'ALL';
+            const activeDeck = vocabDeck.filter(w => !w.dormant);
             const topicPool = selectedTopic === 'ALL'
-                ? vocabDeck
-                : vocabDeck.filter(w => (w.topic || 'Chưa phân loại') === selectedTopic);
+                ? activeDeck
+                : activeDeck.filter(w => (w.topic || 'Chưa phân loại') === selectedTopic);
             const pool = topicPool.filter(w => Number(w.mastery) >= 1);
             const newZeroCount = topicPool.filter(w => Number(w.mastery) === 0).length;
-            const totalZeroCount = vocabDeck.filter(w => Number(w.mastery) === 0).length;
+            const totalZeroCount = activeDeck.filter(w => Number(w.mastery) === 0).length;
 
             const navBadge = document.getElementById('navLearnBadge');
             const subLearnBadge = document.getElementById('subTabLearnBadge');
@@ -2389,16 +2402,17 @@
             const sideTotal = document.getElementById('sideTotalWords');
             const sideMastered = document.getElementById('sideMasteredWords');
             const sideStreak = document.getElementById('sideStreakNum');
-            if (sideTotal) sideTotal.textContent = `${vocabDeck.length} từ`;
+            const dormantCount = vocabDeck.length - activeDeck.length;
+            if (sideTotal) sideTotal.textContent = dormantCount > 0 ? `${activeDeck.length} từ (${dormantCount} ngủ đông)` : `${activeDeck.length} từ`;
             if (sideMastered) {
-                const masteredCount = vocabDeck.filter(w => (Number(w.mastery) || 1) >= 4).length;
+                const masteredCount = activeDeck.filter(w => (Number(w.mastery) || 1) >= 4).length;
                 sideMastered.textContent = `${masteredCount} từ nhớ sâu`;
             }
             if (sideStreak) sideStreak.textContent = String(streakCount);
 
             // Cập nhật khung đề xuất Thời Điểm Vàng (SRS)
             const rec = getSmartRecommendation(pool, sessionSize);
-            const allLearnedPool = vocabDeck.filter(w => Number(w.mastery) >= 1);
+            const allLearnedPool = activeDeck.filter(w => Number(w.mastery) >= 1);
             const globalRec = getSmartRecommendation(allLearnedPool, sessionSize);
             [document.getElementById('navDueBadge'), document.getElementById('subTabDueBadge')].forEach(b => {
                 if (!b) return;
@@ -2816,7 +2830,7 @@
         function refreshLearnNewTab() {
             const selTopic = document.getElementById('learnTopicSelect')?.value || 'ALL';
             const levelZeroWords = vocabDeck.filter(w => {
-                if (Number(w.mastery) !== 0) return false;
+                if (w.dormant || Number(w.mastery) !== 0) return false;
                 if (selTopic !== 'ALL' && (w.topic || 'Chưa phân loại') !== selTopic) return false;
                 return true;
             });
@@ -2850,7 +2864,7 @@
         function startLearnNewSession() {
             const selTopic = document.getElementById('learnTopicSelect')?.value || 'ALL';
             const levelZeroWords = vocabDeck.filter(w => {
-                if (Number(w.mastery) !== 0) return false;
+                if (w.dormant || Number(w.mastery) !== 0) return false;
                 if (selTopic !== 'ALL' && (w.topic || 'Chưa phân loại') !== selTopic) return false;
                 return true;
             });
@@ -2937,9 +2951,51 @@
             const cleanWord = String(word).trim().replace(/\s+/g, ' ');
             if (!cleanWord) return null;
 
+            const irregularForms = {
+                rise: ['rose', 'risen', 'rising', 'rises'],
+                fall: ['fell', 'fallen', 'falling', 'falls'],
+                draw: ['drew', 'drawn', 'drawing', 'draws'],
+                lose: ['lost', 'losing', 'loses'],
+                lead: ['led', 'leading', 'leads'],
+                bring: ['brought', 'bringing', 'brings'],
+                hold: ['held', 'holding', 'holds'],
+                keep: ['kept', 'keeping', 'keeps'],
+                make: ['made', 'making', 'makes'],
+                take: ['took', 'taken', 'taking', 'takes'],
+                give: ['gave', 'given', 'giving', 'gives'],
+                grow: ['grew', 'grown', 'growing', 'grows'],
+                drive: ['drove', 'driven', 'driving', 'drives'],
+                undergo: ['underwent', 'undergone', 'undergoing', 'undergoes'],
+                overtake: ['overtook', 'overtaken', 'overtaking', 'overtakes'],
+                build: ['built', 'building', 'builds'],
+                seek: ['sought', 'seeking', 'seeks'],
+                strike: ['struck', 'stricken', 'striking', 'strikes'],
+                withstand: ['withstood', 'withstanding', 'withstands'],
+                bear: ['bore', 'borne', 'bearing', 'bears'],
+                become: ['became', 'becoming', 'becomes'],
+                begin: ['began', 'begun', 'beginning', 'begins'],
+                break: ['broke', 'broken', 'breaking', 'breaks'],
+                choose: ['chose', 'chosen', 'choosing', 'chooses'],
+                deal: ['dealt', 'dealing', 'deals'],
+                find: ['found', 'finding', 'finds'],
+                leave: ['left', 'leaving', 'leaves'],
+                meet: ['met', 'meeting', 'meets'],
+                pay: ['paid', 'paying', 'pays'],
+                set: ['setting', 'sets'],
+                show: ['showed', 'shown', 'showing', 'shows'],
+                spend: ['spent', 'spending', 'spends'],
+                stand: ['stood', 'standing', 'stands'],
+                win: ['won', 'winning', 'wins'],
+                write: ['wrote', 'written', 'writing', 'writes']
+            };
+
             const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const buildTokenPattern = (token) => {
                 const lower = token.toLowerCase();
+                const irreg = irregularForms[lower];
+                if (irreg) {
+                    return `(?:${[lower, ...irreg].map(esc).join('|')})`;
+                }
                 if (lower.length > 2 && lower.endsWith('y')) {
                     const stem = esc(token.slice(0, -1));
                     return `(?:${esc(token)}(?:s|es|ed|ing|d)?|${stem}(?:ies|ied|ying|y))`;
@@ -2952,9 +3008,14 @@
             };
 
             const tokens = cleanWord.split(' ').filter(Boolean);
-            const pattern = tokens.map(buildTokenPattern).join('[\\s\\-]+');
+            const tokenPatterns = tokens.map(buildTokenPattern);
+            const pattern = tokenPatterns.join('[\\s\\-]+');
             const regex = new RegExp(`\\b${pattern}\\b`, 'i');
-            const match = regex.exec(exStr);
+            let match = regex.exec(exStr);
+            if (!match && tokenPatterns.length >= 2) {
+                const splitPattern = tokenPatterns.join('(?:[\\s\\-]+(?:[a-zA-Z\'-]+[\\s\\-]+){0,2})');
+                match = new RegExp(`\\b${splitPattern}\\b`, 'i').exec(exStr);
+            }
             if (!match) return null;
 
             const matchedText = match[0];
@@ -3777,7 +3838,8 @@
 
             if (exType === 'collocation_blank') {
                 meaningEl.textContent = `${splitMeaningAndNotes(currentWordObj.meaning).core} (${currentWordObj.pos})`;
-                const collWin = extractCollocationWindow(currentWordObj.example, currentWordObj.word);
+                const collWin = (currentWordObj.collocation && extractCollocationWindow(currentWordObj.collocation, currentWordObj.word))
+                    || extractCollocationWindow(currentWordObj.example, currentWordObj.word);
                 if (collWin && contextEl) {
                     contextEl.innerHTML = `${escapeHtml(collWin.before)}<span class="context-highlight">________</span>${escapeHtml(collWin.after)}`;
                     contextEl.classList.remove('hidden');
@@ -6730,10 +6792,12 @@
                 return;
             }
 
-            // Prune deleted IDs from selection
-            const validIds = new Set(vocabDeck.map(w => Math.trunc(Number(w.id)) || 0));
-            for (const id of Array.from(notebookSelectedIds)) {
-                if (!validIds.has(id)) notebookSelectedIds.delete(id);
+            // Prune deleted IDs from selection (only allocate Set when items are selected)
+            if (notebookSelectedIds.size > 0) {
+                const validIds = new Set(vocabDeck.map(w => Math.trunc(Number(w.id)) || 0));
+                for (const id of Array.from(notebookSelectedIds)) {
+                    if (!validIds.has(id)) notebookSelectedIds.delete(id);
+                }
             }
 
             const totalPages = Math.max(1, Math.ceil(filtered.length / NOTEBOOK_PAGE_SIZE));
@@ -7069,21 +7133,23 @@
 
         window.enrollCourseWords = function (items, topicTag) {
             if (!Array.isArray(items) || !items.length) return 0;
-            const existing = new Set(vocabDeck.map(w => String(w.word || '').toLowerCase()));
+            const existing = new Set(vocabDeck.map(w => String(w.word || '').trim().toLowerCase()));
             let nextId = vocabDeck.reduce((m, w) => Math.max(m, Number(w.id) || 0), 0) + 1;
+            const now = Date.now();
             let added = 0;
             for (const item of items) {
-                const key = String(item.w || '').toLowerCase().trim();
+                const key = String(item.w || '').trim().toLowerCase();
                 if (!key || existing.has(key)) continue;
                 existing.add(key);
-                vocabDeck.unshift({
+                vocabDeck.unshift(normalizeWordItem({
                     id: nextId++,
                     word: item.w,
                     pos: item.p || 'n',
                     phonetic: item.ipa || '',
                     meaning: String(item.m || '').trim(),
-                    collocation: String(item.pat || '').trim(),
-                    semanticCluster: String(item.t || '').trim(),
+                    collocation: String(item.pat || item.collocation || '').trim(),
+                    semanticCluster: String(item.t || item.semanticCluster || '').trim(),
+                    frequencyBand: item.frequencyBand || 'other',
                     example: item.ex || '',
                     exampleVi: String(item.exVi || item.exampleVi || '').trim(),
                     topic: topicTag || 'Khóa học IELTS',
@@ -7093,8 +7159,9 @@
                     nextReviewAt: 0,
                     wrongCount: 0,
                     reviewCount: 0,
-                    addedAt: Date.now()
-                });
+                    dormant: false,
+                    addedAt: now
+                }));
                 added++;
             }
             if (added > 0) {

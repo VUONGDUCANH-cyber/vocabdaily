@@ -428,70 +428,107 @@
         // Fallback future items by lowest retrievability
         futureReviews.sort((a, b) => a.rProb - b.rProb);
 
-        const ranked = [
-            ...dueReviews.map(x => x.w),
-            ...newWords.map(x => x.w),
-            ...(options.includeFuture ? futureReviews.map(x => x.w) : [])
-        ];
+        const rankedMeta = [];
+        for (let i = 0; i < dueReviews.length; i++) {
+            const x = dueReviews[i];
+            rankedMeta.push({
+                w: x.w,
+                id: x.w.id,
+                isNew: false,
+                cluster: getClusterKey(x.w),
+                wordLower: String(x.w.word || '').trim().toLowerCase()
+            });
+        }
+        for (let i = 0; i < newWords.length; i++) {
+            const x = newWords[i];
+            rankedMeta.push({
+                w: x.w,
+                id: x.w.id,
+                isNew: true,
+                cluster: getClusterKey(x.w),
+                wordLower: String(x.w.word || '').trim().toLowerCase()
+            });
+        }
+        if (options.includeFuture) {
+            for (let i = 0; i < futureReviews.length; i++) {
+                const x = futureReviews[i];
+                rankedMeta.push({
+                    w: x.w,
+                    id: x.w.id,
+                    isNew: false,
+                    cluster: getClusterKey(x.w),
+                    wordLower: String(x.w.word || '').trim().toLowerCase()
+                });
+            }
+        }
 
         const minClusterGap = Math.max(1, Number(options.minClusterGap) || 3);
         const maxNewPerCluster = Math.max(1, Number(options.maxNewPerCluster) || 1);
         const simThreshold = Number(options.similarityThreshold) || 0.65;
 
         const selected = [];
+        const selectedClusters = [];
+        const selectedWords = [];
         const usedIds = new Set();
         const newClusterCount = new Map();
 
-        function violatesStrict(cand) {
-            const cluster = getClusterKey(cand);
-            const isNew = normalizeFsrs(cand).state === STATE_NEW && (Number(cand.lastReviewedAt) || 0) === 0;
-            if (cluster && isNew && size <= 15 && (newClusterCount.get(cluster) || 0) >= maxNewPerCluster) {
+        function violatesStrict(meta) {
+            const cluster = meta.cluster;
+            if (cluster && meta.isNew && size <= 15 && (newClusterCount.get(cluster) || 0) >= maxNewPerCluster) {
                 return true;
             }
-            const tail = selected.slice(-minClusterGap);
-            if (cluster && tail.some(prev => getClusterKey(prev) === cluster)) {
-                return true;
+            const cStart = Math.max(0, selectedClusters.length - minClusterGap);
+            if (cluster) {
+                for (let i = cStart; i < selectedClusters.length; i++) {
+                    if (selectedClusters[i] === cluster) return true;
+                }
             }
-            const recentWord = selected.slice(-2);
-            if (recentWord.some(prev => wordSimilarity(prev.word, cand.word) >= simThreshold)) {
-                return true;
+            const wStart = Math.max(0, selectedWords.length - 2);
+            for (let i = wStart; i < selectedWords.length; i++) {
+                if (wordSimilarity(selectedWords[i], meta.wordLower) >= simThreshold) return true;
             }
             return false;
         }
 
         // Pass 1: strict anti-interference
-        for (const cand of ranked) {
+        for (let i = 0; i < rankedMeta.length; i++) {
             if (selected.length >= size) break;
-            if (usedIds.has(cand.id)) continue;
-            if (!violatesStrict(cand)) {
-                selected.push(cand);
-                usedIds.add(cand.id);
-                const cluster = getClusterKey(cand);
-                const isNew = normalizeFsrs(cand).state === STATE_NEW && (Number(cand.lastReviewedAt) || 0) === 0;
-                if (cluster && isNew) newClusterCount.set(cluster, (newClusterCount.get(cluster) || 0) + 1);
+            const meta = rankedMeta[i];
+            if (usedIds.has(meta.id)) continue;
+            if (!violatesStrict(meta)) {
+                selected.push(meta.w);
+                selectedClusters.push(meta.cluster);
+                selectedWords.push(meta.wordLower);
+                usedIds.add(meta.id);
+                if (meta.cluster && meta.isNew) {
+                    newClusterCount.set(meta.cluster, (newClusterCount.get(meta.cluster) || 0) + 1);
+                }
             }
         }
 
         // Pass 2: relaxed — still avoid immediate same-cluster adjacency
         if (selected.length < size) {
-            for (const cand of ranked) {
+            for (let i = 0; i < rankedMeta.length; i++) {
                 if (selected.length >= size) break;
-                if (usedIds.has(cand.id)) continue;
-                const cluster = getClusterKey(cand);
-                const last = selected[selected.length - 1];
-                if (cluster && last && getClusterKey(last) === cluster) continue;
-                selected.push(cand);
-                usedIds.add(cand.id);
+                const meta = rankedMeta[i];
+                if (usedIds.has(meta.id)) continue;
+                const lastCluster = selectedClusters.length ? selectedClusters[selectedClusters.length - 1] : '';
+                if (meta.cluster && lastCluster && lastCluster === meta.cluster) continue;
+                selected.push(meta.w);
+                selectedClusters.push(meta.cluster);
+                selectedWords.push(meta.wordLower);
+                usedIds.add(meta.id);
             }
         }
 
         // Pass 3: fill remaining if pool is tiny
         if (selected.length < size) {
-            for (const cand of ranked) {
+            for (let i = 0; i < rankedMeta.length; i++) {
                 if (selected.length >= size) break;
-                if (usedIds.has(cand.id)) continue;
-                selected.push(cand);
-                usedIds.add(cand.id);
+                const meta = rankedMeta[i];
+                if (usedIds.has(meta.id)) continue;
+                selected.push(meta.w);
+                usedIds.add(meta.id);
             }
         }
 
