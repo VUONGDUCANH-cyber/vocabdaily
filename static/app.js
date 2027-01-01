@@ -4653,11 +4653,12 @@
                     && window.FsrsEngine
                     && typeof window.FsrsEngine.reviewCard === 'function';
 
-                deckWord.lastReviewedAt = now;
                 deckWord.reviewCount = (Number(deckWord.reviewCount) || 0) + 1;
                 if (!isCorrect) {
                     deckWord.wrongCount = (Number(deckWord.wrongCount) || 0) + 1;
                 }
+
+                const isLearnIntroStage = (stage === 'learn_flashcard' || stage === 'learn_level1' || stage === 'learn_step2');
 
                 if (useFsrs) {
                     const responseMs = questionStartedAt > 0 ? Math.max(0, now - questionStartedAt) : 0;
@@ -4668,21 +4669,57 @@
                         exerciseType: currentMode || '',
                         responseMs
                     });
+                    // IMPORTANT: Call reviewCard BEFORE updating deckWord.lastReviewedAt so elapsedDays uses the previous review timestamp!
                     const result = window.FsrsEngine.reviewCard(deckWord, rating, now, prefs);
-                    deckWord.fsrs = result.fsrs;
-                    deckWord.nextReviewAt = result.nextReviewAt;
-                    if (stage === 'learn_flashcard') {
-                        deckWord.mastery = isCorrect ? Math.max(1, oldMastery) : oldMastery;
+                    const nextFsrs = { ...result.fsrs };
+                    let nextReviewAt = result.nextReviewAt;
+                    let reasonLabel = result.reasonLabel;
+
+                    if (isLearnIntroStage) {
+                        deckWord.mastery = newMastery;
+                        if (oldMastery === 0 && isCorrect) {
+                            nextFsrs.state = window.FsrsEngine.STATE_LEARNING;
+                            nextFsrs.stability = Math.min(nextFsrs.stability || 0.8, 0.9);
+                            const oneDayMs = 24 * 60 * 60 * 1000;
+                            nextReviewAt = window.FsrsEngine.applyEveningAnchor(now + oneDayMs, prefs);
+                            const labelInt = typeof window.FsrsEngine.formatIntervalLabel === 'function'
+                                ? window.FsrsEngine.formatIntervalLabel(oneDayMs, 1, prefs)
+                                : '1 ngày';
+                            reasonLabel = `FSRS · Cấp 1 · Ôn lại sau ${labelInt}`;
+                        }
                     } else {
-                        deckWord.mastery = result.newMastery;
+                        deckWord.mastery = newMastery;
+                        if (typeof window.FsrsEngine.minStabilityForMastery === 'function') {
+                            const targetFloor = window.FsrsEngine.minStabilityForMastery(newMastery);
+                            if (isCorrect && !isRetry) {
+                                nextFsrs.state = window.FsrsEngine.STATE_REVIEW;
+                                if (nextFsrs.stability < targetFloor) {
+                                    nextFsrs.stability = targetFloor;
+                                    const adjDays = Math.max(1, window.FsrsEngine.nextIntervalDays(nextFsrs.stability, prefs.desiredRetention));
+                                    const adjMs = adjDays * 24 * 60 * 60 * 1000;
+                                    nextReviewAt = window.FsrsEngine.applyEveningAnchor(now + adjMs, prefs);
+                                    const labelInt = typeof window.FsrsEngine.formatIntervalLabel === 'function'
+                                        ? window.FsrsEngine.formatIntervalLabel(adjMs, adjDays, prefs)
+                                        : `${adjDays} ngày`;
+                                    reasonLabel = `FSRS · Ôn lại sau ${labelInt}`;
+                                }
+                            } else if (!isCorrect && nextFsrs.stability > targetFloor) {
+                                nextFsrs.stability = targetFloor;
+                            }
+                        }
                     }
+
+                    deckWord.fsrs = nextFsrs;
+                    deckWord.nextReviewAt = nextReviewAt;
+                    deckWord.lastReviewedAt = now;
                     newMastery = deckWord.mastery;
                     deckWord.masteryStreak = (isCorrect && newMastery === 5 && !isRetry)
                         ? Math.min(100, (Number(deckWord.masteryStreak) || 0) + 1)
                         : (newMastery < 5 ? 0 : Number(deckWord.masteryStreak) || 0);
                     const badgeEl = document.getElementById('quizSrsReasonBadge');
-                    if (badgeEl) badgeEl.textContent = result.reasonLabel;
+                    if (badgeEl) badgeEl.textContent = reasonLabel;
                 } else {
+                    deckWord.lastReviewedAt = now;
                     deckWord.mastery = newMastery;
                     if (isCorrect) {
                         if (newMastery === 5 && !isRetry) {
@@ -4698,6 +4735,12 @@
                         deckWord.masteryStreak = 0;
                         deckWord.nextReviewAt = now + 5 * 60 * 1000;
                     }
+                }
+                if (currentWordObj && currentWordObj !== deckWord) {
+                    currentWordObj.mastery = deckWord.mastery;
+                    currentWordObj.lastReviewedAt = deckWord.lastReviewedAt;
+                    currentWordObj.nextReviewAt = deckWord.nextReviewAt;
+                    if (deckWord.fsrs) currentWordObj.fsrs = deckWord.fsrs;
                 }
             }
             bumpDailyLog(Boolean(isCorrect), currentWordObj ? currentWordObj.id : null, stage);
@@ -4826,6 +4869,19 @@
                 deckWord.lastReviewedAt = now;
                 deckWord.reviewCount = (Number(deckWord.reviewCount) || 0) + 1;
                 deckWord.nextReviewAt = now + LEVEL5_SRS_STEPS_MS[0];
+                if (typeof window !== 'undefined' && window.FsrsEngine && typeof window.FsrsEngine.normalizeFsrs === 'function') {
+                    const prevFsrs = window.FsrsEngine.normalizeFsrs(deckWord);
+                    const floor5 = typeof window.FsrsEngine.minStabilityForMastery === 'function'
+                        ? window.FsrsEngine.minStabilityForMastery(5)
+                        : 14.0;
+                    deckWord.fsrs = {
+                        ...prevFsrs,
+                        state: window.FsrsEngine.STATE_REVIEW,
+                        stability: Math.max(prevFsrs.stability || 0, floor5),
+                        reps: Math.max(prevFsrs.reps || 0, 5),
+                        step: 0
+                    };
+                }
             }
             currentWordObj.mastery = 5;
             if (!isAnswered) {
@@ -6514,6 +6570,19 @@
                     item.mastery = Math.min(5, (Number(item.mastery) || 1) + 1);
                     item.lastReviewedAt = now;
                     item.nextReviewAt = now + (SRS_INTERVALS_MS[item.mastery] || SRS_INTERVALS_MS[1]);
+                    if (typeof window !== 'undefined' && window.FsrsEngine && typeof window.FsrsEngine.normalizeFsrs === 'function') {
+                        const prevFsrs = window.FsrsEngine.normalizeFsrs(item);
+                        const floorM = typeof window.FsrsEngine.minStabilityForMastery === 'function'
+                            ? window.FsrsEngine.minStabilityForMastery(item.mastery)
+                            : 3.0;
+                        item.fsrs = {
+                            ...prevFsrs,
+                            state: window.FsrsEngine.STATE_REVIEW,
+                            stability: Math.max(prevFsrs.stability || 0, floorM),
+                            reps: (prevFsrs.reps || 0) + 1,
+                            step: 0
+                        };
+                    }
                     count++;
                 }
             });

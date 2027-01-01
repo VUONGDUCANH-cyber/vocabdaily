@@ -181,6 +181,129 @@ class TestFsrsEngineAndDb(unittest.TestCase):
         # NGSL cards must come before non-NGSL cards
         self.assertEqual(out["bands"][:2], ["ngsl", "ngsl"])
 
+    def test_fsrs_same_day_review_still_grows_stability_and_exposes_floor(self):
+        js = f"""
+        const fsrs = require({json.dumps(self.js_path)});
+        const now = new Date(2026, 11, 26, 20, 0, 0).getTime();
+        const card = {{
+            id: 1,
+            word: 'on-site',
+            mastery: 3,
+            lastReviewedAt: now - 5 * 60 * 1000,
+            fsrs: {{ state: 2, stability: 3.173, difficulty: 5.0, reps: 3, lapses: 0, step: 0 }}
+        }};
+        const goodSameDay = fsrs.reviewCard(card, fsrs.RATING_GOOD, now);
+        const goodZeroElapsed = fsrs.reviewCard({{ ...card, lastReviewedAt: now }}, fsrs.RATING_GOOD, now);
+        console.log(JSON.stringify({{
+            sameDayS: goodSameDay.fsrs.stability,
+            zeroElapsedS: goodZeroElapsed.fsrs.stability,
+            hasFloorFn: typeof fsrs.minStabilityForMastery === 'function',
+            floor4: typeof fsrs.minStabilityForMastery === 'function' ? fsrs.minStabilityForMastery(4) : 0
+        }}));
+        """
+        out = self._run_node(js)
+        self.assertGreater(out["sameDayS"], 3.173)
+        self.assertGreater(out["zeroElapsedS"], 3.173)
+        self.assertTrue(out["hasFloorFn"])
+        self.assertGreaterEqual(out["floor4"], 6.0)
+
+    def test_record_answer_levels_up_reliably_and_reads_previous_last_reviewed_at(self):
+        app_js_path = os.path.join(self.root, "static", "app.js")
+        with open(app_js_path, encoding="utf-8") as f:
+            app_js = f.read()
+        # Extract recordAnswer function body and verify order-of-operations + behavior
+        start = app_js.index("function recordAnswer(")
+        end = app_js.index("function finalizeQuestion(", start)
+        rec_body = app_js[start:end]
+
+        # CRITICAL regression guard: reviewCard MUST run BEFORE deckWord.lastReviewedAt = now
+        self.assertIn("FsrsEngine.reviewCard(", rec_body)
+        self.assertIn("deckWord.lastReviewedAt = now", rec_body)
+        self.assertLess(
+            rec_body.index("FsrsEngine.reviewCard("),
+            rec_body.index("deckWord.lastReviewedAt = now"),
+            "deckWord.lastReviewedAt = now must happen AFTER FsrsEngine.reviewCard() so elapsedDays is not zeroed!",
+        )
+
+        # Execute extracted recordAnswer in Node against FsrsEngine across Cấp 0..5 transitions
+        js = f"""
+        const fsrs = require({json.dumps(self.js_path)});
+        global.window = {{ FsrsEngine: fsrs }};
+        global.document = {{ getElementById: () => null }};
+        const SRS_INTERVALS_MS = {{ 1: 86400000, 2: 259200000, 3: 604800000, 4: 1209600000, 5: 2592000000 }};
+        const LEVEL5_SRS_STEPS_MS = [2592000000, 5184000000];
+        let correctCount = 0, streakCount = 0, wrongWordsList = [], questionStartedAt = 0, currentMode = 'meaning_ghost_hard';
+        let currentWordObj = null, vocabDeck = [];
+        function playSfx() {{}}
+        function syncQuizFocusStreakUI() {{}}
+        function getLearningPrefs() {{ return {{ srsEngine: 'fsrs', desiredRetention: 0.9, eveningAnchorEnabled: true, eveningStartHour: 20 }}; }}
+        function bumpDailyLog() {{}}
+        function saveDeckToStorage() {{}}
+        function refreshDashboardChart() {{}}
+
+        {rec_body}
+
+        const now = Date.now();
+        // Scenario 1: Cấp 3 word practiced early (5 min ago) with slow response (22s = Hard) -> MUST still level up 3 -> 4
+        const w3 = {{
+            id: 10, word: 'on-site', mastery: 3, masteryStreak: 0,
+            lastReviewedAt: now - 5 * 60 * 1000,
+            fsrs: {{ state: 2, stability: 3.173, difficulty: 5.0, reps: 3, lapses: 0, step: 0 }}
+        }};
+        vocabDeck = [w3];
+        currentWordObj = w3;
+        questionStartedAt = now - 22000;
+        const r3 = recordAnswer(true, false, null, false);
+
+        // Scenario 2: Same word now at Cấp 4 practiced again cleanly -> MUST level up 4 -> 5
+        questionStartedAt = now - 4000;
+        const r4 = recordAnswer(true, false, null, false);
+
+        // Scenario 3: Retry answer at Cấp 3 -> MUST stay 3 -> 3 (isRetry = true)
+        const wRetry = {{
+            id: 11, word: 'viable', mastery: 3, masteryStreak: 0,
+            lastReviewedAt: now - 2 * 86400000,
+            fsrs: {{ state: 2, stability: 3.173, difficulty: 5.0, reps: 3, lapses: 0, step: 0 }}
+        }};
+        vocabDeck = [wRetry];
+        currentWordObj = wRetry;
+        const rRetry = recordAnswer(true, true, null, false);
+
+        // Scenario 4: Brand new word (Cấp 0) in learn_level1 -> MUST graduate cleanly to Cấp 1 (not skip to Cấp 3)
+        const wNew = {{ id: 12, word: 'resilient', mastery: 0, masteryStreak: 0, lastReviewedAt: 0 }};
+        vocabDeck = [wNew];
+        currentWordObj = wNew;
+        const rLearn1 = recordAnswer(true, false, 'learn_level1', false);
+
+        // Scenario 5: Cấp 1 word reviewed cleanly -> MUST level up 1 -> 2
+        const w1 = {{
+            id: 13, word: 'mitigate', mastery: 1, masteryStreak: 0,
+            lastReviewedAt: now - 60000,
+            fsrs: {{ state: 1, stability: 0.5, difficulty: 5.5, reps: 1, lapses: 0, step: 0 }}
+        }};
+        vocabDeck = [w1];
+        currentWordObj = w1;
+        const r1 = recordAnswer(true, false, null, false);
+
+        console.log(JSON.stringify({{
+            r3, w3Mastery: w3.mastery, w3Stability: w3.fsrs.stability,
+            r4,
+            rRetry,
+            rLearn1, wNewMastery: wNew.mastery,
+            r1, w1Mastery: w1.mastery
+        }}));
+        """
+        out = self._run_node(js)
+        self.assertEqual(out["r3"], {"oldMastery": 3, "newMastery": 4})
+        self.assertEqual(out["r4"], {"oldMastery": 4, "newMastery": 5})
+        self.assertEqual(out["w3Mastery"], 5)
+        self.assertGreaterEqual(out["w3Stability"], 13.0)
+        self.assertEqual(out["rRetry"], {"oldMastery": 3, "newMastery": 3})
+        self.assertEqual(out["rLearn1"], {"oldMastery": 0, "newMastery": 1})
+        self.assertEqual(out["wNewMastery"], 1)
+        self.assertEqual(out["r1"], {"oldMastery": 1, "newMastery": 2})
+        self.assertEqual(out["w1Mastery"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

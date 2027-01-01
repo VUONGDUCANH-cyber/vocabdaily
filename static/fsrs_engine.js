@@ -32,6 +32,8 @@
         w14: 2.2698,  // forget R effect
         w15: 0.2315,  // hard penalty
         w16: 2.9898,  // easy bonus
+        w17: 0.51655, // short-term same-day stability slope (FSRS-5/6)
+        w18: 0.6621,  // short-term same-day stability offset (FSRS-5/6)
         decay: -0.5
     });
 
@@ -198,6 +200,24 @@
         return round4(clamp(s * (1 + growth), 0.1, 36500));
     }
 
+    function nextShortTermStability(s, rating) {
+        const base = Math.max(0.1, Number(s) || 0.1);
+        if (rating === RATING_AGAIN) return round4(clamp(base * 0.6, 0.1, 36500));
+        const factor = Math.exp(DEFAULT_WEIGHTS.w17 * (rating - 3 + DEFAULT_WEIGHTS.w18));
+        const mult = rating === RATING_HARD ? Math.max(1.08, factor) : Math.max(1.2, factor);
+        return round4(clamp(base * mult, 0.1, 36500));
+    }
+
+    function minStabilityForMastery(mastery) {
+        const m = clamp(Math.trunc(Number(mastery) || 0), 0, 5);
+        if (m <= 0) return 0;
+        if (m === 1) return 0.5;
+        if (m === 2) return 1.5;
+        if (m === 3) return 3.0;
+        if (m === 4) return 7.0;
+        return 14.0;
+    }
+
     function nextForgetStability(d, s, r) {
         const nextS = DEFAULT_WEIGHTS.w11 *
             Math.pow(d, -DEFAULT_WEIGHTS.w12) *
@@ -301,32 +321,38 @@
                 next.state = STATE_REVIEW;
                 next.step = 0;
                 next.reps += 1;
-                const rProb = retrievability(elapsedDays, Math.max(0.5, prev.stability));
-                next.stability = nextRecallStability(next.difficulty, Math.max(0.5, prev.stability), rProb, rVal);
+                const baseS = Math.max(0.5, prev.stability);
+                const rProb = retrievability(elapsedDays, baseS);
+                const longS = nextRecallStability(next.difficulty, baseS, rProb, rVal);
+                next.stability = elapsedDays < 1 ? Math.max(longS, nextShortTermStability(baseS, rVal)) : longS;
                 intervalDays = Math.max(1, nextIntervalDays(next.stability, p.desiredRetention));
                 intervalMs = intervalDays * DAY_MS;
             } else {
                 next.state = STATE_REVIEW;
                 next.step = 0;
                 next.reps += 1;
-                const rProb = retrievability(elapsedDays, Math.max(1.0, prev.stability));
-                next.stability = nextRecallStability(next.difficulty, Math.max(1.0, prev.stability), rProb, rVal);
+                const baseS = Math.max(1.0, prev.stability);
+                const rProb = retrievability(elapsedDays, baseS);
+                const longS = nextRecallStability(next.difficulty, baseS, rProb, rVal);
+                next.stability = elapsedDays < 1 ? Math.max(longS, nextShortTermStability(baseS, rVal)) : longS;
                 intervalDays = Math.max(3, nextIntervalDays(next.stability, p.desiredRetention));
                 intervalMs = intervalDays * DAY_MS;
             }
         } else {
             // STATE_REVIEW
-            const rProb = retrievability(elapsedDays, Math.max(0.1, prev.stability));
+            const baseS = Math.max(0.1, prev.stability);
+            const rProb = retrievability(elapsedDays, baseS);
             next.difficulty = nextDifficulty(prev.difficulty, rVal);
             if (rVal === RATING_AGAIN) {
                 next.state = STATE_RELEARNING;
                 next.lapses += 1;
                 next.step = 0;
-                next.stability = nextForgetStability(next.difficulty, prev.stability, rProb);
+                next.stability = nextForgetStability(next.difficulty, baseS, rProb);
                 intervalMs = 10 * MINUTE_MS;
             } else {
                 next.reps += 1;
-                next.stability = nextRecallStability(next.difficulty, prev.stability, rProb, rVal);
+                const longS = nextRecallStability(next.difficulty, baseS, rProb, rVal);
+                next.stability = elapsedDays < 1 ? Math.max(longS, nextShortTermStability(baseS, rVal)) : longS;
                 intervalDays = Math.max(1, nextIntervalDays(next.stability, p.desiredRetention));
                 intervalMs = intervalDays * DAY_MS;
             }
@@ -553,8 +579,10 @@
         normalizeFsrs,
         retrievability,
         nextIntervalDays,
+        minStabilityForMastery,
         stabilityToLegacyMastery,
         applyEveningAnchor,
+        formatIntervalLabel,
         mapQuizOutcomeToRating,
         reviewCard,
         wordSimilarity,
