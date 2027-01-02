@@ -1227,7 +1227,7 @@
                 if (emblems && typeof emblems.svg === 'function') {
                     if (headerEmblem) headerEmblem.innerHTML = emblems.svg(rankKey, 20);
                     if (stripEmblem) stripEmblem.innerHTML = emblems.svg(rankKey, 18);
-                    if (portalEmblem) portalEmblem.innerHTML = emblems.svg(rankKey, 40);
+                    if (portalEmblem) portalEmblem.innerHTML = emblems.svg(rankKey, 30);
                 }
 
                 if (headerRp) {
@@ -1241,12 +1241,10 @@
                         : `${cleanRankName} · ${rpFmt} RP`;
                 }
                 if (portalName) {
-                    portalName.textContent = (matchesPlayed === 0 && rp === 0)
-                        ? `Đấu Trường · ${cleanRankName}`
-                        : cleanRankName;
+                    portalName.textContent = cleanRankName;
                 }
                 if (portalMeta) {
-                    portalMeta.textContent = `${rpFmt} RP · Band ${band} · Vào trận →`;
+                    portalMeta.textContent = `${rpFmt} RP · Band ${band} →`;
                 }
 
                 [
@@ -2993,12 +2991,15 @@
             sessionReviewMode = 'typing';
 
             const fcStage = batch.map(w => ({ wordObj: w, stage: 'learn_flashcard', isRetry: false, retryTier: null, avoidType: null }));
-            const deckLen = vocabDeck.length;
-            const step1Stage = shuffleArray(batch).map(w => {
+            const step1Stage = shuffleArray(batch).map((w, idx) => {
                 const hasEx = Boolean(matchWordInExample(w.example, w.word));
                 let step1Type = 'meaning_ghost_easy';
-                if (deckLen >= 4) {
-                    step1Type = (hasEx && Math.random() < 0.45) ? 'context_mcq' : 'meaning_to_word_mcq';
+                if (hasEx && idx % 2 === 0) {
+                    step1Type = 'word_bank';
+                } else if (String(w.word || '').trim().length >= 4 && idx % 3 === 1) {
+                    step1Type = 'scramble_letters';
+                } else if (!muteAudioExercisesForSession && idx % 3 === 2) {
+                    step1Type = 'dictation';
                 }
                 return { wordObj: w, stage: 'learn_level1', forcedType: step1Type, isRetry: false, retryTier: 1, avoidType: null };
             });
@@ -4136,7 +4137,11 @@
 
                 chunks = shuffleArray([expectedAnswer, ...distractors]);
                 maxSlots = 1;
-                if (hintEl) hintEl.textContent = `Gợi ý nghĩa: ${wordObj.meaning} (${wordObj.pos})`;
+                if (hintEl) {
+                    hintEl.textContent = effectiveLvl <= 2
+                        ? 'Chọn thẻ từ đúng điền vào chỗ trống trong câu'
+                        : `Gợi ý nghĩa: ${wordObj.meaning} (${wordObj.pos})`;
+                }
             } else if (exType === 'scramble_letters') {
                 const rawChunks = buildScrambleChunks(wordObj.word);
                 chunks = shuffleArray(rawChunks);
@@ -5236,7 +5241,13 @@
             document.getElementById('resultScreen').classList.add('hidden');
             document.getElementById('resultScreen').classList.remove('flex');
             document.getElementById('reviewDashboard').classList.remove('hidden');
-            updateSubTabBars(activeTab || 'review');
+            const targetTab = isLearnNewMode ? 'learn' : 'review';
+            isLearnNewMode = false;
+            document.querySelectorAll('.tab-section').forEach(sec => sec.classList.add('hidden'));
+            document.getElementById(`tab-${targetTab}`)?.classList.remove('hidden');
+            activeTab = targetTab;
+            updateSubTabBars(targetTab);
+            if (targetTab === 'learn' && typeof refreshLearnNewTab === 'function') refreshLearnNewTab();
             refreshDashboardChart();
             renderResumeSessionBanner();
         }

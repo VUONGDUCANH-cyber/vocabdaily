@@ -568,6 +568,7 @@ code {
     background: var(--color-surface);
     border: 1px solid var(--color-border-strong);
     border-radius: 10px;
+    max-width: 100%;
 }
 :root[data-theme="dark"] .realm-switch-strip {
     background: #070C17;
@@ -579,6 +580,7 @@ code {
     align-items: center;
     gap: 0.35rem;
     padding: 0.38rem 0.95rem;
+    white-space: nowrap;
     font-family: var(--font-display);
     font-size: 0.74rem;
     font-weight: 800;
@@ -607,6 +609,7 @@ code {
     align-items: center;
     gap: 0.4rem;
     padding: 0.38rem 0.95rem;
+    white-space: nowrap;
     background: linear-gradient(95deg, #091120 0%, #12213B 100%) !important;
     border: 1px solid var(--portal-rank-color, rgba(56, 189, 248, 0.55));
     color: #F1F5F9 !important;
@@ -617,6 +620,27 @@ code {
     letter-spacing: 0.04em;
     text-decoration: none;
     transition: transform 0.16s ease, border-color 0.16s ease, filter 0.18s ease;
+}
+@media (max-width: 639.98px) {
+    .realm-switch-dock {
+        padding: 0.38rem 0.5rem;
+        gap: 0.45rem;
+    }
+    .realm-switch-strip {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .realm-pill-study,
+    .realm-pill-arena {
+        flex: 1 1 0;
+        justify-content: center;
+        padding: 0.34rem 0.55rem;
+        font-size: 0.68rem;
+    }
+    #supportCenterFabWrap button {
+        padding: 0.42rem 0.7rem;
+        font-size: 0.7rem;
+    }
 }
 .realm-pill-arena:hover {
     border-color: var(--portal-rank-color, #38BDF8);
@@ -821,15 +845,15 @@ main.bg-white {
     isolation: isolate;
     overflow: hidden;
     background:
-        radial-gradient(circle 120px at 18% 50%, var(--portal-rank-glow, rgba(56, 189, 248, 0.35)), transparent 72%),
-        linear-gradient(135deg, #070D1A 0%, #0E1B33 56%, #091120 100%) !important;
+        radial-gradient(circle 42px at 24px 50%, var(--portal-rank-glow, rgba(56, 189, 248, 0.28)), transparent 75%),
+        linear-gradient(135deg, #070D1A 0%, #0E1B33 62%, #091120 100%) !important;
     border: 1.5px solid var(--portal-rank-color, #38BDF8) !important;
     border-radius: 12px;
     color: #F8FAFC !important;
     text-decoration: none;
     box-shadow:
-        0 10px 24px rgba(7, 11, 20, 0.28),
-        0 0 18px var(--portal-rank-glow, rgba(56, 189, 248, 0.22)),
+        0 8px 20px rgba(7, 11, 20, 0.26),
+        0 0 14px var(--portal-rank-glow, rgba(56, 189, 248, 0.18)),
         inset 0 1px 0 rgba(255, 255, 255, 0.14);
     transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }

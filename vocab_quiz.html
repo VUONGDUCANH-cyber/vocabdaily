@@ -79,7 +79,7 @@
 
     <!-- Top Navigation Bar (Hextech Daylight Sanctuary · Twin of /arena HUD) -->
     <header class="bento-header sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto px-3 sm:px-6 h-[60px] sm:h-16 flex items-center justify-between gap-2">
+        <div class="max-w-[1400px] mx-auto px-3 sm:px-5 h-[60px] sm:h-16 flex items-center justify-between gap-2">
             <!-- Left: Tactical Stats Toggle + Chamfered Sanctuary Brand Plate -->
             <div class="flex items-center gap-2 shrink-0 min-w-0">
                 <button type="button" id="btnToggleLeftStats" onclick="toggleLeftStatsDrawer()" title="Mở bảng thống kê, mục tiêu &amp; phím tắt" aria-label="Mở bảng thống kê bên trái" aria-expanded="false" aria-controls="leftStatsDrawer"
@@ -87,7 +87,7 @@
                     <svg class="ic" aria-hidden="true"><use href="#i-bar-chart"/></svg>
                     <span class="hidden 2xl:inline">Thống kê</span>
                 </button>
-                <button type="button" onclick="switchTab('review')" class="sanctuary-brand-plate flex items-center gap-2.5 pr-5 pl-2 py-1.5 shrink-0 group">
+                <button type="button" onclick="switchTab('review')" class="sanctuary-brand-plate flex items-center gap-2 pr-4 pl-2 py-1.5 shrink-0 group">
                     <img src="/static/mascot/mascot_logo.png" alt="VocabDaily" class="w-9 h-9 rounded-lg bg-white p-0.5 object-contain shadow-xs border border-amber-200/80 group-hover:scale-105 transition-transform shrink-0">
                     <div class="flex flex-col text-left leading-tight min-w-0">
                         <span class="text-sm sm:text-base font-extrabold tracking-tight text-neutral-900 truncate">VOCAB<span class="text-[#F59E0B]">DAILY</span></span>
@@ -97,45 +97,45 @@
             </div>
 
             <!-- Center: Kinetic Esports-Client Navigation Tabs -->
-            <nav class="hidden md:flex items-center gap-1" aria-label="Điều hướng chính">
-                <button type="button" data-group="courses" onclick="switchPrimaryTab('courses')" class="nav-tab px-2.5 lg:px-3.5 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold whitespace-nowrap">
+            <nav class="hidden md:flex items-center gap-0.5 xl:gap-1" aria-label="Điều hướng chính">
+                <button type="button" data-group="courses" onclick="switchPrimaryTab('courses')" class="nav-tab px-2.5 xl:px-3 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold whitespace-nowrap">
                     <svg class="ic ic-lg" aria-hidden="true"><use href="#i-layers"/></svg>
                     <span>Khóa học</span>
                 </button>
-                <button type="button" data-group="study" onclick="switchPrimaryTab('study')" class="nav-tab px-2.5 lg:px-3.5 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold whitespace-nowrap">
+                <button type="button" data-group="study" onclick="switchPrimaryTab('study')" class="nav-tab px-2.5 xl:px-3 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold whitespace-nowrap">
                     <svg class="ic ic-lg" aria-hidden="true"><use href="#i-book-open"/></svg>
                     <span>Học tập</span>
                     <span id="navLearnBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none font-mono tabular-nums">0</span>
                 </button>
-                <button type="button" data-group="practice" onclick="switchPrimaryTab('practice')" class="nav-tab is-active px-2.5 lg:px-3.5 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold whitespace-nowrap">
+                <button type="button" data-group="practice" onclick="switchPrimaryTab('practice')" class="nav-tab is-active px-2.5 xl:px-3 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold whitespace-nowrap">
                     <svg class="ic ic-lg" aria-hidden="true"><use href="#i-bar-chart"/></svg>
                     <span>Luyện tập</span>
                     <span id="navDueBadge" class="hidden px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold leading-none font-mono tabular-nums">0</span>
                 </button>
-                <button type="button" data-group="notebook" onclick="switchPrimaryTab('notebook')" class="nav-tab px-2.5 lg:px-3.5 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold whitespace-nowrap">
+                <button type="button" data-group="notebook" onclick="switchPrimaryTab('notebook')" class="nav-tab px-2.5 xl:px-3 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold whitespace-nowrap">
                     <svg class="ic ic-lg" aria-hidden="true"><use href="#i-notebook"/></svg>
                     <span>Sổ tay</span>
                 </button>
-                <button type="button" id="btnOnboardingGuide" onclick="openOnboardingGuideModal()" title="Hướng dẫn học VocabDaily" class="nav-tab px-2.5 lg:px-3 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold text-amber-800 whitespace-nowrap">
+                <button type="button" id="btnOnboardingGuide" onclick="openOnboardingGuideModal()" title="Hướng dẫn học VocabDaily" class="nav-tab px-2 xl:px-2.5 flex items-center gap-1.5 text-xs sm:text-[13px] font-extrabold text-amber-800 whitespace-nowrap">
                     <svg class="ic" aria-hidden="true"><use href="#i-lightbulb"/></svg>
                     <span class="hidden lg:inline">Hướng dẫn</span>
                 </button>
             </nav>
 
             <!-- Right Controls: Live Obsidian Arena Portal + Quick Theme Toggle + Account Dropdown -->
-            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <a href="/arena" id="studyArenaHeaderPortal" class="brutal-arena-nav-btn hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold whitespace-nowrap no-underline" title="Chuyển sang Đấu Trường IELTS Reading 20 phút">
+            <div class="flex items-center gap-1.5 shrink-0">
+                <a href="/arena" id="studyArenaHeaderPortal" class="brutal-arena-nav-btn hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-extrabold whitespace-nowrap no-underline" title="Chuyển sang Đấu Trường IELTS Reading 20 phút">
                     <span id="studyHeaderRankEmblem" class="w-5 h-5 inline-flex items-center justify-center shrink-0">
                         <svg class="ic text-amber-300" aria-hidden="true"><use href="#i-trophy"/></svg>
                     </span>
                     <span>ĐẤU TRƯỜNG</span>
-                    <span id="studyHeaderRankRp" class="hidden xl:inline font-mono text-[11px] text-amber-300">Rank</span>
+                    <span id="studyHeaderRankRp" class="hidden 2xl:inline font-mono text-[11px] text-amber-300">Rank</span>
                 </a>
 
                 <button type="button" id="btnStudyQuickTheme" onclick="toggleTheme()" aria-label="Đổi giao diện Sáng Học Viện / Tối Hextech" aria-pressed="false" title="Đổi giao diện Sáng / Tối đồng bộ Đấu trường"
                     class="bento-pill inline-flex items-center justify-center gap-1.5 px-2.5 h-10 rounded-xl text-xs font-extrabold transition-colors shrink-0">
                     <span id="studyQuickThemeIcon" aria-hidden="true">🌙</span>
-                    <span id="studyQuickThemeLabel" class="hidden xl:inline">Đêm</span>
+                    <span id="studyQuickThemeLabel" class="hidden 2xl:inline">Đêm</span>
                 </button>
 
                 <!-- Account Menu Wrap -->
@@ -143,11 +143,11 @@
                     <button type="button" onclick="openOnboardingGuideModal()" aria-label="Hướng dẫn cho người mới" class="md:hidden w-9 h-9 rounded-full bg-amber-50 border border-[#F2DFC1] text-amber-800 flex items-center justify-center">
                         <svg class="ic" aria-hidden="true"><use href="#i-lightbulb"/></svg>
                     </button>
-                    <button type="button" id="accountBtn" onclick="toggleAccountMenu()" aria-expanded="false" aria-controls="accountMenuDropdown" title="Tài khoản, giao diện và cài đặt" class="bento-pill flex items-center gap-2 px-2 sm:px-3 min-h-[40px] rounded-full text-xs font-extrabold transition-colors">
+                    <button type="button" id="accountBtn" onclick="toggleAccountMenu()" aria-expanded="false" aria-controls="accountMenuDropdown" title="Tài khoản, giao diện và cài đặt" class="bento-pill flex items-center gap-1.5 px-2 sm:px-2.5 min-h-[40px] rounded-full text-xs font-extrabold transition-colors">
                         <span id="headerAvatarBadge" class="w-8 h-8 rounded-full bg-gradient-to-br from-[#F59E0B] to-[#22C55E] text-white flex items-center justify-center text-xs font-extrabold overflow-hidden shrink-0">
                             <span id="syncDot" class="w-2 h-2 rounded-full bg-white"></span>
                         </span>
-                        <span id="syncLabel" class="hidden sm:inline md:hidden xl:inline max-w-[105px] truncate">Tài khoản</span>
+                        <span id="syncLabel" class="hidden sm:inline md:hidden 2xl:inline max-w-[96px] truncate">Tài khoản</span>
                         <span id="accountChevron" class="text-[10px] text-neutral-400" aria-hidden="true">▾</span>
                     </button>
 
@@ -343,7 +343,7 @@
                         <svg class="ic text-amber-300" aria-hidden="true"><use href="#i-trophy"/></svg>
                     </span>
                     <span>Đấu Trường Rank</span>
-                    <span id="realmStripRankText" class="font-mono text-[10px] text-amber-300">Leo 8 Bậc</span>
+                    <span id="realmStripRankText" class="hidden sm:inline font-mono text-[10px] text-amber-300">Leo 8 Bậc</span>
                 </a>
             </div>
 
@@ -575,12 +575,12 @@
                                     </div>
                                 </button>
                                 <a href="/arena" id="studyArenaPortalCard" class="arena-portal-mini-card rounded-2xl px-2.5 py-2.5 text-left transition-all flex items-center gap-2 no-underline">
-                                    <div id="studyPortalRankEmblem" class="w-10 h-10 flex items-center justify-center shrink-0">
-                                        <svg class="w-6 h-6 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#i-trophy"/></svg>
+                                    <div id="studyPortalRankEmblem" class="w-8 h-8 flex items-center justify-center shrink-0">
+                                        <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><use href="#i-trophy"/></svg>
                                     </div>
-                                    <div class="min-w-0">
-                                        <div id="studyPortalRankName" class="text-xs font-extrabold text-white truncate">Đấu Trường Rank</div>
-                                        <div id="studyPortalRankMeta" class="text-[10px] font-mono font-bold text-amber-300/90 mt-0.5 truncate">Reading 20p · Leo 8 Bậc →</div>
+                                    <div class="min-w-0 flex-1">
+                                        <div id="studyPortalRankName" class="text-xs font-extrabold text-white leading-tight truncate">Đấu Trường</div>
+                                        <div id="studyPortalRankMeta" class="text-[10px] font-mono font-bold text-amber-300/95 leading-snug mt-0.5 truncate">0 RP · Band 5.0 →</div>
                                     </div>
                                 </a>
                                 <button type="button" onclick="switchPrimaryTab('courses')" class="sanctuary-quick-card rounded-2xl bg-white hover:bg-amber-50 border border-[#F2DFC1] px-3 py-2.5 text-left transition-all flex items-center gap-2.5">
@@ -912,7 +912,7 @@
                 <div class="rounded-2xl bg-[#0B1222] text-slate-100 border border-[#23395D] shadow-lg p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div class="space-y-1.5">
                         <span class="inline-block px-2.5 py-0.5 rounded bg-amber-400/15 border border-amber-400/35 text-amber-300 text-[11px] font-extrabold font-mono tracking-wider">LỘ TRÌNH TỪ VỰNG IELTS · 36,048 TỪ CHUẨN HÓA</span>
-                        <h2 class="text-xl sm:text-2xl font-extrabold leading-tight text-white">4 Khóa học Từ vựng theo Band 4.5 → 8.0+</h2>
+                        <h2 class="text-xl sm:text-2xl font-extrabold leading-tight text-white">5 Lộ trình Từ vựng (4 Band IELTS + Giao tiếp)</h2>
                         <p class="text-xs sm:text-sm font-semibold text-slate-300 max-w-2xl">Mỗi khóa có chiến lược riêng và số ngày khuyến nghị. Tự chọn học trọn khóa hoặc lọc theo chủ đề — mỗi ngày chỉ nạp đúng lô từ của ngày đó vào Flashcard.</p>
                     </div>
                     <div class="shrink-0 grid grid-cols-2 gap-2 text-center">
@@ -922,7 +922,7 @@
                         </div>
                         <div class="rounded-xl bg-[#111D35] border border-[#23395D] px-3 py-2">
                             <div class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lộ trình</div>
-                            <div class="text-base font-extrabold text-sky-300 font-mono tabular-nums">4 Band</div>
+                            <div class="text-base font-extrabold text-sky-300 font-mono tabular-nums">5 Khóa</div>
                         </div>
                     </div>
                 </div>
@@ -1419,7 +1419,7 @@
     </div>
 
     <!-- Toast Container -->
-    <div id="toastContainer" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+    <div id="toastContainer" class="fixed bottom-20 md:bottom-5 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"></div>
 
     <!-- ================= MODAL 1: TÀI KHOẢN & ĐỒNG BỘ ĐÁM MÂY ================= -->
     <!-- ================= RIGHT SLIDE-OVER DRAWER: HỒ SƠ, THÀNH TÍCH & CÀI ĐẶT ================= -->
@@ -2006,7 +2006,7 @@
     </div>
 
     <!-- Floating Support Center Button -->
-    <div id="supportCenterFabWrap" class="fixed bottom-20 md:bottom-5 right-4 z-40">
+    <div id="supportCenterFabWrap" class="fixed bottom-[68px] md:bottom-5 right-3 md:right-4 z-40">
         <button type="button" id="supportCenterFabBtn" onclick="openSupportCenter()" title="Trung tâm hỗ trợ &amp; gửi khiếu nại" aria-label="Mở Trung tâm hỗ trợ"
             class="ml-auto flex items-center gap-2 px-3.5 py-2 rounded-full bg-white border border-neutral-200 shadow-lg hover:border-[#F59E0B] text-xs font-extrabold text-neutral-700 transition-all">
             <img src="/static/mascot/mascot_logo.png" alt="" class="w-6 h-6 rounded-full object-contain shrink-0">
